@@ -1,5 +1,8 @@
 # Library of Local Parametrices
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25762708.svg)](https://doi.org/10.5281/zenodo.25762708)
+[![Website](https://img.shields.io/badge/website-localparametrices.github.io-blue)](https://localparametrices.github.io/)
+
 Static DLMF-style reference site and companion `amsart` LaTeX monographs for twenty-one local model Riemann–Hilbert problems (RHPs) used in steepest-descent analysis of orthogonal polynomials, random matrix ensembles, and integrable PDEs.
 
 > **Scope note:** This repository contains HTML reference pages, verified LaTeX sources and PDFs, shared styles/macros, BibTeX metadata, and Python (`mpmath` + `sympy`) verification scripts. The `lean/` folder holds the Lean 4 verification of the main theorems of chapters 01 (Airy), 02 (Bessel), 03 (parabolic cylinder, real and complex-parameter forms), 04 (confluent hypergeometric), 05 (Painlevé II), 06 (Painlevé V), 07 (Painlevé XXXIV), 08 (Meijer-G), 11 (Painlevé I), 13 (Painlevé IV), 14 (discrete Gamma), 15 (Pearcey), 16 (general Meijer-G), 17 (tacnode), 18 (hard-edge Painlevé III), 19 (Hermite), 20 (inhomogeneous Painlevé II), 21 (Gauss hypergeometric), 22 (hard-edge Pearcey), 23 (hard-edge tacnode) and 24 (3×3 Painlevé IV), and of the exact arrows of the degeneration scheme, under the Apache License 2.0. For chapters 05, 06, 07, 11, 13, 17, 18, 20, 23 and 24 a holomorphic solution family with locally uniform expansions is assumed, except for the parabolic cylinder case of chapter 13, where existence is proved.
