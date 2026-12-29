@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveXXXIVMiura.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveXXXIVMiura.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveXXXIVMiura.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveXXXIVLax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Painlevé XXXIV and Painlevé II</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The two equations are related by a Miura transformation. This file is about the differential</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">equations only; no Riemann-Hilbert problem is used.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `IsP34Solution`, `IsP2Solution`: solutions with their first derivatives.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `IsP2Solution.miura`: if `y'' = x y + 2 y³ - (1/2 - ε α)`, then</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  `u (s) = 2 ^ (-1/3) (y' + y² + x / 2)`, `x = -2 ^ (1/3) s`, solves Painlevé XXXIV.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsP34Solution.miura`: the converse where `u ≠ 0`, and `IsP34Solution.miura_recover`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `isP34Solution_linear`: `u = -s/2` for `α² = 1/4`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `isP34Solution_airy`: `u = (φ' / φ)² - s` for `α² = 1` and `φ'' = s φ`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `p34u_isP34Solution`: the function `u` of the model problem.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">The number `2 ^ (1/3)` can be any `k` with `k³ = 2`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">-/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> Filter Topology Bornology Set Complex</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- `u`, with derivative `v`, solves `2 u u'' - (u')² = 8 u³ + 4 s u² - α²` on `U`. -/</span></span>
+<span class="ln" id="L30"><a id="IsP34Solution"></a><a class="no" href="#L30">30</a><span class="lk">def</span> IsP34Solution (α : ℂ) (U : Set ℂ) (u v : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  ∀ s ∈ U, HasDerivAt u (v s) s ∧</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    ∃ w, HasDerivAt v w s ∧ 2 * u s * w - v s ^ 2 = 8 * u s ^ 3 + 4 * s * u s ^ 2 - α ^ 2</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- `y`, with derivative `y'`, solves `y'' = x y + 2 y³ - β` on `V`. -/</span></span>
+<span class="ln" id="L35"><a id="IsP2Solution"></a><a class="no" href="#L35">35</a><span class="lk">def</span> IsP2Solution (β : ℂ) (V : Set ℂ) (y y' : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  ∀ x ∈ V, HasDerivAt y (y' x) x ∧ HasDerivAt y' (x * y x + 2 * y x ^ 3 - β) x</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lk">variable</span> {α ε k : ℂ}</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a><span class="lc">/-- **The Miura transformation** from Painlevé II to Painlevé XXXIV. -/</span></span>
+<span class="ln" id="L41"><a id="IsP2Solution.miura"></a><a class="no" href="#L41">41</a><span class="lk">theorem</span> IsP2Solution.miura {V : Set ℂ} {y y' : ℂ → ℂ} (hk : k ^ 3 = 2) (hε : ε ^ 2 = 1)</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    (h : IsP2Solution (1 / 2 - ε * α) V y y') :</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    IsP34Solution α {s | -k * s ∈ V}</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>      (<span class="lk">fun</span> s ↦ k⁻¹ * (y' (-k * s) + y (-k * s) ^ 2 + -k * s / 2))</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>      <span class="lk">fun</span> s ↦ -(2 * y (-k * s) * (y' (-k * s) + y (-k * s) ^ 2 + -k * s / 2) + ε * α) := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  intro s hs</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">have</span> hk0 : k ≠ 0 := <span class="lk">by</span> rintro rfl; norm_num at hk</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := h _ hs</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">have</span> hx : HasDerivAt (<span class="lk">fun</span> s ↦ -k * s) (-k) s := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id s).const_mul (-k)</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">have</span> h3 : HasDerivAt (<span class="lk">fun</span> s ↦ y (-k * s)) (y' (-k * s) * -k) s := h1.comp s hx</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">have</span> h4 : HasDerivAt (<span class="lk">fun</span> s ↦ y' (-k * s))</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      ((-k * s * y (-k * s) + 2 * y (-k * s) ^ 3 - (1 / 2 - ε * α)) * -k) s := h2.comp s hx</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">have</span> h5 := (h4.add (h3.pow 2)).add (hx.div_const 2)</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">have</span> h6 : HasDerivAt (<span class="lk">fun</span> s ↦ y' (-k * s) + y (-k * s) ^ 2 + -k * s / 2)</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      (-k * (2 * y (-k * s) * (y' (-k * s) + y (-k * s) ^ 2 + -k * s / 2) + ε * α)) s := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">refine</span> h5.congr_deriv ?_</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    push_cast; ring</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">refine</span> ⟨(h6.const_mul k⁻¹).congr_deriv (<span class="lk">by</span> field_simp), _,</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    (((h3.const_mul 2).mul h6).add_const (ε * α)).neg, ?_⟩</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">have</span> j1 : k⁻¹ * k = 1 := inv_mul_cancel₀ hk0</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">have</span> j2 : k⁻¹ ^ 2 = k / 2 := <span class="lk">by</span> field_simp; <span class="lk">exact</span> hk.symm</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">have</span> j3 : k⁻¹ ^ 3 = 1 / 2 := <span class="lk">by</span> <span class="lk">rw</span> [inv_pow, hk]; norm_num</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  beta_reduce</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  generalize y (-k * s) = Y</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  generalize y' (-k * s) = Z</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  generalize hW : Z + Y ^ 2 + -k * s / 2 = W</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  linear_combination (4 * W * (Z * W + Y * (2 * Y * W + ε * α))) * j1 - 8 * W ^ 3 * j3 -</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    4 * s * W ^ 2 * j2 - α ^ 2 * hε + 4 * W ^ 2 * hW</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lc">/-- The inverse transformation: `y (x) = -k⁻¹ (u' + ε α) / (2 u)` with `s = -k⁻¹ x`. -/</span></span>
+<span class="ln" id="L71"><a id="p34ToP2"></a><a class="no" href="#L71">71</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34ToP2 (α ε k : ℂ) (u v : ℂ → ℂ) (x : ℂ) : ℂ :=</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  -k⁻¹ * ((v (-k⁻¹ * x) + ε * α) / (2 * u (-k⁻¹ * x)))</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a><span class="lc">/-- The derivative of `p34ToP2`. -/</span></span>
+<span class="ln" id="L75"><a id="p34ToP2&#x27;"></a><a class="no" href="#L75">75</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34ToP2' (α ε k : ℂ) (u v : ℂ → ℂ) (x : ℂ) : ℂ :=</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  k⁻¹ ^ 2 * (2 * u (-k⁻¹ * x) + -k⁻¹ * x -</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    ((v (-k⁻¹ * x) + ε * α) / (2 * u (-k⁻¹ * x))) ^ 2)</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lc">/-- **The Miura transformation** from Painlevé XXXIV to Painlevé II, where `u ≠ 0`. -/</span></span>
+<span class="ln" id="L80"><a id="IsP34Solution.miura"></a><a class="no" href="#L80">80</a><span class="lk">theorem</span> IsP34Solution.miura {U : Set ℂ} {u v : ℂ → ℂ} (hk : k ^ 3 = 2) (hε : ε ^ 2 = 1)</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    (h : IsP34Solution α U u v) (hu : ∀ s ∈ U, u s ≠ 0) :</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    IsP2Solution (1 / 2 - ε * α) {x | -k⁻¹ * x ∈ U} (p34ToP2 α ε k u v) (p34ToP2' α ε k u v) := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  intro x hx</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">have</span> hk0 : k ≠ 0 := <span class="lk">by</span> rintro rfl; norm_num at hk</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">obtain</span> ⟨h1, w, h2, h3⟩ := h _ hx</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> hu0 := hu _ hx</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> hs : HasDerivAt (<span class="lk">fun</span> x ↦ -k⁻¹ * x) (-k⁻¹) x := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul (-k⁻¹)</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">have</span> h1' : HasDerivAt (<span class="lk">fun</span> x ↦ u (-k⁻¹ * x)) (v (-k⁻¹ * x) * -k⁻¹) x := h1.comp x hs</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> h2' : HasDerivAt (<span class="lk">fun</span> x ↦ v (-k⁻¹ * x)) (w * -k⁻¹) x := h2.comp x hs</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">have</span> h4 : HasDerivAt (<span class="lk">fun</span> x ↦ (v (-k⁻¹ * x) + ε * α) / (2 * u (-k⁻¹ * x)))</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      (-k⁻¹ * (2 * u (-k⁻¹ * x) + -k⁻¹ * x -</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>        ((v (-k⁻¹ * x) + ε * α) / (2 * u (-k⁻¹ * x))) ^ 2)) x := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    <span class="lk">refine</span> ((h2'.add_const (ε * α)).div (h1'.const_mul 2) (<span class="lk">by</span> <span class="lk">simpa</span> using hu0)).congr_deriv ?_</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    generalize hS : -k⁻¹ * x = S at h3 hu0 ⊢</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    generalize u S = a at *</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    generalize v S = d at *</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    field_simp</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    linear_combination -h3 - α ^ 2 * hε</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> h5 : HasDerivAt (p34ToP2' α ε k u v) _ x :=</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    (((h1'.const_mul 2).add hs).sub (h4.pow 2)).const_mul (k⁻¹ ^ 2)</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">refine</span> ⟨(h4.const_mul (-k⁻¹)).congr_deriv (<span class="lk">by</span> <span class="lk">rw</span> [p34ToP2']; ring), h5.congr_deriv ?_⟩</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">have</span> hS : x = -k * (-k⁻¹ * x) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> hq : v (-k⁻¹ * x) = 2 * u (-k⁻¹ * x) *</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>      ((v (-k⁻¹ * x) + ε * α) / (2 * u (-k⁻¹ * x))) - ε * α := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    <span class="lk">rw</span> [mul_div_cancel₀ _ (mul_ne_zero two_ne_zero hu0)]; ring</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">rw</span> [p34ToP2]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  generalize (v (-k⁻¹ * x) + ε * α) / (2 * u (-k⁻¹ * x)) = q at hq ⊢</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">rw</span> [hq]</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">rw</span> [<span class="lk">show</span> x * (-k⁻¹ * q) = (-k⁻¹ * x) * q <span class="lk">by</span> ring]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  generalize -k⁻¹ * x = S</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">have</span> hk' : k⁻¹ ^ 3 = 1 / 2 := <span class="lk">by</span> <span class="lk">rw</span> [inv_pow, hk]; norm_num</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  push_cast</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  linear_combination (2 * q * S - 2 * q ^ 3 + 2 * ε * α - 1 + 2 * q ^ 3) * hk'</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a><span class="lc">/-- The transformations are inverse to each other. -/</span></span>
+<span class="ln" id="L117"><a id="IsP34Solution.miura_recover"></a><a class="no" href="#L117">117</a><span class="lk">theorem</span> IsP34Solution.miura_recover {u v : ℂ → ℂ} (hk : k ^ 3 = 2) (s : ℂ) :</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    k⁻¹ * (p34ToP2' α ε k u v (-k * s) + p34ToP2 α ε k u v (-k * s) ^ 2 + -k * s / 2) = u s := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> hk0 : k ≠ 0 := <span class="lk">by</span> rintro rfl; norm_num at hk</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> e : -k⁻¹ * (-k * s) = s := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">rw</span> [p34ToP2, p34ToP2', e]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  generalize (v s + ε * α) / (2 * u s) = q</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  field_simp</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  linear_combination (-(2 * u s) - s) * hk</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a><span class="lc">/-! ### Special solutions -/</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a><span class="lc">/-- `u = -s/2` for `α = ±1/2`. -/</span></span>
+<span class="ln" id="L129"><a id="isP34Solution_linear"></a><a class="no" href="#L129">129</a><span class="lk">theorem</span> isP34Solution_linear (hα : α ^ 2 = 1 / 4) :</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    IsP34Solution α univ (<span class="lk">fun</span> s ↦ -s / 2) <span class="lk">fun</span> _ ↦ -1 / 2 := <span class="lk">fun</span> _ _ ↦</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  ⟨(hasDerivAt_id _).neg.div_const 2, 0, hasDerivAt_const _ _, <span class="lk">by</span> linear_combination hα⟩</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a><span class="lc">/-- `u = (φ' / φ)² - s` for `α = ±1` and a solution `φ` of Airy's equation. -/</span></span>
+<span class="ln" id="L134"><a id="isP34Solution_airy"></a><a class="no" href="#L134">134</a><span class="lk">theorem</span> isP34Solution_airy {φ φ' : ℂ → ℂ} (hα : α ^ 2 = 1) (h : ∀ s, HasDerivAt φ (φ' s) s)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    (h' : ∀ s, HasDerivAt φ' (s * φ s) s) :</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    IsP34Solution α {s | φ s ≠ 0} (<span class="lk">fun</span> s ↦ (φ' s / φ s) ^ 2 - s)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      <span class="lk">fun</span> s ↦ -2 * (φ' s / φ s) * ((φ' s / φ s) ^ 2 - s) - 1 := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  intro s hs</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> hs0 : φ s ≠ 0 := hs</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> s ↦ φ' s / φ s) (s - (φ' s / φ s) ^ 2) s :=</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    ((h' s).div (h s) hs0).congr_deriv (<span class="lk">by</span> field_simp)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> s ↦ (φ' s / φ s) ^ 2 - s)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      (-2 * (φ' s / φ s) * ((φ' s / φ s) ^ 2 - s) - 1) s :=</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    ((h1.pow 2).sub (hasDerivAt_id s)).congr_deriv (<span class="lk">by</span> push_cast; ring)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">refine</span> ⟨h2, _, ((h1.const_mul (-2)).mul h2).sub_const 1, ?_⟩</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  linear_combination hα</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a><span class="lc">/-- The case of the Airy function. -/</span></span>
+<span class="ln" id="L149"><a id="isP34Solution_airyAi"></a><a class="no" href="#L149">149</a><span class="lk">theorem</span> isP34Solution_airyAi (hα : α ^ 2 = 1) :</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    IsP34Solution α {s | airyAi s ≠ 0} (<span class="lk">fun</span> s ↦ (deriv airyAi s / airyAi s) ^ 2 - s)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      <span class="lk">fun</span> s ↦ -2 * (deriv airyAi s / airyAi s) * ((deriv airyAi s / airyAi s) ^ 2 - s) - 1 :=</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  isP34Solution_airy hα hasDerivAt_airyAi hasDerivAt_deriv_airyAi</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a><span class="lc">/-! ### The model problem -/</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a><span class="lc">/-- The function `u` of the model problem is a solution. -/</span></span>
+<span class="ln" id="L157"><a id="p34u_isP34Solution"></a><a class="no" href="#L157">157</a><span class="lk">theorem</span> p34u_isP34Solution {b κ c : ℂ} {U : Set ℂ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} (hκ : κ = 0 ∨ α = 0 ∨ 1 ≤ α.re)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    (h : IsP34Family α b κ c U Ψ C) (hU : IsOpen U) :</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    IsP34Solution α U (p34u C) (deriv (p34u C)) := <span class="lk">fun</span> _ hs ↦</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  ⟨(hasDerivAt_p34u hκ h hU hs).differentiableAt.hasDerivAt, _,</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    (hasDerivAt_deriv_p34u hκ h hU hs).differentiableAt.hasDerivAt, p34_equation hκ h hU hs⟩</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a><span class="lc">/-- The model problem gives solutions of Painlevé II with the parameter `1/2 - ε α`. -/</span></span>
+<span class="ln" id="L165"><a id="p34_isP2Solution"></a><a class="no" href="#L165">165</a><span class="lk">theorem</span> p34_isP2Solution {b κ c : ℂ} {U : Set ℂ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} (hκ : κ = 0 ∨ α = 0 ∨ 1 ≤ α.re)</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    (h : IsP34Family α b κ c U Ψ C) (hU : IsOpen U) (hk : k ^ 3 = 2) (hε : ε ^ 2 = 1)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    (hu : ∀ s ∈ U, p34u C s ≠ 0) : IsP2Solution (1 / 2 - ε * α) {x | -k⁻¹ * x ∈ U}</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      (p34ToP2 α ε k (p34u C) (deriv (p34u C))) (p34ToP2' α ε k (p34u C) (deriv (p34u C))) :=</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  (p34u_isP34Solution hκ h hU).miura hk hε hu</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

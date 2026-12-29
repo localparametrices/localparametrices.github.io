@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/HardEdgePearceyIntegral.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/HardEdgePearceyIntegral.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/HardEdgePearceyIntegral.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.RayIntegral</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.ParametricIntervalIntegral</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The hard-edge Pearcey integrals</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">In the variable `v = log s` the integrand `s ^ (β - 1) exp (-s² / 2 + σ s - ζ / s) ds` is</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`hepF β σ ζ v dv`, an entire function of `v`. The contour from `0` to `+∞` starts in the direction</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`arg s = arg ζ`. We take it as the half-line from `-∞` to `ℓ = log ζ`, the segment from `ℓ` to `0`</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">and the positive half-line. This defines `hepP β σ ℓ`, an entire function of `ℓ`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `hasDerivAt_hepP`: `d/dℓ P_β = -exp ℓ P_{β - 1}`, that is `d/dζ P_β = -P_{β - 1}`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `hepP_recurrence`: integration by parts.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `hepV`: the integrals from `-∞` to `+∞` through the upper (`a = π i`) and the lower (`a = -π i`)</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  half plane, entire functions of `ζ`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `hepP_sub_shift`, `hepP_add_two_pi`: the connection formulas.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">-/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> <span class="lk">scoped</span> ComplexConjugate Real</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-! ### The integrand -/</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- The integrand in the variable `v = log s`. -/</span></span>
+<span class="ln" id="L31"><a id="hepF"></a><a class="no" href="#L31">31</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepF (β σ : ℝ) (ζ v : ℂ) : ℂ :=</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  exp (β * v - exp (2 * v) / 2 + σ * exp v - ζ * exp (-v))</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="hepF_add"></a><a class="no" href="#L34">34</a><span class="lk">theorem</span> hepF_add (β c σ : ℝ) (ζ v : ℂ) : hepF (β + c) σ ζ v = exp (c * v) * hepF β σ ζ v := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">rw</span> [hepF, hepF, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a id="hepF_one"></a><a class="no" href="#L37">37</a><span class="lk">theorem</span> hepF_one (β σ : ℝ) (ζ v : ℂ) : hepF (β + 1) σ ζ v = exp v * hepF β σ ζ v := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">rw</span> [hepF_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a id="hepF_two"></a><a class="no" href="#L40">40</a><span class="lk">theorem</span> hepF_two (β σ : ℝ) (ζ v : ℂ) : hepF (β + 2) σ ζ v = exp (2 * v) * hepF β σ ζ v := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">rw</span> [hepF_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="hepF_neg_one"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> hepF_neg_one (β σ : ℝ) (ζ v : ℂ) :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    hepF (β - 1) σ ζ v = exp (-v) * hepF β σ ζ v := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">rw</span> [sub_eq_add_neg, hepF_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lc">/-- The derivative of the integrand, as a combination of integrands. -/</span></span>
+<span class="ln" id="L48"><a id="hepF&#x27;"></a><a class="no" href="#L48">48</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepF' (β σ : ℝ) (ζ v : ℂ) : ℂ :=</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  β * hepF β σ ζ v - hepF (β + 2) σ ζ v + σ * hepF (β + 1) σ ζ v + ζ * hepF (β - 1) σ ζ v</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a id="hasDerivAt_hepF"></a><a class="no" href="#L51">51</a><span class="lk">theorem</span> hasDerivAt_hepF (β σ : ℝ) (ζ v : ℂ) : HasDerivAt (hepF β σ ζ) (hepF' β σ ζ v) v := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> v : ℂ ↦ β * v - exp (2 * v) / 2 + σ * exp v - ζ * exp (-v))</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      (β - exp (2 * v) + σ * exp v + ζ * exp (-v)) v := <span class="lk">by</span></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    <span class="lk">have</span> a1 := (hasDerivAt_id v).const_mul (β : ℂ)</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    <span class="lk">have</span> a2 := (((hasDerivAt_id v).const_mul (2 : ℂ)).cexp).div_const 2</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">have</span> a3 := (hasDerivAt_exp v).const_mul (σ : ℂ)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    <span class="lk">have</span> a4 := ((hasDerivAt_id v).fun_neg.cexp).const_mul ζ</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    <span class="lk">refine</span> (((a1.sub a2).add a3).sub a4).congr_deriv ?_</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">simp</span> only [id]; ring</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">refine</span> h1.cexp.congr_deriv ?_</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">rw</span> [hepF', hepF_one, hepF_two, hepF_neg_one, hepF]; ring</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a id="hasDerivAt_hepF_param"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> hasDerivAt_hepF_param (β σ : ℝ) (ζ v : ℂ) :</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    HasDerivAt (<span class="lk">fun</span> ζ ↦ hepF β σ ζ v) (-hepF (β - 1) σ ζ v) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> h1 := (((hasDerivAt_id ζ).mul_const (exp (-v))).const_sub</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    (β * v - exp (2 * v) / 2 + σ * exp v)).cexp</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">refine</span> h1.congr_deriv ?_</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">rw</span> [hepF_neg_one, hepF]; <span class="lk">simp</span> only [id]; ring</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a id="continuous_hepF_uncurry"></a><a class="no" href="#L70">70</a><span class="lk">theorem</span> continuous_hepF_uncurry (β σ : ℝ) : Continuous <span class="lk">fun</span> p : ℂ × ℂ ↦ hepF β σ p.1 p.2 := <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  unfold hepF; fun_prop</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a id="continuous_hepF"></a><a class="no" href="#L73">73</a><span class="lk">theorem</span> continuous_hepF (β σ : ℝ) (ζ : ℂ) : Continuous (hepF β σ ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  unfold hepF; fun_prop</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a id="differentiable_hepF"></a><a class="no" href="#L76">76</a><span class="lk">theorem</span> differentiable_hepF (β σ : ℝ) (ζ : ℂ) : Differentiable ℂ (hepF β σ ζ) :=</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">fun</span> v ↦ (hasDerivAt_hepF β σ ζ v).differentiableAt</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lc">/-! ### Bounds on the half-lines -/</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a id="exists_hepF_right_le"></a><a class="no" href="#L81">81</a><span class="lk">theorem</span> exists_hepF_right_le (β σ A : ℝ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ ζ a : ℂ, ‖ζ‖ ≤ A → ‖a‖ ≤ A →</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    a.re = 0 → exp (2 * a) = 1 → ∀ x : ℝ, 0 ≤ x → ‖hepF β σ ζ (x + a)‖ ≤ C * Real.exp (-x) := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">set</span> b := |β| + 1 + |σ|</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">refine</span> ⟨Real.exp (b ^ 2 / 2 + |β| * A + A), (Real.exp_pos _).le, <span class="lk">fun</span> ζ a hζ ha ha0 ha2 x hx ↦ ?_⟩</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">rw</span> [hepF, norm_exp, ← Real.exp_add, Real.exp_le_exp]</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> hb : 0 ≤ |β| := abs_nonneg β</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> h1 : ((β : ℂ) * (x + a)).re ≤ |β| * x := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">rw</span> [re_ofReal_mul, add_re, ofReal_re, ha0, add_zero]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_right (le_abs_self β) hx</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> h2 : (exp (2 * ((x : ℂ) + a)) / 2).re = Real.exp x ^ 2 / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">rw</span> [mul_add, exp_add, ha2, mul_one, <span class="lk">show</span> (2 : ℂ) * x = ((2 * x : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      ← ofReal_exp, <span class="lk">show</span> ((Real.exp (2 * x) : ℝ) : ℂ) / 2 = ((Real.exp (2 * x) / 2 : ℝ) : ℂ) <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>        push_cast; ring, ofReal_re, ← Real.exp_natCast_mul]</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    norm_num</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h3 : ((σ : ℂ) * exp (x + a)).re ≤ |σ| * Real.exp x := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">refine</span> (re_le_norm _).trans ?_</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    <span class="lk">rw</span> [norm_mul, norm_real, norm_exp, add_re, ofReal_re, ha0, add_zero, Real.norm_eq_abs]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">have</span> h4 : -(ζ * exp (-(x + a))).re ≤ A := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">refine</span> (neg_le_abs _).trans ((abs_re_le_norm _).trans ?_)</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    <span class="lk">rw</span> [norm_mul, norm_exp, neg_re, add_re, ofReal_re, ha0, add_zero]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    calc _ ≤ ‖ζ‖ * 1 := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>          gcongr; <span class="lk">exact</span> Real.exp_le_one_iff.2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      _ ≤ A := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> h5 : x + 1 ≤ Real.exp x := Real.add_one_le_exp x</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">have</span> h6 : (|β| + 1) * x ≤ (|β| + 1) * Real.exp x := <span class="lk">by</span> gcongr; linarith</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h7 : 0 ≤ |β| * A := mul_nonneg hb ((norm_nonneg _).trans hζ)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">rw</span> [sub_re, add_re, sub_re, h2]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  nlinarith [sq_nonneg (Real.exp x - b)]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a id="exists_hepF_left_le"></a><a class="no" href="#L110">110</a><span class="lk">theorem</span> exists_hepF_left_le (β σ B : ℝ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ ℓ : ℂ, ℓ.re ≤ B → ∀ y : ℝ, 0 ≤ y →</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    ‖hepF β σ (exp ℓ) (ℓ - y)‖ ≤ C * Real.exp (β * ℓ.re) * Real.exp (-y) := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">set</span> b := |β| + 1</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">refine</span> ⟨Real.exp (b ^ 2 / 2 + Real.exp B ^ 2 / 2 + |σ| * Real.exp B), (Real.exp_pos _).le,</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">fun</span> ℓ hℓ y hy ↦ ?_⟩</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">rw</span> [hepF, norm_exp, ← Real.exp_add, ← Real.exp_add, Real.exp_le_exp]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">have</span> h0 : ‖exp (ℓ - y)‖ ≤ Real.exp B := <span class="lk">by</span></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">rw</span> [norm_exp, Real.exp_le_exp, sub_re, ofReal_re]; linarith</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> h1 : ((β : ℂ) * (ℓ - y)).re ≤ β * ℓ.re + |β| * y := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    <span class="lk">rw</span> [re_ofReal_mul, sub_re, ofReal_re, mul_sub]</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">have</span> := mul_le_mul_of_nonneg_right (neg_le_abs β) hy</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    linarith</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> h2 : -(exp (2 * (ℓ - y)) / 2).re ≤ Real.exp B ^ 2 / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">refine</span> (neg_le_abs _).trans ((abs_re_le_norm _).trans ?_)</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">rw</span> [<span class="lk">show</span> exp (2 * (ℓ - y)) = exp (ℓ - y) ^ 2 <span class="lk">by</span> <span class="lk">rw</span> [← exp_natCast_mul]; norm_num, norm_div,</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      norm_pow, norm_ofNat]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    gcongr</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> h3 : ((σ : ℂ) * exp (ℓ - y)).re ≤ |σ| * Real.exp B := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">refine</span> (re_le_norm _).trans ?_</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_eq_abs]</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    gcongr</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> h4 : (exp ℓ * exp (-(ℓ - y))).re = Real.exp y := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">rw</span> [← exp_add, <span class="lk">show</span> ℓ + -(ℓ - y) = y <span class="lk">by</span> ring, ← ofReal_exp, ofReal_re]</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> h5 := Real.quadratic_le_exp_of_nonneg hy</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">rw</span> [sub_re, add_re, sub_re, h4]</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  nlinarith [sq_nonneg (y - b)]</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a></span>
+<span class="ln" id="L137"><a id="hep_integrable_bound"></a><a class="no" href="#L137">137</a><span class="lk">theorem</span> hep_integrable_bound (C : ℝ) :</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    IntegrableOn (<span class="lk">fun</span> x : ℝ ↦ C * Real.exp (-x)) (Ioi 0) :=</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  (_root_.integrableOn_exp_neg_Ioi (0 : ℝ)).const_mul C</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a><span class="lc">/-- An integral over a compact interval depending on a complex parameter. -/</span></span>
+<span class="ln" id="L142"><a id="hasDerivAt_unitIntegral"></a><a class="no" href="#L142">142</a><span class="lk">theorem</span> hasDerivAt_unitIntegral {h h' : ℂ → ℝ → ℂ} (hc : Continuous <span class="lk">fun</span> p : ℂ × ℝ ↦ h p.1 p.2)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    (hc' : Continuous <span class="lk">fun</span> p : ℂ × ℝ ↦ h' p.1 p.2)</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    (hd : ∀ z x, HasDerivAt (<span class="lk">fun</span> z ↦ h z x) (h' z x) z) (z : ℂ) :</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    HasDerivAt (<span class="lk">fun</span> z ↦ ∫ x <span class="lk">in</span> (0 : ℝ)..1, h z x) (∫ x <span class="lk">in</span> (0 : ℝ)..1, h' z x) z := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">obtain</span> ⟨C, hC⟩ := ((isCompact_closedBall z 1).prod (isCompact_Icc (a := (0 : ℝ))</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    (b := 1))).exists_bound_of_continuousOn hc'.continuousOn</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> c1 : ∀ z, Continuous (h z) := <span class="lk">fun</span> z ↦ hc.comp (Continuous.prodMk_right z)</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> c2 : ∀ z, Continuous (h' z) := <span class="lk">fun</span> z ↦ hc'.comp (Continuous.prodMk_right z)</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">refine</span> (intervalIntegral.hasDerivAt_integral_of_dominated_loc_of_deriv_le (bound := <span class="lk">fun</span> _ ↦ C)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    (Metric.ball_mem_nhds z one_pos) (.of_forall <span class="lk">fun</span> z ↦ (c1 z).aestronglyMeasurable)</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    ((c1 z).intervalIntegrable _ _) (c2 z).aestronglyMeasurable ?_ (<span class="lk">by</span> <span class="lk">simp</span>) ?_).2</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  · <span class="lk">refine</span> .of_forall <span class="lk">fun</span> x hx w hw ↦ hC (w, x) ⟨Metric.ball_subset_closedBall hw, ?_⟩</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">rw</span> [uIoc_of_le zero_le_one] at hx</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">exact</span> ⟨hx.1.le, hx.2⟩</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  · <span class="lk">exact</span> .of_forall <span class="lk">fun</span> x _ w _ ↦ hd w x</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a></span>
+<span class="ln" id="L158"><a id="integral_comb3"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> integral_comb3 {X : Type*} [MeasurableSpace X] {μ : Measure X} {f g h : X → ℂ}</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    (hf : Integrable f μ) (hg : Integrable g μ) (hh : Integrable h μ) :</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    ∫ x, f x - g x + h x ∂μ = ∫ x, f x ∂μ - ∫ x, g x ∂μ + ∫ x, h x ∂μ := <span class="lk">by</span></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">have</span> h1 : Integrable (<span class="lk">fun</span> x ↦ f x - g x) μ := hf.sub hg</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">rw</span> [integral_add h1 hh, integral_sub hf hg]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a id="integral_comb4"></a><a class="no" href="#L164">164</a><span class="lk">theorem</span> integral_comb4 {X : Type*} [MeasurableSpace X] {μ : Measure X} {f g h k : X → ℂ}</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    (hf : Integrable f μ) (hg : Integrable g μ) (hh : Integrable h μ) (hk : Integrable k μ) :</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    ∫ x, f x - g x + h x + k x ∂μ = ∫ x, f x ∂μ - ∫ x, g x ∂μ + ∫ x, h x ∂μ + ∫ x, k x ∂μ := <span class="lk">by</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">have</span> h1 : Integrable (<span class="lk">fun</span> x ↦ f x - g x + h x) μ := (hf.sub hg).add hh</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">rw</span> [integral_add h1 hk, integral_comb3 hf hg hh]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a><span class="lc">/-! ### The three pieces of the contour -/</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a><span class="lc">/-- The integral over the half-line from `-∞` to `ℓ`. -/</span></span>
+<span class="ln" id="L173"><a id="hepL"></a><a class="no" href="#L173">173</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepL (β σ : ℝ) (ℓ : ℂ) : ℂ := ∫ y <span class="lk">in</span> Ioi (0 : ℝ), hepF β σ (exp ℓ) (ℓ - y)</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a><span class="lc">/-- The integral over the half-line from `a` to `a + ∞`. -/</span></span>
+<span class="ln" id="L176"><a id="hepR"></a><a class="no" href="#L176">176</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepR (β σ : ℝ) (ζ a : ℂ) : ℂ := ∫ x <span class="lk">in</span> Ioi (0 : ℝ), hepF β σ ζ (x + a)</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a><span class="lc">/-- The integral over the segment from `b` to `a`. -/</span></span>
+<span class="ln" id="L179"><a id="hepM"></a><a class="no" href="#L179">179</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepM (β σ : ℝ) (ζ b a : ℂ) : ℂ := starPrimitive b (hepF β σ ζ) a</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a></span>
+<span class="ln" id="L181"><a id="integrableOn_hepL"></a><a class="no" href="#L181">181</a><span class="lk">theorem</span> integrableOn_hepL (β σ : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    IntegrableOn (<span class="lk">fun</span> y : ℝ ↦ hepF β σ (exp ℓ) (ℓ - y)) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">obtain</span> ⟨C, -, hC⟩ := exists_hepF_left_le β σ ℓ.re</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">refine</span> (hep_integrable_bound (C * Real.exp (β * ℓ.re))).mono'</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    ((continuous_hepF β σ _).comp (<span class="lk">by</span> fun_prop)).aestronglyMeasurable ?_</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> y hy</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">exact</span> hC ℓ le_rfl y (le_of_lt hy)</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a></span>
+<span class="ln" id="L189"><a id="integrableOn_hepR"></a><a class="no" href="#L189">189</a><span class="lk">theorem</span> integrableOn_hepR (β σ : ℝ) (ζ : ℂ) {a : ℂ} (ha : a.re = 0) (ha2 : exp (2 * a) = 1) :</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    IntegrableOn (<span class="lk">fun</span> x : ℝ ↦ hepF β σ ζ (x + a)) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">obtain</span> ⟨C, -, hC⟩ := exists_hepF_right_le β σ (max ‖ζ‖ ‖a‖)</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">refine</span> (hep_integrable_bound C).mono'</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    ((continuous_hepF β σ _).comp (<span class="lk">by</span> fun_prop)).aestronglyMeasurable ?_</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">exact</span> hC ζ a (le_max_left _ _) (le_max_right _ _) ha ha2 x (le_of_lt hx)</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a></span>
+<span class="ln" id="L197"><a id="hepM_eq_sub"></a><a class="no" href="#L197">197</a><span class="lk">theorem</span> hepM_eq_sub {β σ : ℝ} {ζ : ℂ} {g : ℂ → ℂ} (hg : ∀ v, HasDerivAt g (hepF β σ ζ v) v)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    (b a : ℂ) : hepM β σ ζ b a = g a - g b := <span class="lk">by</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> h1 : ∀ v ∈ (univ : Set ℂ), HasDerivWithinAt (<span class="lk">fun</span> v ↦ hepM β σ ζ b v - g v) 0 univ v :=</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">fun</span> v _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      <span class="lk">have</span> := (hasDerivAt_starPrimitive isOpen_univ (starConvex_univ b)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>        (differentiable_hepF β σ ζ).differentiableOn (mem_univ v)).sub (hg v)</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      <span class="lk">rw</span> [sub_self] at this</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      <span class="lk">exact</span> this.hasDerivWithinAt</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">have</span> h2 := convex_univ.norm_image_sub_le_of_norm_hasDerivWithin_le (C := 0) h1 (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    (mem_univ b) (mem_univ a)</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">rw</span> [zero_mul, norm_le_zero_iff, hepM, hepM, starPrimitive_self] at h2</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">rw</span> [hepM]; linear_combination h2</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a></span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a><span class="lc">/-- Integration by parts over the left half-line. -/</span></span>
+<span class="ln" id="L211"><a id="hepL_parts"></a><a class="no" href="#L211">211</a><span class="lk">theorem</span> hepL_parts (β σ : ℝ) (ℓ : ℂ) : β * hepL β σ ℓ - hepL (β + 2) σ ℓ + σ * hepL (β + 1) σ ℓ +</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    exp ℓ * hepL (β - 1) σ ℓ = hepF β σ (exp ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">have</span> hd : ∀ y ∈ Ioi (0 : ℝ), HasDerivAt (<span class="lk">fun</span> y : ℝ ↦ hepF β σ (exp ℓ) (ℓ - y))</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      (-hepF' β σ (exp ℓ) (ℓ - y)) y := <span class="lk">fun</span> y _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> y : ℝ ↦ ℓ - (y : ℂ)) (-1) y := <span class="lk">by</span></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>      <span class="lk">simpa</span> using ((hasDerivAt_id y).ofReal_comp).const_sub ℓ</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">refine</span> ((hasDerivAt_hepF β σ (exp ℓ) (ℓ - y)).scomp y h1).congr_deriv ?_</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">simp</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">have</span> i0 := (integrableOn_hepL β σ ℓ).const_mul (β : ℂ)</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> i1 := integrableOn_hepL (β + 2) σ ℓ</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">have</span> i2 := (integrableOn_hepL (β + 1) σ ℓ).const_mul (σ : ℂ)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">have</span> i3 := (integrableOn_hepL (β - 1) σ ℓ).const_mul (exp ℓ)</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> y : ℝ ↦ hepF β σ (exp ℓ) (ℓ - y)) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    <span class="lk">obtain</span> ⟨C, -, hC⟩ := exists_hepF_left_le β σ ℓ.re</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    <span class="lk">refine</span> squeeze_zero_norm' ((eventually_ge_atTop 0).mono <span class="lk">fun</span> y hy ↦ hC ℓ le_rfl y hy) ?_</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">simpa</span> using Real.tendsto_exp_neg_atTop_nhds_zero.const_mul (C * Real.exp (β * ℓ.re))</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> h2 := integral_Ioi_of_hasDerivAt_of_tendsto (a := (0 : ℝ))</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    ((continuous_hepF β σ (exp ℓ)).comp (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> y : ℝ ↦ ℓ - (y : ℂ))</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      |&gt;.continuousAt.continuousWithinAt) hd (((i0.sub i1).add i2).add i3).neg ht</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">rw</span> [integral_neg] at h2</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">simp</span> only [hepF', Function.comp, ofReal_zero, sub_zero, zero_sub] at h2</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">rw</span> [integral_comb4 i0 i1 i2 i3, integral_const_mul, integral_const_mul, integral_const_mul] at h2</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">exact</span> neg_injective h2</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a><span class="lc">/-- Integration by parts over the right half-line. -/</span></span>
+<span class="ln" id="L236"><a id="hepR_parts"></a><a class="no" href="#L236">236</a><span class="lk">theorem</span> hepR_parts (β σ : ℝ) (ζ : ℂ) {a : ℂ} (ha : a.re = 0) (ha2 : exp (2 * a) = 1) :</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    β * hepR β σ ζ a - hepR (β + 2) σ ζ a + σ * hepR (β + 1) σ ζ a + ζ * hepR (β - 1) σ ζ a =</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      -hepF β σ ζ a := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">have</span> hd : ∀ x ∈ Ioi (0 : ℝ), HasDerivAt (<span class="lk">fun</span> x : ℝ ↦ hepF β σ ζ (x + a))</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      (hepF' β σ ζ (x + a)) x := <span class="lk">fun</span> x _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x : ℝ ↦ (x : ℂ) + a) 1 x := <span class="lk">by</span></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>      <span class="lk">simpa</span> using ((hasDerivAt_id x).ofReal_comp).add_const a</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">refine</span> ((hasDerivAt_hepF β σ ζ (x + a)).scomp x h1).congr_deriv ?_</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    <span class="lk">simp</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">have</span> i0 := (integrableOn_hepR β σ ζ ha ha2).const_mul (β : ℂ)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> i1 := integrableOn_hepR (β + 2) σ ζ ha ha2</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> i2 := (integrableOn_hepR (β + 1) σ ζ ha ha2).const_mul (σ : ℂ)</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> i3 := (integrableOn_hepR (β - 1) σ ζ ha ha2).const_mul ζ</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> x : ℝ ↦ hepF β σ ζ (x + a)) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    <span class="lk">obtain</span> ⟨C, -, hC⟩ := exists_hepF_right_le β σ (max ‖ζ‖ ‖a‖)</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    <span class="lk">refine</span> squeeze_zero_norm' ((eventually_ge_atTop 0).mono <span class="lk">fun</span> x hx ↦</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>      hC ζ a (le_max_left _ _) (le_max_right _ _) ha ha2 x hx) ?_</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">simpa</span> using Real.tendsto_exp_neg_atTop_nhds_zero.const_mul C</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">have</span> h2 := integral_Ioi_of_hasDerivAt_of_tendsto (a := (0 : ℝ))</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    ((continuous_hepF β σ ζ).comp (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> x : ℝ ↦ (x : ℂ) + a)</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>      |&gt;.continuousAt.continuousWithinAt) hd (((i0.sub i1).add i2).add i3) ht</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">simp</span> only [hepF', Function.comp, ofReal_zero, zero_add, zero_sub] at h2</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">rw</span> [integral_comb4 i0 i1 i2 i3, integral_const_mul, integral_const_mul, integral_const_mul] at h2</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">exact</span> h2</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a></span>
+<span class="ln" id="L261"><a id="hepM_parts"></a><a class="no" href="#L261">261</a><span class="lk">theorem</span> hepM_parts (β σ : ℝ) (ζ b a : ℂ) :</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    β * hepM β σ ζ b a - hepM (β + 2) σ ζ b a + σ * hepM (β + 1) σ ζ b a +</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      ζ * hepM (β - 1) σ ζ b a = hepF β σ ζ a - hepF β σ ζ b := <span class="lk">by</span></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>  <span class="lk">obtain</span> ⟨g0, h0⟩ := exists_primitive (differentiable_hepF β σ ζ)</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">obtain</span> ⟨g1, h1⟩ := exists_primitive (differentiable_hepF (β + 2) σ ζ)</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">obtain</span> ⟨g2, h2⟩ := exists_primitive (differentiable_hepF (β + 1) σ ζ)</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">obtain</span> ⟨g3, h3⟩ := exists_primitive (differentiable_hepF (β - 1) σ ζ)</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> h4 : ∀ v ∈ (univ : Set ℂ), HasDerivWithinAt (<span class="lk">fun</span> v ↦ β * g0 v - g1 v + σ * g2 v + ζ * g3 v -</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      hepF β σ ζ v) 0 univ v := <span class="lk">fun</span> v _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">refine</span> ((((((h0 v).const_mul (β : ℂ)).sub (h1 v)).add ((h2 v).const_mul (σ : ℂ))).add</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      ((h3 v).const_mul ζ)).sub (hasDerivAt_hepF β σ ζ v)).congr_deriv ?_ |&gt;.hasDerivWithinAt</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    <span class="lk">rw</span> [hepF']; ring</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">have</span> h5 := convex_univ.norm_image_sub_le_of_norm_hasDerivWithin_le (C := 0) h4 (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    (mem_univ b) (mem_univ a)</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">rw</span> [zero_mul, norm_le_zero_iff] at h5</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">rw</span> [hepM_eq_sub h0, hepM_eq_sub h1, hepM_eq_sub h2, hepM_eq_sub h3]</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  linear_combination h5</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a></span>
+<span class="ln" id="L279"><a id="hasDerivAt_hepL"></a><a class="no" href="#L279">279</a><span class="lk">theorem</span> hasDerivAt_hepL (β σ : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    HasDerivAt (hepL β σ) (hepF β σ (exp ℓ) ℓ - exp ℓ * hepL (β - 1) σ ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">obtain</span> ⟨C0, h0, hC0⟩ := exists_hepF_left_le β σ (ℓ.re + 1)</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">obtain</span> ⟨C1, h1, hC1⟩ := exists_hepF_left_le (β + 2) σ (ℓ.re + 1)</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">obtain</span> ⟨C2, h2, hC2⟩ := exists_hepF_left_le (β + 1) σ (ℓ.re + 1)</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">set</span> K : ℝ → ℝ := <span class="lk">fun</span> γ ↦ Real.exp (|γ| * (|ℓ.re| + 1))</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> hK : ∀ γ : ℝ, ∀ z ∈ Metric.ball ℓ 1, Real.exp (γ * z.re) ≤ K γ := <span class="lk">fun</span> γ z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">refine</span> Real.exp_le_exp.2 ((le_abs_self _).trans ?_)</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">rw</span> [abs_mul]</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    gcongr</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">have</span> h3 : |z.re - ℓ.re| &lt; 1 := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      <span class="lk">rw</span> [← sub_re]; <span class="lk">exact</span> (abs_re_le_norm _).trans_lt (<span class="lk">by</span> <span class="lk">simpa</span> [dist_eq_norm] using hz)</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    <span class="lk">have</span> h4 := abs_add_le (z.re - ℓ.re) ℓ.re</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    <span class="lk">rw</span> [sub_add_cancel] at h4</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    linarith</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">have</span> hre : ∀ z ∈ Metric.ball ℓ 1, z.re ≤ ℓ.re + 1 := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    <span class="lk">have</span> h3 : |z.re - ℓ.re| &lt; 1 := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      <span class="lk">rw</span> [← sub_re]; <span class="lk">exact</span> (abs_re_le_norm _).trans_lt (<span class="lk">by</span> <span class="lk">simpa</span> [dist_eq_norm] using hz)</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    linarith [(abs_lt.1 h3).2]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">have</span> i0 := (integrableOn_hepL β σ ℓ).const_mul (β : ℂ)</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> i1 := integrableOn_hepL (β + 2) σ ℓ</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> i2 := (integrableOn_hepL (β + 1) σ ℓ).const_mul (σ : ℂ)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> main := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (𝕜 := ℂ)</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    (μ := volume.restrict (Ioi (0 : ℝ)))</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    (F := <span class="lk">fun</span> ℓ (y : ℝ) ↦ hepF β σ (exp ℓ) (ℓ - y))</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    (F' := <span class="lk">fun</span> ℓ (y : ℝ) ↦ β * hepF β σ (exp ℓ) (ℓ - y) - hepF (β + 2) σ (exp ℓ) (ℓ - y) +</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>      σ * hepF (β + 1) σ (exp ℓ) (ℓ - y))</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    (bound := <span class="lk">fun</span> y ↦ (|β| * (C0 * K β) + C1 * K (β + 2) + |σ| * (C2 * K (β + 1))) *</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>      Real.exp (-y)) (Metric.ball_mem_nhds ℓ one_pos)</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    (.of_forall <span class="lk">fun</span> z ↦ (integrableOn_hepL β σ z).aestronglyMeasurable)</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    (integrableOn_hepL β σ ℓ) ((i0.sub i1).add i2).aestronglyMeasurable ?_</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    (hep_integrable_bound _) ?_).2</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  · <span class="lk">refine</span> main.congr_deriv ?_</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">rw</span> [integral_comb3 i0 i1 i2, integral_const_mul, integral_const_mul]</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    <span class="lk">have</span> h3 := hepL_parts β σ ℓ</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    <span class="lk">simp</span> only [hepL] at h3 ⊢</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    linear_combination h3</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> y hy z hz</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">have</span> hy' : 0 ≤ y := le_of_lt hy</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">have</span> a0 := hC0 z (hre z hz) y hy'</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">have</span> a1 := hC1 z (hre z hz) y hy'</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    <span class="lk">have</span> a2 := hC2 z (hre z hz) y hy'</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    calc _ ≤ |β| * ‖hepF β σ (exp z) (z - y)‖ + ‖hepF (β + 2) σ (exp z) (z - y)‖ +</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>          |σ| * ‖hepF (β + 1) σ (exp z) (z - y)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>          <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>          <span class="lk">rw</span> [norm_mul (σ : ℂ), norm_real, Real.norm_eq_abs]</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>          gcongr</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>          <span class="lk">refine</span> (norm_sub_le _ _).trans ?_</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>          <span class="lk">rw</span> [norm_mul (β : ℂ), norm_real, Real.norm_eq_abs]</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      _ ≤ |β| * (C0 * K β * Real.exp (-y)) + C1 * K (β + 2) * Real.exp (-y) +</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>          |σ| * (C2 * K (β + 1) * Real.exp (-y)) := <span class="lk">by</span></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>          <span class="lk">have</span> b0 := hK β z hz</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>          <span class="lk">have</span> b1 := hK (β + 2) z hz</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>          <span class="lk">have</span> b2 := hK (β + 1) z hz</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>          gcongr</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>          · <span class="lk">exact</span> a0.trans (<span class="lk">by</span> gcongr)</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>          · <span class="lk">exact</span> a1.trans (<span class="lk">by</span> gcongr)</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>          · <span class="lk">exact</span> a2.trans (<span class="lk">by</span> gcongr)</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  · <span class="lk">refine</span> .of_forall <span class="lk">fun</span> y z _ ↦ ?_</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    <span class="lk">have</span> h3 : ∀ γ : ℝ, ∀ z : ℂ, hepF γ σ (exp z) (z - y) =</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>        exp (γ * (z - y) - exp (2 * (z - y)) / 2 + σ * exp (z - y) - exp y) := <span class="lk">fun</span> γ z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>      <span class="lk">rw</span> [hepF, ← exp_add]; congr 3; ring</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    <span class="lk">simp</span> only [h3]</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    <span class="lk">have</span> b0 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ z - (y : ℂ)) 1 z := (hasDerivAt_id z).sub_const _</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    <span class="lk">have</span> b1 := b0.const_mul (β : ℂ)</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    <span class="lk">have</span> b2 := ((b0.const_mul (2 : ℂ)).cexp).div_const 2</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">have</span> b3 := b0.cexp.const_mul (σ : ℂ)</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">refine</span> (((b1.sub b2).add b3).sub_const (exp y)).cexp.congr_deriv ?_</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">have</span> e1 : exp (((β + 2 : ℝ) : ℂ) * (z - y) - exp (2 * (z - y)) / 2 + σ * exp (z - y) - exp y) =</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>        exp (2 * (z - y)) *</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>          exp (β * (z - y) - exp (2 * (z - y)) / 2 + σ * exp (z - y) - exp y) := <span class="lk">by</span></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>      <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    <span class="lk">have</span> e2 : exp (((β + 1 : ℝ) : ℂ) * (z - y) - exp (2 * (z - y)) / 2 + σ * exp (z - y) - exp y) =</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>        exp (z - y) *</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>          exp (β * (z - y) - exp (2 * (z - y)) / 2 + σ * exp (z - y) - exp y) := <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    <span class="lk">rw</span> [e1, e2]</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    <span class="lk">simp</span> only [Pi.add_apply, Pi.sub_apply]</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>    ring</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a></span>
+<span class="ln" id="L360"><a id="hasDerivAt_hepR"></a><a class="no" href="#L360">360</a><span class="lk">theorem</span> hasDerivAt_hepR (β σ : ℝ) (ζ : ℂ) {a : ℂ} (ha : a.re = 0) (ha2 : exp (2 * a) = 1) :</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    HasDerivAt (<span class="lk">fun</span> ζ ↦ hepR β σ ζ a) (-hepR (β - 1) σ ζ a) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">obtain</span> ⟨C, -, hC⟩ := exists_hepF_right_le (β - 1) σ (max (‖ζ‖ + 1) ‖a‖)</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  <span class="lk">have</span> main := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (𝕜 := ℂ)</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    (μ := volume.restrict (Ioi (0 : ℝ)))</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    (F := <span class="lk">fun</span> ζ (x : ℝ) ↦ hepF β σ ζ (x + a)) (F' := <span class="lk">fun</span> ζ (x : ℝ) ↦ -hepF (β - 1) σ ζ (x + a))</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    (bound := <span class="lk">fun</span> x ↦ C * Real.exp (-x)) (Metric.ball_mem_nhds ζ one_pos)</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    (.of_forall <span class="lk">fun</span> z ↦ (integrableOn_hepR β σ z ha ha2).aestronglyMeasurable)</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    (integrableOn_hepR β σ ζ ha ha2) (integrableOn_hepR _ σ ζ ha ha2).aestronglyMeasurable.neg ?_</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    (hep_integrable_bound _) ?_).2</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  · <span class="lk">refine</span> main.congr_deriv ?_</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>    <span class="lk">rw</span> [integral_neg]; rfl</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> x hx z hz</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    <span class="lk">rw</span> [norm_neg]</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">refine</span> hC z a (le_trans ?_ (le_max_left _ _)) (le_max_right _ _) ha ha2 x (le_of_lt hx)</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">have</span> h3 : ‖z - ζ‖ &lt; 1 := <span class="lk">by</span> <span class="lk">simpa</span> [dist_eq_norm] using hz</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">have</span> h4 := norm_add_le (z - ζ) ζ</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">rw</span> [sub_add_cancel] at h4</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    linarith</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  · <span class="lk">exact</span> .of_forall <span class="lk">fun</span> x z _ ↦ hasDerivAt_hepF_param β σ z (x + a)</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a></span>
+<span class="ln" id="L381"><a id="hasDerivAt_hepM"></a><a class="no" href="#L381">381</a><span class="lk">theorem</span> hasDerivAt_hepM (β σ : ℝ) (ℓ a : ℂ) : HasDerivAt (<span class="lk">fun</span> ℓ ↦ hepM β σ (exp ℓ) ℓ a)</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    (-hepF β σ (exp ℓ) ℓ - exp ℓ * hepM (β - 1) σ (exp ℓ) ℓ a) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">have</span> h1 := hasDerivAt_unitIntegral</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    (h := <span class="lk">fun</span> ℓ x ↦ (a - ℓ) * hepF β σ (exp ℓ) (ℓ + x * (a - ℓ)))</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    (h' := <span class="lk">fun</span> ℓ x ↦ (-hepF β σ (exp ℓ) (ℓ + x * (a - ℓ)) +</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>      (a - ℓ) * (1 - x) * hepF' β σ (exp ℓ) (ℓ + x * (a - ℓ))) -</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>      exp ℓ * ((a - ℓ) * hepF (β - 1) σ (exp ℓ) (ℓ + x * (a - ℓ)))) ?_ ?_ ?_ ℓ</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  · <span class="lk">refine</span> h1.congr_deriv ?_</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">have</span> c0 : Continuous <span class="lk">fun</span> x : ℝ ↦ -hepF β σ (exp ℓ) (ℓ + x * (a - ℓ)) +</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>        (a - ℓ) * (1 - x) * hepF' β σ (exp ℓ) (ℓ + x * (a - ℓ)) := <span class="lk">by</span></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>      unfold hepF' hepF; fun_prop</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    <span class="lk">have</span> c1 : Continuous <span class="lk">fun</span> x : ℝ ↦</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>        exp ℓ * ((a - ℓ) * hepF (β - 1) σ (exp ℓ) (ℓ + x * (a - ℓ))) := <span class="lk">by</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>      unfold hepF; fun_prop</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    <span class="lk">rw</span> [intervalIntegral.integral_sub (c0.intervalIntegrable _ _) (c1.intervalIntegrable _ _),</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>      intervalIntegral.integral_const_mul]</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    <span class="lk">have</span> h2 := intervalIntegral.integral_eq_sub_of_hasDerivAt (a := (0 : ℝ)) (b := 1)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>      (f := <span class="lk">fun</span> x : ℝ ↦ (1 - (x : ℂ)) * hepF β σ (exp ℓ) (ℓ + x * (a - ℓ)))</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>      (f' := <span class="lk">fun</span> x : ℝ ↦ -hepF β σ (exp ℓ) (ℓ + x * (a - ℓ)) +</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>        (a - ℓ) * (1 - x) * hepF' β σ (exp ℓ) (ℓ + x * (a - ℓ))) (<span class="lk">fun</span> x _ ↦ ?_)</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      (c0.intervalIntegrable _ _)</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    · <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>      <span class="lk">simp</span> [hepM, starPrimitive]</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    · <span class="lk">have</span> b1 : HasDerivAt (<span class="lk">fun</span> x : ℝ ↦ 1 - (x : ℂ)) (-1) x := <span class="lk">by</span></span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>        <span class="lk">simpa</span> using ((hasDerivAt_id x).ofReal_comp).const_sub (1 : ℂ)</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      <span class="lk">have</span> b2 : HasDerivAt (<span class="lk">fun</span> x : ℝ ↦ ℓ + (x : ℂ) * (a - ℓ)) (a - ℓ) x := <span class="lk">by</span></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>        <span class="lk">simpa</span> using (((hasDerivAt_id x).ofReal_comp).mul_const (a - ℓ)).const_add ℓ</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>      <span class="lk">refine</span> (b1.mul ((hasDerivAt_hepF β σ (exp ℓ) _).scomp x b2)).congr_deriv ?_</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>      <span class="lk">simp</span> only [smul_eq_mul, Function.comp]; ring</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  · unfold hepF; fun_prop</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  · unfold hepF' hepF; fun_prop</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  · intro z x</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    <span class="lk">have</span> b1 : HasDerivAt (<span class="lk">fun</span> z ↦ a - z) (-1) z := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id z).const_sub a</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    <span class="lk">have</span> b2 : HasDerivAt (<span class="lk">fun</span> z ↦ z + x * (a - z)) (1 + x * (-1)) z :=</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      (hasDerivAt_id z).add (b1.const_mul (x : ℂ))</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    <span class="lk">have</span> b3 := ((((b2.const_mul (β : ℂ)).sub (((b2.const_mul (2 : ℂ)).cexp).div_const 2)).add</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>      (b2.cexp.const_mul (σ : ℂ))).sub ((hasDerivAt_exp z).mul (b2.fun_neg.cexp))).cexp</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">refine</span> (b1.mul b3).congr_deriv ?_</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    <span class="lk">rw</span> [hepF', hepF_one, hepF_two, hepF_neg_one]</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    <span class="lk">simp</span> only [hepF, Pi.add_apply, Pi.sub_apply, Pi.mul_apply]</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    ring</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a></span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a><span class="lc">/-! ### The recessive solution -/</span></span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a></span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a><span class="lc">/-- The integral `p₀` over the contour from `0` to `+∞`, as a function of `ℓ = log ζ`. -/</span></span>
+<span class="ln" id="L426"><a id="hepP"></a><a class="no" href="#L426">426</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepP (β σ : ℝ) (ℓ : ℂ) : ℂ :=</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  hepL β σ ℓ + hepM β σ (exp ℓ) ℓ 0 + hepR β σ (exp ℓ) 0</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a><span class="lc">/-- `d/dℓ P_β = -exp ℓ P_{β - 1}`. -/</span></span>
+<span class="ln" id="L430"><a id="hasDerivAt_hepP"></a><a class="no" href="#L430">430</a><span class="lk">theorem</span> hasDerivAt_hepP (β σ : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    HasDerivAt (hepP β σ) (-exp ℓ * hepP (β - 1) σ ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  <span class="lk">have</span> h3 := (hasDerivAt_hepR β σ (exp ℓ) (a := 0) rfl (<span class="lk">by</span> <span class="lk">simp</span>)).comp ℓ (hasDerivAt_exp ℓ)</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  <span class="lk">refine</span> (((hasDerivAt_hepL β σ ℓ).add (hasDerivAt_hepM β σ ℓ 0)).add h3).congr_deriv ?_</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  <span class="lk">rw</span> [hepP]; ring</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a></span>
+<span class="ln" id="L436"><a id="differentiable_hepP"></a><a class="no" href="#L436">436</a><span class="lk">theorem</span> differentiable_hepP (β σ : ℝ) : Differentiable ℂ (hepP β σ) :=</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  <span class="lk">fun</span> ℓ ↦ (hasDerivAt_hepP β σ ℓ).differentiableAt</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a><span class="lc">/-- **Integration by parts.** -/</span></span>
+<span class="ln" id="L440"><a id="hepP_recurrence"></a><a class="no" href="#L440">440</a><span class="lk">theorem</span> hepP_recurrence (β σ : ℝ) (ℓ : ℂ) : β * hepP β σ ℓ - hepP (β + 2) σ ℓ +</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    σ * hepP (β + 1) σ ℓ + exp ℓ * hepP (β - 1) σ ℓ = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">have</span> h1 := hepL_parts β σ ℓ</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">have</span> h2 := hepM_parts β σ (exp ℓ) ℓ 0</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>  <span class="lk">have</span> h3 := hepR_parts β σ (exp ℓ) (a := 0) rfl (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">simp</span> only [hepP]</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>  linear_combination h1 + h2 + h3</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a></span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a><span class="lc">/-! ### The entire solutions and the connection formulas -/</span></span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a><span class="lc">/-- The integral over the contour which comes from infinity along the line `im v = im a`, goes</span></span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a><span class="lc">through `a` and `0` and then to `+∞`. For `a = π i` and `a = -π i` these are the integrals `p_u`</span></span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a><span class="lc">and `p_l` from `-∞` to `+∞` through the upper and through the lower half plane. -/</span></span>
+<span class="ln" id="L453"><a id="hepV"></a><a class="no" href="#L453">453</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepV (β σ : ℝ) (a ζ : ℂ) : ℂ :=</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  hepR β σ ζ 0 - hepM β σ ζ 0 a - hepR β σ ζ a</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a></span>
+<span class="ln" id="L456"><a id="hasDerivAt_hepV"></a><a class="no" href="#L456">456</a><span class="lk">theorem</span> hasDerivAt_hepV (β σ : ℝ) {a : ℂ} (ha : a.re = 0) (ha2 : exp (2 * a) = 1) (ζ : ℂ) :</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    HasDerivAt (hepV β σ a) (-hepV (β - 1) σ a ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>  <span class="lk">have</span> h1 := hasDerivAt_hepR β σ ζ (a := 0) rfl (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>  <span class="lk">have</span> h2 := hasDerivAt_hepR β σ ζ ha ha2</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>  <span class="lk">have</span> h3 := hasDerivAt_unitIntegral</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    (h := <span class="lk">fun</span> ζ x ↦ (a - 0) * hepF β σ ζ (0 + x * (a - 0)))</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    (h' := <span class="lk">fun</span> ζ x ↦ -((a - 0) * hepF (β - 1) σ ζ (0 + x * (a - 0))))</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    (<span class="lk">by</span> unfold hepF; fun_prop) (<span class="lk">by</span> unfold hepF; fun_prop)</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    (<span class="lk">fun</span> z x ↦ ((hasDerivAt_hepF_param β σ z _).const_mul (a - 0)).congr_deriv (<span class="lk">by</span> ring)) ζ</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>  <span class="lk">rw</span> [intervalIntegral.integral_neg] at h3</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">refine</span> ((h1.sub h3).sub h2).congr_deriv ?_</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>  <span class="lk">simp</span> only [hepV, hepM, starPrimitive, smul_eq_mul]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>  ring</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a></span>
+<span class="ln" id="L470"><a id="differentiable_hepV"></a><a class="no" href="#L470">470</a><span class="lk">theorem</span> differentiable_hepV (β σ : ℝ) {a : ℂ} (ha : a.re = 0) (ha2 : exp (2 * a) = 1) :</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    Differentiable ℂ (hepV β σ a) := <span class="lk">fun</span> ζ ↦ (hasDerivAt_hepV β σ ha ha2 ζ).differentiableAt</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a></span>
+<span class="ln" id="L473"><a id="hepF_shift"></a><a class="no" href="#L473">473</a><span class="lk">theorem</span> hepF_shift (β σ : ℝ) {a : ℂ} (ha : exp a = -1) (ζ v : ℂ) :</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    hepF β (-σ) (-ζ) (v - a) = exp (-(a * β)) * hepF β σ ζ v := <span class="lk">by</span></span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  <span class="lk">have</span> h1 : exp (v - a) = -exp v := <span class="lk">by</span> <span class="lk">rw</span> [exp_sub, ha, div_neg, div_one]</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  <span class="lk">have</span> h2 : exp (-(v - a)) = -exp (-v) := <span class="lk">by</span> <span class="lk">rw</span> [neg_sub, sub_eq_add_neg, exp_add, ha]; ring</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>  <span class="lk">have</span> h3 : exp (2 * (v - a)) = exp (2 * v) := <span class="lk">by</span></span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    <span class="lk">rw</span> [mul_sub, exp_sub, two_mul a, exp_add, ha]; <span class="lk">simp</span></span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>  <span class="lk">rw</span> [hepF, hepF, h1, h2, h3, ← exp_add]</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  congr 1; push_cast; ring</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a></span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a><span class="lc">/-- The integral over the contour from `0` to infinity along the line `im v = im a`. -/</span></span>
+<span class="ln" id="L483"><a id="exp_mul_hepP_shift"></a><a class="no" href="#L483">483</a><span class="lk">theorem</span> exp_mul_hepP_shift (β σ : ℝ) {a : ℂ} (ha : exp a = -1) (ℓ : ℂ) :</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    exp (a * β) * hepP β (-σ) (ℓ - a) =</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      hepL β σ ℓ + hepM β σ (exp ℓ) ℓ a + hepR β σ (exp ℓ) a := <span class="lk">by</span></span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">have</span> h1 : exp (ℓ - a) = -exp ℓ := <span class="lk">by</span> <span class="lk">rw</span> [exp_sub, ha, div_neg, div_one]</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>  <span class="lk">have</span> h2 : exp (a * β) * exp (-(a * β)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add, add_neg_cancel, exp_zero]</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  <span class="lk">have</span> hL : hepL β (-σ) (ℓ - a) = exp (-(a * β)) * hepL β σ ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>    <span class="lk">rw</span> [hepL, hepL, ← integral_const_mul]</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>    <span class="lk">refine</span> integral_congr_ae (.of_forall <span class="lk">fun</span> y ↦ ?_)</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>    <span class="lk">simp</span> only [h1]</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>    <span class="lk">rw</span> [← hepF_shift β σ ha]; congr 1; ring</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>  <span class="lk">have</span> hR : hepR β (-σ) (-exp ℓ) 0 = exp (-(a * β)) * hepR β σ (exp ℓ) a := <span class="lk">by</span></span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>    <span class="lk">rw</span> [hepR, hepR, ← integral_const_mul]</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    <span class="lk">refine</span> integral_congr_ae (.of_forall <span class="lk">fun</span> y ↦ ?_)</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    <span class="lk">simp</span> only</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    <span class="lk">rw</span> [← hepF_shift β σ ha]; congr 1; ring</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>  <span class="lk">have</span> hM : hepM β (-σ) (-exp ℓ) (ℓ - a) 0 = exp (-(a * β)) * hepM β σ (exp ℓ) ℓ a := <span class="lk">by</span></span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    <span class="lk">simp</span> only [hepM, starPrimitive]</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>    <span class="lk">rw</span> [← intervalIntegral.integral_const_mul]</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    <span class="lk">refine</span> intervalIntegral.integral_congr <span class="lk">fun</span> x _ ↦ ?_</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>    <span class="lk">simp</span> only [smul_eq_mul]</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>    <span class="lk">rw</span> [mul_left_comm, ← hepF_shift β σ ha]</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>    <span class="lk">have</span> e1 : (0 - (ℓ - a) : ℂ) = a - ℓ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>    <span class="lk">have</span> e2 : ℓ - a + x * (0 - (ℓ - a)) = ℓ + x * (a - ℓ) - a := <span class="lk">by</span> ring</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>    <span class="lk">rw</span> [e2, e1]</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>  <span class="lk">rw</span> [hepP, h1, hL, hM, hR]</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>  linear_combination (hepL β σ ℓ + hepM β σ (exp ℓ) ℓ a + hepR β σ (exp ℓ) a) * h2</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a></span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a><span class="lc">/-- **The connection formula.** -/</span></span>
+<span class="ln" id="L511"><a id="hepP_sub_shift"></a><a class="no" href="#L511">511</a><span class="lk">theorem</span> hepP_sub_shift (β σ : ℝ) {a : ℂ} (ha : exp a = -1) (ℓ : ℂ) :</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>    hepP β σ ℓ - exp (a * β) * hepP β (-σ) (ℓ - a) = hepV β σ a (exp ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>  <span class="lk">obtain</span> ⟨g, hg⟩ := exists_primitive (differentiable_hepF β σ (exp ℓ))</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">rw</span> [exp_mul_hepP_shift β σ ha, hepP, hepV, hepM_eq_sub hg, hepM_eq_sub hg, hepM_eq_sub hg]</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  ring</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a></span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a><span class="lc">/-- The analytic continuation around the origin. -/</span></span>
+<span class="ln" id="L518"><a id="hepP_add_two_pi"></a><a class="no" href="#L518">518</a><span class="lk">theorem</span> hepP_add_two_pi (β σ : ℝ) (ℓ : ℂ) : hepP β σ (ℓ + 2 * π * I) =</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>    hepV β σ (π * I) (exp ℓ) +</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>      exp (2 * π * I * β) * (hepP β σ ℓ - hepV β σ (-(π * I)) (exp ℓ)) := <span class="lk">by</span></span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>  <span class="lk">have</span> h1 := hepP_sub_shift β σ exp_pi_mul_I (ℓ + 2 * π * I)</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>  <span class="lk">have</span> h2 := hepP_sub_shift β σ (a := -(π * I)) (<span class="lk">by</span> <span class="lk">rw</span> [exp_neg, exp_pi_mul_I]; norm_num) ℓ</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>  <span class="lk">have</span> h3 : ℓ + 2 * π * I - π * I = ℓ - -(π * I) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  <span class="lk">have</span> h4 : exp (2 * π * I * β) * exp (-(π * I) * β) = exp (π * I * β) := <span class="lk">by</span></span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>  <span class="lk">rw</span> [exp_add, exp_two_pi_mul_I, mul_one, h3] at h1</span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>  <span class="lk">rw</span> [← h2, ← h1]</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>  linear_combination -hepP β (-σ) (ℓ - -(π * I)) * h4</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a></span>
+<span class="ln" id="L530"><a id="hepV_recurrence"></a><a class="no" href="#L530">530</a><span class="lk">theorem</span> hepV_recurrence (β σ : ℝ) {a : ℂ} (ha : a.re = 0) (ha2 : exp (2 * a) = 1) (ζ : ℂ) :</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>    β * hepV β σ a ζ - hepV (β + 2) σ a ζ + σ * hepV (β + 1) σ a ζ + ζ * hepV (β - 1) σ a ζ =</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>      0 := <span class="lk">by</span></span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>  <span class="lk">have</span> h1 := hepR_parts β σ ζ (a := 0) rfl (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>  <span class="lk">have</span> h2 := hepR_parts β σ ζ ha ha2</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>  <span class="lk">have</span> h3 := hepM_parts β σ ζ 0 a</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>  <span class="lk">simp</span> only [hepV]</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>  linear_combination h1 - h2 - h3</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a></span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a><span class="lc">/-! ### Complex conjugation -/</span></span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a></span>
+<span class="ln" id="L541"><a id="conj_hepF"></a><a class="no" href="#L541">541</a><span class="lk">theorem</span> conj_hepF (β σ : ℝ) (ζ v : ℂ) :</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>    conj (hepF β σ ζ v) = hepF β σ (conj ζ) (conj v) := <span class="lk">by</span></span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>  <span class="lk">simp</span> only [hepF, ← exp_conj, map_sub, map_add, map_mul, map_div₀, map_neg, conj_ofReal,</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>    map_ofNat]</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a></span>
+<span class="ln" id="L546"><a id="conj_hepL"></a><a class="no" href="#L546">546</a><span class="lk">theorem</span> conj_hepL (β σ : ℝ) (ℓ : ℂ) : conj (hepL β σ ℓ) = hepL β σ (conj ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>  <span class="lk">rw</span> [hepL, hepL, ← integral_conj]</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>  <span class="lk">simp</span> only [conj_hepF, map_sub, conj_ofReal, exp_conj]</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a></span>
+<span class="ln" id="L550"><a id="conj_hepR"></a><a class="no" href="#L550">550</a><span class="lk">theorem</span> conj_hepR (β σ : ℝ) (ζ a : ℂ) : conj (hepR β σ ζ a) = hepR β σ (conj ζ) (conj a) := <span class="lk">by</span></span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>  <span class="lk">rw</span> [hepR, hepR, ← integral_conj]</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>  <span class="lk">simp</span> only [conj_hepF, map_add, conj_ofReal]</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a></span>
+<span class="ln" id="L554"><a id="conj_hepM"></a><a class="no" href="#L554">554</a><span class="lk">theorem</span> conj_hepM (β σ : ℝ) (ζ b a : ℂ) :</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>    conj (hepM β σ ζ b a) = hepM β σ (conj ζ) (conj b) (conj a) := <span class="lk">by</span></span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>  <span class="lk">simp</span> only [hepM, starPrimitive]</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>  <span class="lk">rw</span> [← intervalIntegral.intervalIntegral_conj]</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>  <span class="lk">simp</span> only [smul_eq_mul, map_mul, conj_hepF, map_add, map_sub, conj_ofReal]</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a></span>
+<span class="ln" id="L560"><a id="conj_hepP"></a><a class="no" href="#L560">560</a><span class="lk">theorem</span> conj_hepP (β σ : ℝ) (ℓ : ℂ) : conj (hepP β σ ℓ) = hepP β σ (conj ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>  <span class="lk">simp</span> only [hepP, map_add, conj_hepL, conj_hepM, conj_hepR, map_zero, exp_conj]</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a></span>
+<span class="ln" id="L563"><a id="conj_hepV"></a><a class="no" href="#L563">563</a><span class="lk">theorem</span> conj_hepV (β σ : ℝ) (a ζ : ℂ) :</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>    conj (hepV β σ a ζ) = hepV β σ (conj a) (conj ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>  <span class="lk">simp</span> only [hepV, map_sub, conj_hepM, conj_hepR, map_zero]</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a></span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

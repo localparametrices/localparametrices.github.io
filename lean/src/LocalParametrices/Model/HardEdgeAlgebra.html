@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HardEdgeAlgebra.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HardEdgeAlgebra.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HardEdgeAlgebra.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.HardEdgeLax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The hard-edge tacnode problem: the algebra of the first coefficient</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">In the symmetric case `r₁ = r₂ = 1`, `s₁ = s₂ = s` the coefficient `Ψ₁` has the form</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`[[a, b, i c, i d], [-b, -a, i d, i c], [i e, i f, -g, h], [i f, i e, -h, g]]`, and `g`, `h`, `f`</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">are determined by the other entries.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `htacMmat`, `htacUmat`, `htacVmat`, `htacWmat`: the coefficient `Ψ₁` and the constant terms of the</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  matrices of the Lax pair, as in the literature.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `htac_algebra`: the relations for `g`, `h` and `f`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `htac_trace_algebra`: the relation for `c`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `htac_compat_algebra`: the entries of the compatibility condition.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Complex</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">section</span> Explicit</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">variable</span> (ν s τ a b c d e f g h : ℂ)</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- The first coefficient, with the symmetry `-Ψ₁ = S_J Ψ₁ S_J`. -/</span></span>
+<span class="ln" id="L31"><a id="htacMmat"></a><a class="no" href="#L31">31</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacMmat : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  !![a, b, I * c, I * d; -b, -a, I * d, I * c; I * e, I * f, -g, h; I * f, I * e, -h, g]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- The constant term of the matrix of the equation in `ζ`. -/</span></span>
+<span class="ln" id="L35"><a id="htacUmat"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacUmat : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  !![-c + τ, d, I, 0; -d, c - τ, 0, I;</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    I * (c ^ 2 - d ^ 2 - 2 * s), -(I * (b + (b - 2 * τ * d))), c + τ, d;</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    -(I * (b + (b - 2 * τ * d))), -(I * (-c ^ 2 + d ^ 2 + 2 * s)), -d, -c - τ]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a><span class="lc">/-- The constant term of the matrix of the equation in `s`. -/</span></span>
+<span class="ln" id="L41"><a id="htacVmat"></a><a class="no" href="#L41">41</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacVmat : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  (2 : ℂ) • !![c, d, -I, 0; d, c, 0, I; I * (-c ^ 2 + d ^ 2 + s), 2 * I * τ * d, -c, -d;</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    -(2 * I * τ * d), -(I * (-c ^ 2 + d ^ 2 + s)), -d, -c]</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lc">/-- The constant term of the matrix of the equation in `τ`. -/</span></span>
+<span class="ln" id="L46"><a id="htacWmat"></a><a class="no" href="#L46">46</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacWmat : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  !![0, -(2 * b), 0, -(2 * I * d); -(2 * b), 0, 2 * I * d, 0; 0, -(2 * I * f), 0, -(2 * h);</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    2 * I * f, 0, -(2 * h), 0]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lk">end</span> Explicit</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a><span class="lk">variable</span> {ν s τ a b c d e f g h : ℂ}</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a><span class="lc">/-- `ring`, using `I² = -1`. -/</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>local macro "ring_I" : tactic =&gt; `(tactic| first</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  | ring1</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  | (ring_nf; <span class="lk">simp</span> only [I_sq, I_pow_three, I_pow_four]; ring1))</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L60"><a id="htacU_eq"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> htacU_eq (hg : g = -a - c ^ 2 + d ^ 2 + s) (hh : h = b - 2 * τ * d) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    tacQ₀ 1 1 s s ((1 ^ 2 + 1 ^ 2) / 2 * τ) + (htacMmat a b c d e f g h * tacL 1 1 -</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      tacL 1 1 * htacMmat a b c d e f g h) = htacUmat s τ b c d := <span class="lk">by</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  subst hg hh</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  ext i j</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacQ₀, tacL, htacMmat, htacUmat] &lt;;&gt; ring_I</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L68"><a id="htacV_eq"></a><a class="no" href="#L68">68</a><span class="lk">theorem</span> htacV_eq (hg : g = -a - c ^ 2 + d ^ 2 + s) (hh : h = b - 2 * τ * d) (g₁ g₃ : ℂ) :</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    tacP₀ g₁ g₁ + (htacMmat a b c d e f g h * tacPL g₁ g₁ ((1 ^ 2 + 1 ^ 2) / 2 * g₃) -</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      tacPL g₁ g₁ ((1 ^ 2 + 1 ^ 2) / 2 * g₃) * htacMmat a b c d e f g h) =</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>      g₁ • htacVmat s τ c d + g₃ • htacWmat b d f h := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  subst hg hh</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  ext i j</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacP₀, tacPL, htacMmat, htacVmat, htacWmat] &lt;;&gt; ring_I</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lc">/-- **The relations between the entries of `Ψ₁`.** -/</span></span>
+<span class="ln" id="L78"><a id="htac_algebra"></a><a class="no" href="#L78">78</a><span class="lk">theorem</span> htac_algebra {K : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    (hK : tacQ₁ s s + htacMmat a b c d e f g h * tacQ₀ 1 1 s s ((1 ^ 2 + 1 ^ 2) / 2 * τ) +</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>      (K * tacL 1 1 - tacL 1 1 * K) - (tacQ₀ 1 1 s s ((1 ^ 2 + 1 ^ 2) / 2 * τ) +</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>        (htacMmat a b c d e f g h * tacL 1 1 - tacL 1 1 * htacMmat a b c d e f g h)) *</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>        htacMmat a b c d e f g h = ν • tacSJ) :</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    g = -a - c ^ 2 + d ^ 2 + s ∧ h = b - 2 * τ * d ∧</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>      f = -2 * b * c + c ^ 2 * d + 2 * τ * c * d + 2 * τ ^ 2 * d - d ^ 3 - 2 * s * d + ν := <span class="lk">by</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> H : ∀ i j, _ = (ν • tacSJ) i j := <span class="lk">fun</span> i j ↦ congr_fun (congr_fun hK i) j</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> e1 := H 0 2</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> e2 := H 0 3</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">have</span> e3 := H 0 1</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">have</span> e4 := H 2 3</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, tacSJ, htacMmat, Matrix.mul_apply, Fin.sum_univ_four, Matrix.vecMul,</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    dotProduct] at e1 e2 e3 e4</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> h1 : g = -a - c ^ 2 + d ^ 2 + s := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    linear_combination (norm := skip) (-I) * e1</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    ring_I</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h2 : h = b - 2 * τ * d := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    linear_combination (norm := skip) I * e2</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    ring_I</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">refine</span> ⟨h1, h2, ?_⟩</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  subst h1 h2</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  linear_combination (norm := skip) (1 / 2) * e3 - (1 / 2) * e4</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  ring_I</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">/-- **The relation for `c`**, from the trace of the fourth power. -/</span></span>
+<span class="ln" id="L105"><a id="htac_trace_algebra"></a><a class="no" href="#L105">105</a><span class="lk">theorem</span> htac_trace_algebra {M L W X A B : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    (hM : M = htacMmat a b c d e f g h) (hL : L = tacL 1 1) (hW : W = htacUmat s τ b c d)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    (hX : X = ν • tacSJ) (hA : A = tacQ₀ 1 1 s s ((1 ^ 2 + 1 ^ 2) / 2 * τ)) (hB : B = tacQ₁ s s)</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    (h4 : ((W * W + (L * X + X * L)) * (W * W + (L * X + X * L))).trace +</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      2 * ((L * W + W * L) * (W * X + X * W)).trace =</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>      ((A * A + (L * B + B * L)) * (A * A + (L * B + B * L))).trace +</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>        2 * ((L * A + A * L) * (A * B + B * A)).trace -</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>        4 * (M * (L * (L * A + A * L))).trace) :</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    c = s ^ 2 - (2 * ((c + τ) * d - b) ^ 2 - (4 * s - 2 * τ ^ 2) * d ^ 2 - 2 * d ^ 4 +</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      2 * ν * d) := <span class="lk">by</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  subst hM hL hW hX hA hB</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">simp</span> [Matrix.trace, Fin.sum_univ_four, tacQ₀, tacQ₁, htacMmat, tacL, htacUmat, tacSJ] at h4</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  linear_combination (norm := skip) (1 / 8) * h4</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  ring_I</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lc">/-- **The entries of the compatibility condition.** -/</span></span>
+<span class="ln" id="L122"><a id="htac_compat_algebra"></a><a class="no" href="#L122">122</a><span class="lk">theorem</span> htac_compat_algebra {Z P V W : Matrix (Fin 4) (Fin 4) ℂ} {g₁ g₃ : ℂ}</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    (hf : f = -2 * b * c + c ^ 2 * d + 2 * τ * c * d + 2 * τ ^ 2 * d - d ^ 3 - 2 * s * d + ν)</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    (hP : P = tacPL g₁ g₁ ((1 ^ 2 + 1 ^ 2) / 2 * g₃))</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    (hV : V = g₁ • htacVmat s τ c d + g₃ • htacWmat b d f (b - 2 * τ * d))</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    (hW : W = htacUmat s τ b c d)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    (hZ : Z = P + (P * (ν • tacSJ) - (ν • tacSJ) * P) + (V * W - W * V)) :</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    Z 0 1 = 4 * (g₁ - τ * g₃) * ((c + τ) * d - b) ∧</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    Z 0 0 = g₃ - (4 * (g₁ - τ * g₃) * d ^ 2 + 2 * g₁ * s) ∧</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    Z 2 1 = -(2 * I * ((4 * (g₁ - τ * g₃) * d ^ 2 + 2 * g₁ * s) * d +</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      c * (4 * (g₁ - τ * g₃) * ((c + τ) * d - b)) -</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      4 * (g₁ - τ * g₃) * ((2 * s - τ ^ 2) * d + 2 * d ^ 3 - ν / 2))) := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  subst hZ hP hV hW hf</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">refine</span> ⟨?_, ?_, ?_⟩ &lt;;&gt;</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">simp</span> [tacPL, tacSJ, htacVmat, htacWmat, htacUmat] &lt;;&gt; ring_I</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

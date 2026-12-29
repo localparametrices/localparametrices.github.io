@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/SeveralPoints.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/SeveralPoints.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/SeveralPoints.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.EssentialForm</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Contours with several base points</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The rays of a model problem may start at different points, and a finite segment `[b, b']` of a</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">contour is the part of a ray from `b` where the jump matrix is not `1`</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">(`JumpData.IsPiecewiseConst`). This file moves the estimates for rays from the origin to other</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">starting points.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `Ray.ofAngleAt b θ`: the ray from `b` in the direction `exp (iθ)`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `rayGauge_expRight_at`, `rayGauge_expRight_pi_at`: the conditions at infinity for the diagonal</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  right factors `diag (z ^ (a i) exp (φ i s z))`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `hasExpansion_inv_sub`: the expansion of `1 / (z - b)` at infinity.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> Ray</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- The ray from `b` in the direction `exp (iθ)`. -/</span></span>
+<span class="ln" id="L29"><a id="ofAngleAt"></a><a class="no" href="#L29">29</a><span class="lk">noncomputable</span> <span class="lk">def</span> ofAngleAt (b : ℂ) (θ : ℝ) : Ray <span class="lk">where</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  base := b</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  dir := exp (θ * I)</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  norm_dir := norm_exp_ofReal_mul_I θ</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="base_ofAngleAt"></a><a class="no" href="#L34">34</a>@[<span class="lk">simp</span>] <span class="lk">theorem</span> base_ofAngleAt (b : ℂ) (θ : ℝ) : (ofAngleAt b θ).base = b := rfl</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="dir_ofAngleAt"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> dir_ofAngleAt (b : ℂ) (θ : ℝ) : (ofAngleAt b θ).dir = exp (θ * I) := rfl</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a id="mem_ofAngleAt"></a><a class="no" href="#L38">38</a><span class="lk">theorem</span> mem_ofAngleAt {b z : ℂ} {θ : ℝ} :</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    z ∈ (ofAngleAt b θ).carrier ↔ z - b ∈ (ofAngle θ).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">rw</span> [mem_carrier_iff, mem_carrier_iff, base_ofAngleAt, base_ofAngle, sub_zero, dir_ofAngleAt,</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    dir_ofAngle]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="mem_closed_ofAngleAt"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> mem_closed_ofAngleAt {b z : ℂ} {θ : ℝ} :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    z ∈ (ofAngleAt b θ).closedCarrier ↔ z - b ∈ (ofAngle θ).closedCarrier := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">simp</span> only [closedCarrier, mem_ofPred_eq, base_ofAngleAt, base_ofAngle, sub_zero, dir_ofAngleAt,</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    dir_ofAngle]</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lc">/-- A strip around a ray is contained in a strip around the parallel ray from the origin. -/</span></span>
+<span class="ln" id="L49"><a id="thickening_ofAngleAt_subset"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> thickening_ofAngleAt_subset (b : ℂ) (θ ρ : ℝ) :</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    thickening (2 * ρ) (ofAngleAt b θ).carrier ⊆</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      thickening (2 * (ρ + ‖b‖)) (ofAngle θ).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  intro w hw</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">obtain</span> ⟨x, hx, hxw⟩ := mem_thickening_iff.1 hw</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">refine</span> mem_thickening_iff.2 ⟨x - b, mem_ofAngleAt.1 hx, ?_⟩</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  <span class="lk">have</span> h1 : dist w (x - b) ≤ dist w x + ‖b‖ := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">refine</span> (dist_triangle w x (x - b)).trans (le_of_eq ?_)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    <span class="lk">rw</span> [dist_eq_norm x, sub_sub_cancel]</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  linarith [norm_nonneg b]</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a><span class="lk">end</span> Ray</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lc">/-- The gauge condition for a ray gives the condition for a part of it. -/</span></span>
+<span class="ln" id="L63"><a id="RayGauge.mono"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> RayGauge.mono {n : Type*} [Fintype n] [DecidableEq n] {γ γ' : Ray} {J : Matrix n n ℂ}</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    {R Rr Rl : ℂ → Matrix n n ℂ} {ρ m : ℝ} (h : RayGauge γ R J ρ m Rr Rl)</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    (hc : γ'.carrier ⊆ γ.carrier) (hl : γ'.left = γ.left) (hr : γ'.right = γ.right) :</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    RayGauge γ' R J ρ m Rr Rl := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> h1 := thickening_subset_of_subset (2 * ρ) hc</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> h2 := inf_le_inf_left (cobounded ℂ) (principal_mono.2 h1)</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">refine</span> ⟨h.right_diff.filter_mono h2, h.left_diff.filter_mono h2, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  · <span class="lk">rw</span> [hr]; <span class="lk">exact</span> h.right_eq.filter_mono h2</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  · <span class="lk">rw</span> [hl]; <span class="lk">exact</span> h.left_eq.filter_mono h2</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  · <span class="lk">rw</span> [hl]; <span class="lk">exact</span> h.right_jump.mono</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>      (inf_le_inf_left _ (principal_mono.2 (inter_subset_inter_left _ h1)))</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  · <span class="lk">rw</span> [hr]; <span class="lk">exact</span> h.left_jump.mono</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      (inf_le_inf_left _ (principal_mono.2 (inter_subset_inter_left _ h1)))</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lk">section</span> ExpRight</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lk">variable</span> {m : Type*} [Fintype m] [DecidableEq m] {a : m → ℂ} {φ φz : m → ℂ → ℂ → ℂ} {s : ℂ}</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a><span class="lc">/-- A ray which is not parallel to the negative axis, on which the jump is damped. -/</span></span>
+<span class="ln" id="L82"><a id="rayGauge_expRight_at"></a><a class="no" href="#L82">82</a><span class="lk">theorem</span> rayGauge_expRight_at (ha : ∑ i, a i = 0) (hφ : ∀ s z, ∑ i, φ i s z = 0)</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    (hz : ∀ i s z, HasDerivAt (φ i s) (φz i s z) z) (b : ℂ) {θ : ℝ} (hθ : θ ∈ Ioo (-π) π)</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    {J : Matrix m m ℂ} (N : ℝ)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    (h : ∀ i j, (J - 1) i j ≠ 0 ∨ (J⁻¹ - 1) i j ≠ 0 → ∀ M : ℝ,</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>      (<span class="lk">fun</span> w ↦ exp ((a i * log w + φ i s w) - (a j * log w + φ j s w)))</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>        =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * (1 + ‖b‖)) (Ray.ofAngle θ).carrier)]</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>          <span class="lk">fun</span> w ↦ ‖w‖ ^ M) :</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    RayGauge (Ray.ofAngleAt b θ) (expRight a φ s) J 1 N (expRight a φ s) (expRight a φ s) := <span class="lk">by</span></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> hle := inf_le_inf_left (cobounded ℂ)</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    (principal_mono.2 (Ray.thickening_ofAngleAt_subset b θ 1))</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> hs : (Ray.ofAngle θ).dir ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">rw</span> [Ray.dir_ofAngle, mem_slitPlane_iff_arg, arg_exp_mul_I, (toIocMod_eq_self _).2</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      ⟨hθ.1, <span class="lk">by</span> linarith [hθ.2]⟩]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">exact</span> ⟨hθ.2.ne, exp_ne_zero _⟩</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">refine</span> .of_isBigO (P := <span class="lk">fun</span> _ ↦ 1) (φ := <span class="lk">fun</span> i w ↦ a i * log w + φ i s w) (b := 0) N</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    (<span class="lk">fun</span> w ↦ <span class="lk">by</span> <span class="lk">rw</span> [Matrix.one_mul]; rfl) ?_ ?_ ?_ (.of_forall <span class="lk">fun</span> _ ↦ Matrix.det_one)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">fun</span> i j hij ↦ (h i j hij _).mono hle</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  · filter_upwards [(Ray.eventually_slitPlane (Ray.base_ofAngle θ) _ hs).filter_mono hle] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    <span class="lk">exact</span> ⟨(hasDerivAt_expRight hz hw).differentiableAt, det_expRight ha hφ s w⟩</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  · <span class="lk">simp</span> only [Real.rpow_zero]; <span class="lk">exact</span> isBigO_const_const _ one_ne_zero _</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  · <span class="lk">simp</span> only [Real.rpow_zero]; <span class="lk">exact</span> isBigO_const_const _ one_ne_zero _</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">/-- The part `(-∞, b)` of the negative axis. -/</span></span>
+<span class="ln" id="L105"><a id="rayGauge_expRight_pi_at"></a><a class="no" href="#L105">105</a><span class="lk">theorem</span> rayGauge_expRight_pi_at (ha : ∑ i, a i = 0) (hφ : ∀ s z, ∑ i, φ i s z = 0)</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    (hz : ∀ i s z, HasDerivAt (φ i s) (φz i s z) z) {b : ℝ} (hb : b ≤ 0) (N : ℝ) (s : ℂ) :</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    ∃ Rr Rl, RayGauge (Ray.ofAngleAt b π) (expRight a φ s)</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      (Matrix.diagonal <span class="lk">fun</span> i ↦ exp (-(2 * π * I * a i))) 1 N Rr Rl := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">obtain</span> ⟨Rr, Rl, h⟩ := rayGauge_expRight_pi ha hφ hz N s</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> hd : (Ray.ofAngleAt b π).dir = -1 := <span class="lk">by</span> <span class="lk">rw</span> [Ray.dir_ofAngleAt, exp_pi_mul_I]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">refine</span> ⟨Rr, Rl, h.mono (<span class="lk">fun</span> z hz ↦ ?_) ?_ ?_⟩</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  · <span class="lk">rw</span> [Ray.mem_carrier_iff, hd] at hz</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">rw</span> [Ray.mem_carrier_iff, Ray.dir_ofAngle_pi]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">simp</span> only [Ray.base_ofAngleAt, map_neg, map_one, mul_neg, mul_one, neg_re, sub_re, ofReal_re,</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>      neg_im, sub_im, ofReal_im, sub_zero, Ray.base_ofAngle] at hz ⊢</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> linarith [hz.1], hz.2⟩</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  · ext z; <span class="lk">simp</span> [Ray.left, hd, Ray.dir_ofAngle_pi]</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  · ext z; <span class="lk">simp</span> [Ray.right, hd, Ray.dir_ofAngle_pi]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a><span class="lk">end</span> ExpRight</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a><span class="lc">/-- The coefficients `0, 1, b, b², …` of `1 / (z - b)` at infinity. -/</span></span>
+<span class="ln" id="L123"><a id="poleCoeff"></a><a class="no" href="#L123">123</a><span class="lk">def</span> poleCoeff (b : ℂ) : ℕ → ℂ</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  | 0 =&gt; 0</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  | k + 1 =&gt; b ^ k</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a></span>
+<span class="ln" id="L127"><a id="hasExpansion_inv_sub"></a><a class="no" href="#L127">127</a><span class="lk">theorem</span> hasExpansion_inv_sub {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (b : ℂ) (N : ℕ) :</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    HasExpansion l N (poleCoeff b) <span class="lk">fun</span> z ↦ (z - b)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> h1 : ∀ N : ℕ, ∀ z : ℂ, z ≠ 0 → z - b ≠ 0 →</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      (z - b)⁻¹ - ∑ k ∈ Finset.range (N + 1), (z ^ k)⁻¹ • poleCoeff b k =</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>        b ^ N * (z ^ N)⁻¹ * (z - b)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    intro N z h0 hb</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    induction N <span class="lk">with</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    | zero =&gt; <span class="lk">simp</span> [poleCoeff]</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    | succ N ih =&gt;</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      <span class="lk">rw</span> [Finset.sum_range_succ, ← sub_sub, ih, poleCoeff, smul_eq_mul]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      field_simp</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      ring</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> h2 : HasExpansion l (N + 1) (poleCoeff b) <span class="lk">fun</span> z ↦ (z - b)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">refine</span> .of_bound (2 * ‖b‖ ^ N) ?_</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    filter_upwards [(tendsto_norm_cobounded_atTop.eventually_ge_atTop (2 * ‖b‖ + 1)).filter_mono hl]</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      <span class="lk">with</span> z hz</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">have</span> hn := norm_nonneg b</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">have</span> h3 : ‖z‖ / 2 ≤ ‖z - b‖ := <span class="lk">by</span> linarith [norm_sub_norm_le z b]</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    <span class="lk">have</span> h0 : 0 &lt; ‖z‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">have</span> h4 : 0 &lt; ‖z - b‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">rw</span> [h1 N z (norm_pos_iff.1 h0) (norm_pos_iff.1 h4), norm_mul, norm_mul, norm_pow, norm_inv,</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      norm_inv, norm_pow, norm_inv, norm_pow, norm_norm, pow_succ, mul_inv]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">have</span> h5 : ‖z - b‖⁻¹ ≤ 2 * ‖z‖⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      <span class="lk">rw</span> [← div_eq_mul_inv, inv_le_comm₀ h4 (<span class="lk">by</span> positivity), inv_div]; <span class="lk">exact</span> h3</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    calc _ ≤ ‖b‖ ^ N * (‖z‖ ^ N)⁻¹ * (2 * ‖z‖⁻¹) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">exact</span> h2.mono N.le_succ hl</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a></span>
+<span class="ln" id="L155"><a id="HasExpansion.smul_const"></a><a class="no" href="#L155">155</a><span class="lk">theorem</span> HasExpansion.smul_const {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    {l : Filter ℂ} {N : ℕ} {c : ℕ → ℂ} {f : ℂ → ℂ} (h : HasExpansion l N c f) (x : E) :</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    HasExpansion l N (<span class="lk">fun</span> k ↦ c k • x) <span class="lk">fun</span> z ↦ f z • x :=</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  h.map ((ContinuousLinearMap.id ℂ ℂ).smulRight x)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/QuarticLaplace.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/QuarticLaplace.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/QuarticLaplace.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.RayIntegral</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Laplace integrals with a quartic phase</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The exponent `-s⁴/4 - ρ s²/2 + c³ s` has a saddle point near `s = c`. On the ray from `c` in the</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">direction `d` we put `s = c + w / c`. Then, with `δ = 1 / c²`, the exponent is</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`3 c⁴ / 4 - ρ c² / 2 - 3 w² / 2 - ρ w + x`, `x = - δ (w³ + ρ w² / 2) - δ² w⁴ / 4`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">We expand `(1 + δ w) ^ m * exp x` in powers of `δ` up to `δ ^ 4`, uniformly in the direction of `c`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `norm_exp_sub_taylor_le`: `‖exp x - (1 + x + ⋯)‖ ≤ ‖x‖ ^ n * max 1 (exp (re x))`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `norm_sub_quarticS_le`: the pointwise expansion.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `rayIntegral_quartic_expansion`: the expansion of the integral over a ray from the saddle point.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">-/</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> <span class="lk">scoped</span> ComplexConjugate</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-- Taylor's formula for the exponential function, with a remainder which does not grow for</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">`re x ≤ 0`. -/</span></span>
+<span class="ln" id="L27"><a id="norm_exp_sub_taylor_le"></a><a class="no" href="#L27">27</a><span class="lk">theorem</span> norm_exp_sub_taylor_le (n : ℕ) : ∀ x : ℂ,</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>    ‖exp x - ∑ k ∈ Finset.range n, x ^ k / (k.factorial : ℂ)‖ ≤</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>      ‖x‖ ^ n * max 1 (Real.exp x.re) := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  induction n <span class="lk">with</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  | zero =&gt; intro x; <span class="lk">simp</span> [norm_exp]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  | succ n ih =&gt;</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    intro x</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    <span class="lk">set</span> F : ℂ → ℂ := <span class="lk">fun</span> x ↦ exp x - ∑ k ∈ Finset.range (n + 1), x ^ k / (k.factorial : ℂ) <span class="lk">with</span> hF</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    <span class="lk">have</span> hd : ∀ y, HasDerivAt F (exp y - ∑ k ∈ Finset.range n, y ^ k / (k.factorial : ℂ)) y := <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>      intro y</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>      <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ ∑ k ∈ Finset.range (n + 1), x ^ k / (k.factorial : ℂ))</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>          (∑ k ∈ Finset.range (n + 1), (k : ℂ) * y ^ (k - 1) / (k.factorial : ℂ)) y :=</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>        HasDerivAt.fun_sum <span class="lk">fun</span> k _ ↦ (hasDerivAt_pow k y).div_const _</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>      <span class="lk">refine</span> ((hasDerivAt_exp y).sub h1).congr_deriv ?_</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>      congr 1</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>      <span class="lk">rw</span> [Finset.sum_range_succ']</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>      <span class="lk">simp</span> only [Nat.cast_zero, zero_mul, zero_div, add_zero]</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>      <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> k _ ↦ ?_</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>      <span class="lk">rw</span> [Nat.factorial_succ, Nat.add_sub_cancel]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      <span class="lk">have</span> : (k : ℂ) + 1 ≠ 0 := k.cast_add_one_ne_zero</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>      <span class="lk">have</span> : (k.factorial : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast k.factorial_ne_zero</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>      push_cast</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      field_simp</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    <span class="lk">have</span> hb : ∀ y ∈ segment ℝ 0 x, ‖exp y - ∑ k ∈ Finset.range n, y ^ k / (k.factorial : ℂ)‖ ≤</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>        ‖x‖ ^ n * max 1 (Real.exp x.re) := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      rintro y ⟨a, b, ha, hb, hab, rfl⟩</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      <span class="lk">have</span> hb1 : b ≤ 1 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>      <span class="lk">rw</span> [smul_zero, zero_add, real_smul]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      <span class="lk">refine</span> (ih _).trans ?_</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      <span class="lk">have</span> h1 : ‖(b : ℂ) * x‖ ≤ ‖x‖ := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>        <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg hb]</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>        <span class="lk">exact</span> mul_le_of_le_one_left (norm_nonneg _) hb1</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>      <span class="lk">refine</span> mul_le_mul (pow_le_pow_left₀ (norm_nonneg _) h1 n) ?_ (<span class="lk">by</span> positivity) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>      <span class="lk">refine</span> max_le (le_max_left _ _) ?_</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      <span class="lk">rw</span> [re_ofReal_mul]</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      rcases le_total 0 x.re <span class="lk">with</span> h | h</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      · <span class="lk">exact</span> le_max_of_le_right (Real.exp_le_exp.2 (mul_le_of_le_one_left h hb1))</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      · <span class="lk">exact</span> le_max_of_le_left (Real.exp_le_one_iff.2 (mul_nonpos_of_nonneg_of_nonpos hb h))</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    <span class="lk">have</span> h2 := (convex_segment (𝕜 := ℝ) (0 : ℂ) x).norm_image_sub_le_of_norm_hasDerivWithin_le</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>      (<span class="lk">fun</span> y _ ↦ (hd y).hasDerivWithinAt) hb (left_mem_segment ℝ _ _) (right_mem_segment ℝ _ _)</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    <span class="lk">have</span> h3 : F 0 = 0 := <span class="lk">by</span> <span class="lk">simp</span> [hF, Finset.sum_range_succ']</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">rw</span> [h3, sub_zero, sub_zero] at h2</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    calc _ ≤ _ := h2</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a><span class="lc">/-- Functions of `δ` and `w` which grow at most like a power of `w`, uniformly for `‖δ‖ ≤ 1`. -/</span></span>
+<span class="ln" id="L73"><a id="PolyBdd"></a><a class="no" href="#L73">73</a><span class="lk">def</span> PolyBdd (F : ℂ → ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  ∃ C : ℝ, 0 ≤ C ∧ ∃ N : ℕ, ∀ δ w : ℂ, ‖δ‖ ≤ 1 → ‖F δ w‖ ≤ C * (1 + ‖w‖) ^ N</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lk">namespace</span> PolyBdd</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a><span class="lk">variable</span> {F G : ℂ → ℂ → ℂ}</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a id="const"></a><a class="no" href="#L80">80</a><span class="lk">theorem</span> const (a : ℂ) : PolyBdd <span class="lk">fun</span> _ _ ↦ a := ⟨‖a‖, norm_nonneg _, 0, <span class="lk">fun</span> _ _ _ ↦ <span class="lk">by</span> <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a></span>
+<span class="ln" id="L82"><a id="fst"></a><a class="no" href="#L82">82</a><span class="lk">theorem</span> fst : PolyBdd <span class="lk">fun</span> δ _ ↦ δ := ⟨1, zero_le_one, 0, <span class="lk">fun</span> _ _ h ↦ <span class="lk">by</span> <span class="lk">simpa</span> using h⟩</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a></span>
+<span class="ln" id="L84"><a id="snd"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> snd : PolyBdd <span class="lk">fun</span> _ w ↦ w := ⟨1, zero_le_one, 1, <span class="lk">fun</span> _ w _ ↦ <span class="lk">by</span> <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a id="add"></a><a class="no" href="#L86">86</a><span class="lk">theorem</span> add (hF : PolyBdd F) (hG : PolyBdd G) : PolyBdd <span class="lk">fun</span> δ w ↦ F δ w + G δ w := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">obtain</span> ⟨C, hC, N, h⟩ := hF</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">obtain</span> ⟨C', hC', N', h'⟩ := hG</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">refine</span> ⟨C + C', <span class="lk">by</span> positivity, N + N', <span class="lk">fun</span> δ w hδ ↦ (norm_add_le _ _).trans ?_⟩</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> h1 : 1 ≤ 1 + ‖w‖ := <span class="lk">by</span> linarith [norm_nonneg w]</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">rw</span> [add_mul]</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">refine</span> add_le_add ((h δ w hδ).trans ?_) ((h' δ w hδ).trans ?_)</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  · <span class="lk">have</span> := pow_le_pow_right₀ h1 (Nat.le_add_right N N'); gcongr</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  · <span class="lk">have</span> := pow_le_pow_right₀ h1 (Nat.le_add_left N' N); gcongr</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a id="mul"></a><a class="no" href="#L96">96</a><span class="lk">theorem</span> mul (hF : PolyBdd F) (hG : PolyBdd G) : PolyBdd <span class="lk">fun</span> δ w ↦ F δ w * G δ w := <span class="lk">by</span></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">obtain</span> ⟨C, hC, N, h⟩ := hF</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">obtain</span> ⟨C', hC', N', h'⟩ := hG</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> ⟨C * C', <span class="lk">by</span> positivity, N + N', <span class="lk">fun</span> δ w hδ ↦ ?_⟩</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">rw</span> [norm_mul, pow_add]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  calc _ ≤ C * (1 + ‖w‖) ^ N * (C' * (1 + ‖w‖) ^ N') :=</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>        mul_le_mul (h δ w hδ) (h' δ w hδ) (norm_nonneg _) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a id="neg"></a><a class="no" href="#L105">105</a><span class="lk">theorem</span> neg (hF : PolyBdd F) : PolyBdd <span class="lk">fun</span> δ w ↦ -F δ w := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">obtain</span> ⟨C, hC, N, h⟩ := hF</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">exact</span> ⟨C, hC, N, <span class="lk">fun</span> δ w hδ ↦ <span class="lk">by</span> <span class="lk">rw</span> [norm_neg]; <span class="lk">exact</span> h δ w hδ⟩</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a id="sub"></a><a class="no" href="#L109">109</a><span class="lk">theorem</span> sub (hF : PolyBdd F) (hG : PolyBdd G) : PolyBdd <span class="lk">fun</span> δ w ↦ F δ w - G δ w := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">simpa</span> only [sub_eq_add_neg] using hF.add hG.neg</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a id="pow"></a><a class="no" href="#L112">112</a><span class="lk">theorem</span> pow (hF : PolyBdd F) (n : ℕ) : PolyBdd <span class="lk">fun</span> δ w ↦ F δ w ^ n := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  induction n <span class="lk">with</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  | zero =&gt; <span class="lk">simpa</span> using const 1</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  | succ n ih =&gt; <span class="lk">simpa</span> only [pow_succ] using ih.mul hF</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a id="div_const"></a><a class="no" href="#L117">117</a><span class="lk">theorem</span> div_const (hF : PolyBdd F) (a : ℂ) : PolyBdd <span class="lk">fun</span> δ w ↦ F δ w / a := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">simpa</span> only [div_eq_mul_inv] using hF.mul (const a⁻¹)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a><span class="lk">end</span> PolyBdd</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a><span class="lc">/-- Closes goals `PolyBdd F` for polynomials `F`. -/</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>macro "poly_bdd" : tactic =&gt; `(tactic| repeat' first</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  | <span class="lk">exact</span> PolyBdd.const _ | <span class="lk">exact</span> PolyBdd.fst | <span class="lk">exact</span> PolyBdd.snd</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  | apply PolyBdd.add | apply PolyBdd.sub | apply PolyBdd.mul | apply PolyBdd.neg</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  | apply PolyBdd.pow | apply PolyBdd.div_const)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a><span class="lc">/-- The correction term of the phase. -/</span></span>
+<span class="ln" id="L129"><a id="quarticX"></a><a class="no" href="#L129">129</a><span class="lk">noncomputable</span> <span class="lk">def</span> quarticX (ρ δ w : ℂ) : ℂ := -(δ * (w ^ 3 + ρ * w ^ 2 / 2) + δ ^ 2 * (w ^ 4 / 4))</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a><span class="lc">/-- The Gaussian factor. -/</span></span>
+<span class="ln" id="L132"><a id="quarticGauss"></a><a class="no" href="#L132">132</a><span class="lk">noncomputable</span> <span class="lk">def</span> quarticGauss (ρ w : ℂ) : ℂ := exp (-(3 / 2) * w ^ 2 - ρ * w)</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a><span class="lc">/-- The first coefficients of `exp (quarticX ρ δ w)`. -/</span></span>
+<span class="ln" id="L135"><a id="qe1"></a><a class="no" href="#L135">135</a><span class="lk">noncomputable</span> <span class="lk">def</span> qe1 (ρ w : ℂ) : ℂ := -(w ^ 3 + ρ * w ^ 2 / 2)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a><span class="lc">/-- The second coefficient. -/</span></span>
+<span class="ln" id="L138"><a id="qe2"></a><a class="no" href="#L138">138</a><span class="lk">noncomputable</span> <span class="lk">def</span> qe2 (ρ w : ℂ) : ℂ := (w ^ 3 + ρ * w ^ 2 / 2) ^ 2 / 2 - w ^ 4 / 4</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a><span class="lc">/-- The third coefficient. -/</span></span>
+<span class="ln" id="L141"><a id="qe3"></a><a class="no" href="#L141">141</a><span class="lk">noncomputable</span> <span class="lk">def</span> qe3 (ρ w : ℂ) : ℂ :=</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  (w ^ 3 + ρ * w ^ 2 / 2) * (w ^ 4 / 4) - (w ^ 3 + ρ * w ^ 2 / 2) ^ 3 / 6</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a><span class="lc">/-- The expansion of `(1 + δ w) ^ m * exp (quarticX ρ δ w)` up to `δ ^ 3`, for `m ≤ 2`. -/</span></span>
+<span class="ln" id="L145"><a id="quarticS"></a><a class="no" href="#L145">145</a><span class="lk">noncomputable</span> <span class="lk">def</span> quarticS (m : ℕ) (ρ δ w : ℂ) : ℂ :=</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  1 + δ * (qe1 ρ w + m * w) + δ ^ 2 * (qe2 ρ w + m * w * qe1 ρ w + m * (m - 1) / 2 * w ^ 2) +</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    δ ^ 3 * (qe3 ρ w + m * w * qe2 ρ w + m * (m - 1) / 2 * w ^ 2 * qe1 ρ w)</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a></span>
+<span class="ln" id="L149"><a id="polyBdd_quarticS"></a><a class="no" href="#L149">149</a><span class="lk">theorem</span> polyBdd_quarticS (m : ℕ) (ρ : ℂ) : PolyBdd (quarticS m ρ) := <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  unfold quarticS qe1 qe2 qe3</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  poly_bdd</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a></span>
+<span class="ln" id="L153"><a id="exists_quarticS_remainder"></a><a class="no" href="#L153">153</a><span class="lk">theorem</span> exists_quarticS_remainder {m : ℕ} (hm : m ≤ 2) (ρ : ℂ) : ∃ R, PolyBdd R ∧ ∀ δ w,</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (1 + δ * w) ^ m * ∑ k ∈ Finset.range 4, quarticX ρ δ w ^ k / (k.factorial : ℂ) =</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      quarticS m ρ δ w + δ ^ 4 * R δ w := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> δ w ↦ (1 + δ * w) ^ m * ((w ^ 4 / 4) ^ 2 / 2 -</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      (w ^ 3 + ρ * w ^ 2 / 2) ^ 2 * (w ^ 4 / 4) / 2 -</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      δ * (w ^ 3 + ρ * w ^ 2 / 2) * (w ^ 4 / 4) ^ 2 / 2 - δ ^ 2 * (w ^ 4 / 4) ^ 3 / 6) +</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      (m * w * qe3 ρ w + m * (m - 1) / 2 * w ^ 2 * (qe2 ρ w + δ * qe3 ρ w)), ?_, <span class="lk">fun</span> δ w ↦ ?_⟩</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  · unfold qe2 qe3</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    poly_bdd</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  · <span class="lk">simp</span> only [Finset.sum_range_succ, Finset.sum_range_zero, quarticS, quarticX, qe1, qe2, qe3]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    norm_num [Nat.factorial]</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    interval_cases m &lt;;&gt; norm_num &lt;;&gt; ring</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">/-- The pointwise error of the expansion. -/</span></span>
+<span class="ln" id="L167"><a id="norm_sub_quarticS_le"></a><a class="no" href="#L167">167</a><span class="lk">theorem</span> norm_sub_quarticS_le {m : ℕ} (hm : m ≤ 2) (ρ : ℂ) : ∃ C : ℝ, 0 ≤ C ∧ ∃ N : ℕ, ∀ δ w : ℂ,</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    ‖δ‖ ≤ 1 → ‖(1 + δ * w) ^ m * exp (quarticX ρ δ w) - quarticS m ρ δ w‖ ≤</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      ‖δ‖ ^ 4 * (C * (1 + ‖w‖) ^ N * max 1 (Real.exp (quarticX ρ δ w).re)) := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">obtain</span> ⟨R, ⟨C, hC, N, hR⟩, h⟩ := exists_quarticS_remainder hm ρ</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> hX : PolyBdd <span class="lk">fun</span> δ w ↦</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      (1 + δ * w) ^ m * (-((w ^ 3 + ρ * w ^ 2 / 2) + δ * (w ^ 4 / 4))) ^ 4 := <span class="lk">by</span> poly_bdd</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">obtain</span> ⟨C', hC', N', hX⟩ := hX</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">refine</span> ⟨C' + C, <span class="lk">by</span> positivity, N' + N, <span class="lk">fun</span> δ w hδ ↦ ?_⟩</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> e1 : (1 + δ * w) ^ m * exp (quarticX ρ δ w) - quarticS m ρ δ w = (1 + δ * w) ^ m *</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      (exp (quarticX ρ δ w) - ∑ k ∈ Finset.range 4, quarticX ρ δ w ^ k / (k.factorial : ℂ)) +</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      δ ^ 4 * R δ w := <span class="lk">by</span> linear_combination h δ w</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">have</span> e2 : quarticX ρ δ w = δ * -((w ^ 3 + ρ * w ^ 2 / 2) + δ * (w ^ 4 / 4)) := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    unfold quarticX; ring</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">have</span> h1 : 1 ≤ 1 + ‖w‖ := <span class="lk">by</span> linarith [norm_nonneg w]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> hM : 1 ≤ max 1 (Real.exp (quarticX ρ δ w).re) := le_max_left _ _</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  <span class="lk">set</span> M := max 1 (Real.exp (quarticX ρ δ w).re)</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">have</span> b1 : ‖(1 + δ * w) ^ m * (exp (quarticX ρ δ w) -</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      ∑ k ∈ Finset.range 4, quarticX ρ δ w ^ k / (k.factorial : ℂ))‖ ≤</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      ‖δ‖ ^ 4 * (C' * (1 + ‖w‖) ^ N' * M) := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    calc _ ≤ ‖(1 + δ * w) ^ m‖ * (‖quarticX ρ δ w‖ ^ 4 * M) := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>          gcongr; <span class="lk">exact</span> norm_exp_sub_taylor_le 4 _</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      _ = ‖δ‖ ^ 4 * (‖(1 + δ * w) ^ m *</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>          (-((w ^ 3 + ρ * w ^ 2 / 2) + δ * (w ^ 4 / 4))) ^ 4‖ * M) := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>          <span class="lk">rw</span> [e2, norm_mul, norm_mul, norm_pow (-_ : ℂ)]; ring</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      _ ≤ _ := <span class="lk">by</span> gcongr; <span class="lk">exact</span> hX δ w hδ</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">have</span> b2 : ‖δ ^ 4 * R δ w‖ ≤ ‖δ‖ ^ 4 * (C * (1 + ‖w‖) ^ N * M) := <span class="lk">by</span></span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">rw</span> [norm_mul, norm_pow]</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    gcongr</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">exact</span> (hR δ w hδ).trans (le_mul_of_one_le_right (<span class="lk">by</span> positivity) hM)</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">rw</span> [e1]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">refine</span> (norm_add_le _ _).trans ((add_le_add b1 b2).trans ?_)</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">rw</span> [← mul_add, ← add_mul]</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">have</span> p1 := pow_le_pow_right₀ h1 (Nat.le_add_right N' N)</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  <span class="lk">have</span> p2 := pow_le_pow_right₀ h1 (Nat.le_add_left N N')</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  gcongr</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">rw</span> [add_mul]</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  gcongr</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a><span class="lc">/-! ### Integration over a ray -/</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a></span>
+<span class="ln" id="L208"><a id="exp_neg_sq_le"></a><a class="no" href="#L208">208</a><span class="lk">theorem</span> exp_neg_sq_le {κ : ℝ} (hκ : 0 &lt; κ) (ρ : ℂ) (N : ℕ) {r : ℝ} (hr : 0 ≤ r) :</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    (1 + r) ^ N * Real.exp (-(κ / 8 * r ^ 2) + ‖ρ‖ * r) ≤</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      N.factorial * Real.exp (1 + 2 * (‖ρ‖ + 2) ^ 2 / κ) * Real.exp (-r) := <span class="lk">by</span></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> h1 : (1 + r) ^ N ≤ N.factorial * Real.exp (1 + r) := <span class="lk">by</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    <span class="lk">have</span> := Real.pow_div_factorial_le_exp (1 + r) (<span class="lk">by</span> linarith) N</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    rwa [div_le_iff₀' (<span class="lk">by</span> positivity)] at this</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">have</span> h2 : -(κ / 8 * r ^ 2) + ‖ρ‖ * r ≤ 2 * (‖ρ‖ + 2) ^ 2 / κ - 2 * r := <span class="lk">by</span></span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">have</span> : 0 ≤ κ / 8 * (r - 4 * (‖ρ‖ + 2) / κ) ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">have</span> e : κ / 8 * (r - 4 * (‖ρ‖ + 2) / κ) ^ 2 =</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>        κ / 8 * r ^ 2 - (‖ρ‖ + 2) * r + 2 * (‖ρ‖ + 2) ^ 2 / κ := <span class="lk">by</span> field_simp; ring</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    linarith</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  calc _ ≤ N.factorial * Real.exp (1 + r) * Real.exp (2 * (‖ρ‖ + 2) ^ 2 / κ - 2 * r) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    _ = _ := <span class="lk">by</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      <span class="lk">rw</span> [mul_assoc, mul_assoc, ← Real.exp_add, ← Real.exp_add]; congr 2; ring</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a></span>
+<span class="ln" id="L223"><a id="norm_quarticGauss_le"></a><a class="no" href="#L223">223</a><span class="lk">theorem</span> norm_quarticGauss_le {κ : ℝ} (hκ : 0 &lt; κ) (ρ : ℂ) {e : ℂ} (he : ‖e‖ = 1)</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    (h : κ ≤ (e ^ 2).re) {r : ℝ} (hr : 0 ≤ r) :</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    ‖quarticGauss ρ (r * e)‖ ≤ Real.exp (-(κ / 8 * r ^ 2) + ‖ρ‖ * r) := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">rw</span> [quarticGauss, norm_exp]</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> h1 : (-(3 / 2) * (r * e) ^ 2 - ρ * (r * e)).re = -(3 / 2) * r ^ 2 * (e ^ 2).re -</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      (ρ * (r * e)).re := <span class="lk">by</span></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    <span class="lk">rw</span> [sub_re, <span class="lk">show</span> -(3 / 2) * (r * e) ^ 2 = ((-(3 / 2) * r ^ 2 : ℝ) : ℂ) * e ^ 2 <span class="lk">by</span></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>      push_cast; ring, re_ofReal_mul]</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> h2 : -(ρ * (r * e)).re ≤ ‖ρ‖ * r := <span class="lk">by</span></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    <span class="lk">refine</span> (neg_le_abs _).trans ((abs_re_le_norm _).trans_eq ?_)</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    <span class="lk">rw</span> [norm_mul, norm_mul, he, mul_one, norm_real, Real.norm_of_nonneg hr]</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">have</span> h3 : r ^ 2 * κ ≤ r ^ 2 * (e ^ 2).re := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">have</span> h4 : 0 ≤ r ^ 2 * κ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  linarith</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a><span class="lc">/-- A polynomially bounded function times the Gaussian factor decays exponentially. -/</span></span>
+<span class="ln" id="L241"><a id="PolyBdd.exists_gauss_le"></a><a class="no" href="#L241">241</a><span class="lk">theorem</span> PolyBdd.exists_gauss_le {F : ℂ → ℂ → ℂ} (hF : PolyBdd F) {κ : ℝ} (hκ : 0 &lt; κ) (ρ : ℂ) :</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    ∃ C : ℝ, ∀ δ e : ℂ, ‖δ‖ ≤ 1 → ‖e‖ = 1 → κ ≤ (e ^ 2).re → ∀ r : ℝ, 0 ≤ r →</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      ‖F δ (r * e) * quarticGauss ρ (r * e)‖ ≤ C * Real.exp (-r) := <span class="lk">by</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">obtain</span> ⟨C, hC, N, h⟩ := hF</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">refine</span> ⟨C * (N.factorial * Real.exp (1 + 2 * (‖ρ‖ + 2) ^ 2 / κ)), <span class="lk">fun</span> δ e hδ he h1 r hr ↦ ?_⟩</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> h2 := h δ (r * e) hδ</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">rw</span> [norm_mul (r : ℂ), he, mul_one, norm_real, Real.norm_of_nonneg hr] at h2</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  calc _ ≤ C * (1 + r) ^ N * Real.exp (-(κ / 8 * r ^ 2) + ‖ρ‖ * r) := <span class="lk">by</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>        gcongr; <span class="lk">exact</span> norm_quarticGauss_le hκ ρ he h1 hr</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    _ = C * ((1 + r) ^ N * Real.exp (-(κ / 8 * r ^ 2) + ‖ρ‖ * r)) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    _ ≤ C * (N.factorial * Real.exp (1 + 2 * (‖ρ‖ + 2) ^ 2 / κ) * Real.exp (-r)) := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>        <span class="lk">exact</span> mul_le_mul_of_nonneg_left (exp_neg_sq_le hκ ρ N hr) hC</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a></span>
+<span class="ln" id="L256"><a id="integrableOn_exp_neg_mul"></a><a class="no" href="#L256">256</a><span class="lk">theorem</span> integrableOn_exp_neg_mul (C : ℝ) :</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ C * Real.exp (-r)) (Ioi 0) :=</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  (integrableOn_exp_neg_Ioi 0).const_mul C</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a></span>
+<span class="ln" id="L260"><a id="integrableOn_of_le_exp_neg"></a><a class="no" href="#L260">260</a><span class="lk">theorem</span> integrableOn_of_le_exp_neg {f : ℝ → ℂ} (hf : Continuous f) {C : ℝ}</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    (h : ∀ r, 0 ≤ r → ‖f r‖ ≤ C * Real.exp (-r)) : IntegrableOn f (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">refine</span> (integrableOn_exp_neg_mul C).mono' hf.aestronglyMeasurable ?_</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> r hr using h r (le_of_lt hr)</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a></span>
+<span class="ln" id="L265"><a id="norm_integral_le_of_le_exp_neg"></a><a class="no" href="#L265">265</a><span class="lk">theorem</span> norm_integral_le_of_le_exp_neg {f : ℝ → ℂ} {C : ℝ}</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    (h : ∀ r, 0 ≤ r → ‖f r‖ ≤ C * Real.exp (-r)) : ‖∫ r <span class="lk">in</span> Ioi (0 : ℝ), f r‖ ≤ C := <span class="lk">by</span></span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">refine</span> (norm_integral_le_of_norm_le (integrableOn_exp_neg_mul C) ?_).trans_eq ?_</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> r hr using h r (le_of_lt hr)</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  · <span class="lk">rw</span> [integral_const_mul, integral_exp_neg_Ioi_zero, mul_one]</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a><span class="lc">/-- The direction `e / c` is a direction of descent at the saddle point `c`. -/</span></span>
+<span class="ln" id="L272"><a id="SteepDir"></a><a class="no" href="#L272">272</a><span class="lk">structure</span> SteepDir (κ : ℝ) (c e : ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  norm_eq : ‖e‖ = 1</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  gauss : κ ≤ (e ^ 2).re</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  steep : ∀ r : ℝ, 0 ≤ r → κ ≤ (e ^ 2 * (6 + 4 * r * e / c ^ 2 + r ^ 2 * e ^ 2 / c ^ 4)).re</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a><span class="lc">/-- The integrand `s ^ m * exp (-s ^ 4 / 4 - ρ s ^ 2 / 2 + b s)`. -/</span></span>
+<span class="ln" id="L278"><a id="quarticF"></a><a class="no" href="#L278">278</a><span class="lk">noncomputable</span> <span class="lk">def</span> quarticF (m : ℕ) (ρ b s : ℂ) : ℂ :=</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  s ^ m * exp (-s ^ 4 / 4 - ρ * s ^ 2 / 2 + b * s)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a></span>
+<span class="ln" id="L281"><a id="continuous_quarticF"></a><a class="no" href="#L281">281</a><span class="lk">theorem</span> continuous_quarticF (m : ℕ) (ρ b : ℂ) : Continuous (quarticF m ρ b) := <span class="lk">by</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  unfold quarticF; fun_prop</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a></span>
+<span class="ln" id="L284"><a id="differentiable_quarticF"></a><a class="no" href="#L284">284</a><span class="lk">theorem</span> differentiable_quarticF (m : ℕ) (ρ b : ℂ) : Differentiable ℂ (quarticF m ρ b) := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  unfold quarticF; fun_prop</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a><span class="lc">/-- The leading factor at the saddle point `c`. -/</span></span>
+<span class="ln" id="L288"><a id="quarticLead"></a><a class="no" href="#L288">288</a><span class="lk">noncomputable</span> <span class="lk">def</span> quarticLead (m : ℕ) (ρ c : ℂ) : ℂ :=</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  c ^ m / c * exp (3 / 4 * c ^ 4 - ρ / 2 * c ^ 2)</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a></span>
+<span class="ln" id="L291"><a id="quarticF_saddle"></a><a class="no" href="#L291">291</a><span class="lk">theorem</span> quarticF_saddle (m : ℕ) (ρ : ℂ) {c : ℂ} (hc : c ≠ 0) (w : ℂ) :</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    quarticF m ρ (c ^ 3) (c + w / c) / c = quarticLead m ρ c *</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>      ((1 + (c ^ 2)⁻¹ * w) ^ m * exp (quarticX ρ (c ^ 2)⁻¹ w) * quarticGauss ρ w) := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">have</span> e1 : -(c + w / c) ^ 4 / 4 - ρ * (c + w / c) ^ 2 / 2 + c ^ 3 * (c + w / c) =</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>      (3 / 4 * c ^ 4 - ρ / 2 * c ^ 2) + (quarticX ρ (c ^ 2)⁻¹ w +</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>        (-(3 / 2) * w ^ 2 - ρ * w)) := <span class="lk">by</span></span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    unfold quarticX; field_simp; ring</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">have</span> e2 : c + w / c = c * (1 + (c ^ 2)⁻¹ * w) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">rw</span> [quarticF, e1, e2, mul_pow, quarticLead, quarticGauss, exp_add, exp_add]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  ring</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a></span>
+<span class="ln" id="L302"><a id="norm_exp_quarticX_mul_gauss_le"></a><a class="no" href="#L302">302</a><span class="lk">theorem</span> norm_exp_quarticX_mul_gauss_le {κ : ℝ} (hκ : 0 &lt; κ) (ρ : ℂ) {c e : ℂ} (hc0 : c ≠ 0)</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    (hc : ‖ρ‖ * ‖(c ^ 2)⁻¹‖ ≤ κ / 4) (h : SteepDir κ c e) {r : ℝ} (hr : 0 ≤ r) :</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    max 1 (Real.exp (quarticX ρ (c ^ 2)⁻¹ (r * e)).re) * ‖quarticGauss ρ (r * e)‖ ≤</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>      Real.exp (-(κ / 8 * r ^ 2) + ‖ρ‖ * r) := <span class="lk">by</span></span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">rw</span> [max_mul_of_nonneg _ _ (norm_nonneg _), one_mul]</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">refine</span> max_le (norm_quarticGauss_le hκ ρ h.norm_eq h.gauss hr) ?_</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">rw</span> [quarticGauss, norm_exp, ← Real.exp_add]</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">rw</span> [← add_re]</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> e1 : quarticX ρ (c ^ 2)⁻¹ (r * e) + (-(3 / 2) * (r * e) ^ 2 - ρ * (r * e)) =</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      ((-(r ^ 2 / 4) : ℝ) : ℂ) * (e ^ 2 * (6 + 4 * r * e / c ^ 2 + r ^ 2 * e ^ 2 / c ^ 4)) -</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      ρ * (r * e) - ((r ^ 2 / 2 : ℝ) : ℂ) * (ρ * (c ^ 2)⁻¹ * e ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    unfold quarticX; push_cast; field_simp; ring</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">rw</span> [e1, sub_re, sub_re, re_ofReal_mul, re_ofReal_mul]</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> h2 : -(ρ * (r * e)).re ≤ ‖ρ‖ * r := <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">refine</span> (neg_le_abs _).trans ((abs_re_le_norm _).trans_eq ?_)</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">rw</span> [norm_mul, norm_mul, h.norm_eq, mul_one, norm_real, Real.norm_of_nonneg hr]</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  <span class="lk">have</span> h3 : -(ρ * (c ^ 2)⁻¹ * e ^ 2).re ≤ κ / 4 := <span class="lk">by</span></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    <span class="lk">refine</span> (neg_le_abs _).trans ((abs_re_le_norm _).trans ?_)</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    rwa [norm_mul, norm_mul, norm_pow, h.norm_eq, one_pow, mul_one]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  <span class="lk">have</span> h4 := mul_le_mul_of_nonneg_left (h.steep r hr) (<span class="lk">by</span> positivity : 0 ≤ r ^ 2 / 4)</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  <span class="lk">have</span> h5 := mul_le_mul_of_nonneg_left h3 (<span class="lk">by</span> positivity : 0 ≤ r ^ 2 / 2)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  linarith</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a><span class="lc">/-- **Expansion of the integral over a ray of descent from the saddle point.** -/</span></span>
+<span class="ln" id="L327"><a id="rayIntegral_quartic_expansion"></a><a class="no" href="#L327">327</a><span class="lk">theorem</span> rayIntegral_quartic_expansion {m : ℕ} (hm : m ≤ 2) (ρ : ℂ) {κ : ℝ} (hκ : 0 &lt; κ) :</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    ∃ C R : ℝ, 0 ≤ C ∧ 1 ≤ R ∧ ∀ c e : ℂ, R ≤ ‖c‖ → SteepDir κ c e →</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ quarticF m ρ (c ^ 3) (c + r * (e / c)) * (e / c)) (Ioi 0) ∧</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      ‖rayIntegral (quarticF m ρ (c ^ 3)) c (e / c) - quarticLead m ρ c *</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>        rayIntegral (<span class="lk">fun</span> w ↦ quarticS m ρ (c ^ 2)⁻¹ w * quarticGauss ρ w) 0 e‖ ≤</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>        C * (‖quarticLead m ρ c‖ * ‖(c ^ 2)⁻¹‖ ^ 4) := <span class="lk">by</span></span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  <span class="lk">obtain</span> ⟨C, hC, N, h⟩ := norm_sub_quarticS_le hm ρ</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  <span class="lk">obtain</span> ⟨C₂, h₂⟩ := (polyBdd_quarticS m ρ).exists_gauss_le hκ ρ</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">set</span> C₁ := C * (N.factorial * Real.exp (1 + 2 * (‖ρ‖ + 2) ^ 2 / κ)) <span class="lk">with</span> hC₁</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  <span class="lk">refine</span> ⟨C₁, max 1 (4 * ‖ρ‖ / κ), <span class="lk">by</span> positivity, le_max_left _ _, <span class="lk">fun</span> c e hc hd ↦ ?_⟩</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> hc1 : 1 ≤ ‖c‖ := (le_max_left _ _).trans hc</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">have</span> hc0 : c ≠ 0 := norm_pos_iff.1 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> hδ : ‖(c ^ 2)⁻¹‖ ≤ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">rw</span> [norm_inv, norm_pow]; <span class="lk">exact</span> inv_le_one_of_one_le₀ (one_le_pow₀ hc1)</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">have</span> hδ' : ‖ρ‖ * ‖(c ^ 2)⁻¹‖ ≤ κ / 4 := <span class="lk">by</span></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    <span class="lk">have</span> h1 : 4 * ‖ρ‖ ≤ ‖c‖ * κ := (div_le_iff₀ hκ).1 ((le_max_right _ _).trans hc)</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    <span class="lk">have</span> h2 : ‖c‖ * κ ≤ ‖c‖ ^ 2 * κ := <span class="lk">by</span></span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>      gcongr; <span class="lk">exact</span> le_self_pow₀ hc1 two_ne_zero</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    <span class="lk">rw</span> [norm_inv, norm_pow, ← div_eq_mul_inv, div_le_iff₀ (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    linarith</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">set</span> δ := (c ^ 2)⁻¹ <span class="lk">with</span> hδe</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">set</span> L := quarticLead m ρ c</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">have</span> e1 : ∀ r : ℝ, quarticF m ρ (c ^ 3) (c + r * (e / c)) * (e / c) =</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>      L * ((1 + δ * (r * e)) ^ m * exp (quarticX ρ δ (r * e)) * quarticGauss ρ (r * e) * e) := <span class="lk">by</span></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    intro r</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    <span class="lk">have</span> := quarticF_saddle m ρ hc0 (r * e)</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    <span class="lk">rw</span> [<span class="lk">show</span> (r : ℂ) * (e / c) = r * e / c <span class="lk">by</span> ring]</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    calc _ = quarticF m ρ (c ^ 3) (c + r * e / c) / c * e := <span class="lk">by</span> ring</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">have</span> b1 : ∀ r : ℝ, 0 ≤ r → ‖quarticF m ρ (c ^ 3) (c + r * (e / c)) * (e / c) -</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>      L * (quarticS m ρ δ (r * e) * quarticGauss ρ (r * e) * e)‖ ≤</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      (C₁ * (‖L‖ * ‖δ‖ ^ 4)) * Real.exp (-r) := <span class="lk">by</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    intro r hr</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">have</span> h1 := h δ (r * e) hδ</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    <span class="lk">rw</span> [norm_mul (r : ℂ), hd.norm_eq, mul_one, norm_real, Real.norm_of_nonneg hr] at h1</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    <span class="lk">have</span> h3 := norm_exp_quarticX_mul_gauss_le hκ ρ hc0 hδ' hd hr</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    <span class="lk">rw</span> [e1, <span class="lk">show</span> L * ((1 + δ * (r * e)) ^ m * exp (quarticX ρ δ (r * e)) *</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      quarticGauss ρ (r * e) * e) - L * (quarticS m ρ δ (r * e) * quarticGauss ρ (r * e) * e) =</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      L * (((1 + δ * (r * e)) ^ m * exp (quarticX ρ δ (r * e)) - quarticS m ρ δ (r * e)) *</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>        quarticGauss ρ (r * e) * e) <span class="lk">by</span> ring, norm_mul, norm_mul, norm_mul, hd.norm_eq, mul_one]</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    <span class="lk">set</span> M := max 1 (Real.exp (quarticX ρ δ (r * e)).re)</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    calc _ ≤ ‖L‖ * (‖δ‖ ^ 4 * (C * (1 + r) ^ N * M) * ‖quarticGauss ρ (r * e)‖) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>      _ = ‖L‖ * ‖δ‖ ^ 4 * (C * ((1 + r) ^ N * (M * ‖quarticGauss ρ (r * e)‖))) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      _ ≤ ‖L‖ * ‖δ‖ ^ 4 * (C * ((1 + r) ^ N * Real.exp (-(κ / 8 * r ^ 2) + ‖ρ‖ * r))) := <span class="lk">by</span></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>        gcongr</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>      _ ≤ ‖L‖ * ‖δ‖ ^ 4 * (C * (N.factorial * Real.exp (1 + 2 * (‖ρ‖ + 2) ^ 2 / κ) *</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>          Real.exp (-r))) :=</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>        mul_le_mul_of_nonneg_left (mul_le_mul_of_nonneg_left (exp_neg_sq_le hκ ρ N hr) hC)</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>          (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [hC₁]; ring</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> c1 : Continuous <span class="lk">fun</span> r : ℝ ↦ quarticF m ρ (c ^ 3) (c + r * (e / c)) * (e / c) :=</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    ((continuous_quarticF _ _ _).comp (<span class="lk">by</span> fun_prop)).mul_const _</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">have</span> c2 : Continuous <span class="lk">fun</span> r : ℝ ↦ L * (quarticS m ρ δ (r * e) * quarticGauss ρ (r * e) * e) := <span class="lk">by</span></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    unfold quarticS quarticGauss qe1 qe2 qe3; fun_prop</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  <span class="lk">have</span> i2 : IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ L * (quarticS m ρ δ (r * e) * quarticGauss ρ (r * e) * e))</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    <span class="lk">refine</span> integrableOn_of_le_exp_neg (C := ‖L‖ * C₂) c2 <span class="lk">fun</span> r hr ↦ ?_</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">rw</span> [norm_mul, norm_mul _ e, hd.norm_eq, mul_one, mul_assoc]</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    gcongr</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>    <span class="lk">exact</span> h₂ δ e hδ hd.norm_eq hd.gauss r hr</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">have</span> i3 := integrableOn_of_le_exp_neg (c1.sub c2) b1</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> i1 : IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ quarticF m ρ (c ^ 3) (c + r * (e / c)) * (e / c))</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    <span class="lk">refine</span> (i3.add i2).congr_fun (<span class="lk">fun</span> r _ ↦ ?_) measurableSet_Ioi</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    <span class="lk">simp</span></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">refine</span> ⟨i1, ?_⟩</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">have</span> := norm_integral_le_of_le_exp_neg b1</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">rw</span> [integral_sub i1 i2, integral_const_mul] at this</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  <span class="lk">simpa</span> only [rayIntegral, zero_add] using this</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a></span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

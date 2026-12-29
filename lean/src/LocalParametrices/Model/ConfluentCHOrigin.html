@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/ConfluentCHOrigin.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/ConfluentCHOrigin.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/ConfluentCHOrigin.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.ConfluentCH</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The confluent hypergeometric parametrix: behaviour at the origin</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">* `chPsi_eq_kummer`: outside the lenses the first column is given by Kummer's function.</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `chPsi_origin`: the behaviour at the origin, for every `α` with `Re α &gt; -1/2`.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">-/</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">variable</span> {α β ζ L : ℂ}</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">/-! ### Bounds at the origin -/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a id="norm_exp_le"></a><a class="no" href="#L23">23</a><span class="lk">private</span> <span class="lk">theorem</span> norm_exp_le (α : ℂ) {Λ : ℂ} (h1 : Λ.re ≤ -1) (h2 : |Λ.im| ≤ 3 * π) :</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a>    ‖exp (α * Λ)‖ ≤ Real.exp (3 * π * |α.im|) * Real.exp (-|α.re| * Λ.re) := <span class="lk">by</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>  <span class="lk">rw</span> [norm_exp, ← Real.exp_add, mul_re]</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>  <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  <span class="lk">have</span> h3 : α.re * Λ.re ≤ -|α.re| * Λ.re := <span class="lk">by</span></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>    nlinarith [neg_abs_le α.re]</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  <span class="lk">have</span> h4 : -(α.im * Λ.im) ≤ 3 * π * |α.im| := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>    <span class="lk">refine</span> (neg_le_abs _).trans ?_</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    <span class="lk">rw</span> [abs_mul, mul_comm]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    gcongr</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>  linarith</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a id="norm_chWeight"></a><a class="no" href="#L35">35</a><span class="lk">private</span> <span class="lk">theorem</span> norm_chWeight (α : ℂ) (x : ℝ) : ‖chWeight α (Real.exp x)‖ =</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    <span class="lk">if</span> α = 0 <span class="lk">then</span> |x| <span class="lk">else</span> Real.exp (-|α.re| * x) := <span class="lk">by</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  unfold chWeight</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  split_ifs</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  · <span class="lk">rw</span> [Real.log_exp, Real.norm_eq_abs]</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  · <span class="lk">rw</span> [← Real.exp_mul, Real.norm_of_nonneg (Real.exp_pos _).le, mul_comm]</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a><span class="lc">/-- The building blocks at the origin. For `2α ∈ ℤ` there is a logarithm, which only shows for</span></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">`α = 0`. -/</span></span>
+<span class="ln" id="L44"><a id="exists_norm_exp_mul_tricomi_le"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> exists_norm_exp_mul_tricomi_le (hα : -(1 / 2) &lt; α.re) (a : ℂ) : ∃ C : ℝ, 0 ≤ C ∧</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    ∀ Λ : ℂ, Λ.re ≤ -1 → |Λ.im| ≤ 3 * π →</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      ‖exp (α * Λ) * tricomi a (1 + 2 * α) Λ‖ ≤ C * ‖chWeight α (Real.exp Λ.re)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">set</span> K := Real.exp (3 * π * |α.im|)</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  by_cases hs : sin (π * (1 + 2 * α)) = 0</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  · <span class="lk">obtain</span> ⟨n, hn⟩ : (1 + 2 * α : ℂ) ∈ range ((↑) : ℤ → ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      by_contra h; <span class="lk">exact</span> sin_pi_ne_zero_iff.2 h hs</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    <span class="lk">have</span> h1 : (n : ℝ) = 1 + 2 * α.re := <span class="lk">by</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      <span class="lk">have</span> := congrArg re hn</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>      <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    <span class="lk">have</span> h2 : 0 &lt; n := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      <span class="lk">have</span> : (0 : ℝ) &lt; n := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      exact_mod_cast this</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    <span class="lk">obtain</span> ⟨m, hm⟩ := Int.eq_ofNat_of_zero_le (Int.sub_nonneg_of_le (Int.add_one_le_of_lt h2))</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">have</span> h3 : 2 * α = m := <span class="lk">by</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>      <span class="lk">have</span> : (n : ℂ) = m + 1 := <span class="lk">by</span> exact_mod_cast (<span class="lk">by</span> omega : n = m + 1)</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      linear_combination -hn + this</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">obtain</span> ⟨C, hC, hC'⟩ := exists_norm_tricomi_nat_le a m</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    <span class="lk">refine</span> ⟨K * (C * (3 + 3 * π)), <span class="lk">by</span> positivity, <span class="lk">fun</span> Λ hΛ hΛ' ↦ ?_⟩</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">have</span> h4 := hC' Λ (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    <span class="lk">have</span> h5 : exp (α * Λ) * tricomi a (1 + 2 * α) Λ =</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>        exp (-α * Λ) * (exp (m * Λ) * tricomi a (1 + m) Λ) := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      <span class="lk">rw</span> [h3, ← mul_assoc, ← exp_add]</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>      congr 2</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>      linear_combination -Λ * -h3</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    <span class="lk">have</span> h6 := norm_exp_le (-α) hΛ hΛ'</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    <span class="lk">rw</span> [neg_im, neg_re, abs_neg, abs_neg] at h6</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    <span class="lk">have</span> h7 : ‖Λ‖ ≤ |Λ.re| + 3 * π := (norm_le_abs_re_add_abs_im Λ).trans (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    <span class="lk">have</span> hx : |Λ.re| = -Λ.re := abs_of_nonpos (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    <span class="lk">rw</span> [h5, norm_mul, norm_chWeight]</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    split_ifs <span class="lk">with</span> h0</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    · <span class="lk">have</span> hm0 : (m : ℂ) = 0 := <span class="lk">by</span> <span class="lk">rw</span> [← h3, h0, mul_zero]</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      <span class="lk">rw</span> [hm0, zero_mul, exp_zero, norm_one, mul_one] at h4</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      <span class="lk">rw</span> [h0, neg_zero, zero_mul, exp_zero, norm_one, one_mul, hm0, zero_mul, exp_zero]</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>      <span class="lk">have</span> hK : K = 1 := <span class="lk">by</span> <span class="lk">simp</span> [K, h0]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>      <span class="lk">rw</span> [hK, one_mul, mul_assoc]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>      <span class="lk">rw</span> [one_mul] at h4</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>      <span class="lk">have</span> h9 : 1 + ‖Λ‖ ≤ (3 + 3 * π) * |Λ.re| := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>        <span class="lk">rw</span> [hx] at h7 ⊢</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>        nlinarith</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>      <span class="lk">have</span> h10 := mul_le_mul_of_nonneg_left h9 hC</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>      linarith</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    · <span class="lk">have</span> hm1 : 1 ≤ m := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>        rcases Nat.eq_zero_or_pos m <span class="lk">with</span> h | h</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>        · <span class="lk">exact</span> absurd (<span class="lk">by</span> <span class="lk">rw</span> [h] at h3; <span class="lk">simpa</span> using h3) h0</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>        · <span class="lk">exact</span> h</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>      <span class="lk">have</span> h8 : ‖Λ‖ * ‖exp (m * Λ)‖ ≤ 1 + 3 * π := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>        <span class="lk">have</span> h9 : ‖exp (m * Λ)‖ ≤ Real.exp Λ.re := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>          <span class="lk">rw</span> [norm_exp]</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>          <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>          <span class="lk">have</span> : (1 : ℝ) ≤ m := <span class="lk">by</span> exact_mod_cast hm1</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>          <span class="lk">simp</span></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>          nlinarith</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>        <span class="lk">have</span> h10 : |Λ.re| * Real.exp Λ.re ≤ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>          <span class="lk">have</span> h11 := Real.add_one_le_exp (-Λ.re)</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>          <span class="lk">rw</span> [Real.exp_neg] at h11</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>          <span class="lk">rw</span> [hx, ← le_div_iff₀ (Real.exp_pos _), one_div]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>          linarith</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>        <span class="lk">have</span> h12 : Real.exp Λ.re ≤ 1 := Real.exp_le_one_iff.2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>        calc _ ≤ (|Λ.re| + 3 * π) * Real.exp Λ.re := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>          _ = |Λ.re| * Real.exp Λ.re + 3 * π * Real.exp Λ.re := <span class="lk">by</span> ring</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>          _ ≤ 1 + 3 * π * 1 := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>          _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      calc _ ≤ K * Real.exp (-|α.re| * Λ.re) * (C * (3 + 3 * π)) := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>            gcongr</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>            <span class="lk">exact</span> h4.trans (mul_le_mul_of_nonneg_left (<span class="lk">by</span> linarith) hC)</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>        _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  · <span class="lk">have</span> h0 : α ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>      rintro rfl</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      apply hs</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>      <span class="lk">simp</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">obtain</span> ⟨C, hC, hC'⟩ := exists_norm_tricomi_le hs a</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">refine</span> ⟨C * (2 * K), <span class="lk">by</span> positivity, <span class="lk">fun</span> Λ hΛ hΛ' ↦ ?_⟩</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    <span class="lk">have</span> h4 := hC' Λ (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    <span class="lk">have</span> h5 := norm_exp_le α hΛ hΛ'</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">have</span> h6 := norm_exp_le (-α) hΛ hΛ'</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">rw</span> [neg_im, neg_re, abs_neg, abs_neg] at h6</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">have</span> h7 : ‖exp (α * Λ)‖ * ‖exp ((1 - (1 + 2 * α)) * Λ)‖ = ‖exp (-α * Λ)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      <span class="lk">rw</span> [← norm_mul, ← exp_add]; congr 2; ring</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">rw</span> [norm_mul, norm_chWeight, ite_eq_right h0]</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    calc _ ≤ ‖exp (α * Λ)‖ * (C * (1 + ‖exp ((1 - (1 + 2 * α)) * Λ)‖)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>      _ = C * (‖exp (α * Λ)‖ + ‖exp (-α * Λ)‖) := <span class="lk">by</span> <span class="lk">rw</span> [← h7]; ring</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      _ ≤ C * (K * Real.exp (-|α.re| * Λ.re) + K * Real.exp (-|α.re| * Λ.re)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a></span>
+<span class="ln" id="L130"><a id="exists_colA_le"></a><a class="no" href="#L130">130</a><span class="lk">private</span> <span class="lk">theorem</span> exists_colA_le (hα : -(1 / 2) &lt; α.re) (κ b : ℂ) : ∃ C : ℝ, 0 ≤ C ∧</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    ∀ Λ : ℂ, Λ.re ≤ -1 → |Λ.im| ≤ 3 * π → ∀ i,</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      ‖endpointColA κ α b Λ i‖ ≤ C * ‖chWeight α (Real.exp Λ.re)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">obtain</span> ⟨C₁, h1, h2⟩ := exists_norm_exp_mul_tricomi_le hα (α + κ)</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">obtain</span> ⟨C₂, h3, h4⟩ := exists_norm_exp_mul_tricomi_le hα (α + κ + 1)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">set</span> p := ‖exp (π * I * κ / 2)‖</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">refine</span> ⟨p * C₁ + ‖b‖ * (p * C₂), <span class="lk">by</span> positivity, <span class="lk">fun</span> Λ hΛ hΛ' i ↦ ?_⟩</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">set</span> w := ‖chWeight α (Real.exp Λ.re)‖</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> hw : 0 ≤ w := norm_nonneg _</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> k1 : 0 ≤ p * C₁ * w := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> k2 : 0 ≤ ‖b‖ * (p * C₂) * w := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  | 0 =&gt;</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">simp</span> only [endpointColA, Matrix.cons_val_zero]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    calc _ ≤ p * (C₁ * w) := <span class="lk">by</span> gcongr; <span class="lk">exact</span> h2 Λ hΛ hΛ'</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      _ ≤ _ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  | 1 =&gt;</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">simp</span> only [endpointColA, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">rw</span> [norm_mul, norm_mul, norm_neg]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    calc _ ≤ ‖b‖ * (p * (C₂ * w)) := <span class="lk">by</span> gcongr; <span class="lk">exact</span> h4 Λ hΛ hΛ'</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      _ ≤ _ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a><span class="lc">/-- Near the origin, all entries of the chapter 9 solution are bounded by the weight. -/</span></span>
+<span class="ln" id="L154"><a id="endpointSol_isBigO_chWeight"></a><a class="no" href="#L154">154</a><span class="lk">theorem</span> endpointSol_isBigO_chWeight (hα : -(1 / 2) &lt; α.re) (κ a b : ℂ) (Γ : Set ℂ) (hΓ : 0 ∈ Γ) :</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    endpointSol κ α a b =O[𝓝[Γᶜ] 0] <span class="lk">fun</span> ζ ↦ chWeight α ‖ζ‖ := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">obtain</span> ⟨C₁, h1, h2⟩ := exists_colA_le hα κ b</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">obtain</span> ⟨C₂, h3, h4⟩ := exists_colA_le hα (-κ) a</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  <span class="lk">set</span> q := ‖exp (-(2 * π * I * κ))‖</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">set</span> q' := ‖exp (π * I * κ)‖</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦ IsBigO.of_bound ((1 + q) * (C₁ + q' * C₂)) ?_</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  filter_upwards [nhdsWithin_le_nhds (Metric.ball_mem_nhds (0 : ℂ) (Real.exp_pos (-1))),</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    self_mem_nhdsWithin] <span class="lk">with</span> z hz hzc</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">fun</span> h ↦ hzc (h ▸ hΓ)</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> hn : 0 &lt; ‖z‖ := norm_pos_iff.2 h0</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> hre : (log z).re ≤ -1 := <span class="lk">by</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">rw</span> [log_re, Real.log_le_iff_le_exp hn]</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">exact</span> (mem_ball_zero_iff.1 hz).le</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> him : |(log z).im| ≤ π := <span class="lk">by</span> <span class="lk">rw</span> [log_im]; <span class="lk">exact</span> abs_arg_le_pi z</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> hw : Real.exp (log z).re = ‖z‖ := <span class="lk">by</span> <span class="lk">rw</span> [log_re, Real.exp_log hn]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">set</span> w := ‖chWeight α ‖z‖‖</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> hw0 : 0 ≤ w := norm_nonneg _</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> key : ∀ (d : ℂ), d.re = 0 → |d.im| ≤ 2 * π →</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      ‖endpointColA κ α b (log z + d) i‖ ≤ (C₁ + q' * C₂) * w ∧</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      ‖endpointColB κ α a (log z + d) i‖ ≤ (C₁ + q' * C₂) * w := <span class="lk">by</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    intro d hd hd'</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">have</span> r1 : (log z + d).re = (log z).re := <span class="lk">by</span> <span class="lk">rw</span> [add_re, hd, add_zero]</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">have</span> r2 : |(log z + d).im| ≤ 3 * π := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      <span class="lk">rw</span> [add_im]; <span class="lk">exact</span> (abs_add_le _ _).trans (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">have</span> k1 := h2 (log z + d) (<span class="lk">by</span> <span class="lk">rw</span> [r1]; <span class="lk">exact</span> hre) r2 i</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    <span class="lk">have</span> k2 := h4 (log z + d) (<span class="lk">by</span> <span class="lk">rw</span> [r1]; <span class="lk">exact</span> hre) r2 (1 - i)</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">rw</span> [r1, hw] at k1 k2</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">have</span> e1 : 0 ≤ q' * C₂ * w := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    <span class="lk">have</span> e2 : 0 ≤ C₁ * w := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">refine</span> ⟨k1.trans (<span class="lk">by</span> linarith), ?_⟩</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">rw</span> [endpointColB_eq, norm_mul]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    calc _ ≤ q' * (C₂ * w) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      _ ≤ _ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">have</span> r1 : (π * I / 2 : ℂ).re = 0 ∧ (π * I / 2 : ℂ).im = π / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">rw</span> [<span class="lk">show</span> (π * I / 2 : ℂ) = ((π / 2 : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> r2 : (3 * π * I / 2 : ℂ).re = 0 ∧ (3 * π * I / 2 : ℂ).im = 3 * π / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">rw</span> [<span class="lk">show</span> (3 * π * I / 2 : ℂ) = ((3 * π / 2 : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">have</span> a1 := key (π * I / 2) r1.1 (<span class="lk">by</span> <span class="lk">rw</span> [r1.2, abs_of_pos] &lt;;&gt; linarith)</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">have</span> a2 := key (-(π * I / 2)) (<span class="lk">by</span> <span class="lk">rw</span> [neg_re, r1.1, neg_zero])</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    (<span class="lk">by</span> <span class="lk">rw</span> [neg_im, r1.2, abs_neg, abs_of_pos] &lt;;&gt; linarith)</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">have</span> a3 := key (3 * π * I / 2) r2.1 (<span class="lk">by</span> <span class="lk">rw</span> [r2.2, abs_of_pos] &lt;;&gt; linarith)</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> a4 := key (-(3 * π * I / 2)) (<span class="lk">by</span> <span class="lk">rw</span> [neg_re, r2.1, neg_zero])</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    (<span class="lk">by</span> <span class="lk">rw</span> [neg_im, r2.2, abs_neg, abs_of_pos] &lt;;&gt; linarith)</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">rw</span> [← sub_eq_add_neg] at a2 a4</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">set</span> D := C₁ + q' * C₂</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  <span class="lk">have</span> hD : 0 ≤ D * w := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">have</span> hq : 0 ≤ q := norm_nonneg _</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">have</span> c1 : ∀ x : ℂ, ‖x‖ ≤ D * w → ‖x‖ ≤ (1 + q) * D * w := <span class="lk">fun</span> x hx ↦ <span class="lk">by</span> nlinarith</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">have</span> c2 : ∀ x : ℂ, ‖x‖ ≤ D * w → ‖exp (-(2 * π * I * κ)) * x‖ ≤ (1 + q) * D * w := <span class="lk">fun</span> x hx ↦ <span class="lk">by</span></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    calc _ ≤ q * (D * w) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      _ ≤ _ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  unfold endpointSol</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  split_ifs</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  · <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    | 0 =&gt; <span class="lk">exact</span> c1 _ a1.1</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    | 1 =&gt; <span class="lk">exact</span> c2 _ a3.2</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  · <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    | 0 =&gt; <span class="lk">exact</span> c1 _ a1.1</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    | 1 =&gt; <span class="lk">exact</span> c1 _ a2.2</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  · <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    | 0 =&gt; <span class="lk">exact</span> c2 _ a4.1</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    | 1 =&gt; <span class="lk">exact</span> c1 _ a2.2</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-! ### The first column outside the lenses -/</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a></span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a><span class="lc">/-- The entire vector function in the first column outside the lenses. -/</span></span>
+<span class="ln" id="L223"><a id="chK"></a><a class="no" href="#L223">223</a><span class="lk">noncomputable</span> <span class="lk">def</span> chK (α β z : ℂ) : Fin 2 → ℂ :=</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  ![Gamma (1 + α - β) * regularizedHGFun {α + β} {1 + 2 * α} z,</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    Gamma (1 + α + β) * regularizedHGFun {1 + α + β} {1 + 2 * α} z]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a></span>
+<span class="ln" id="L227"><a id="kummer_col"></a><a class="no" href="#L227">227</a><span class="lk">private</span> <span class="lk">theorem</span> kummer_col (h : CHParam α β) (Λ : ℂ) (i : Fin 2) :</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    exp (π * I * (α + β) / 2) * exp (-(exp Λ / 2)) * endpointColA β α (-chC₂₁ α β) Λ i +</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      exp (π * I * (β - α) / 2) * exp (exp Λ / 2) *</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>        endpointColB β α (-chC₁₂ α β) (Λ - π * I) i =</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    exp (-(π * I * α / 2)) * exp (α * Λ) * exp (-(exp Λ / 2)) * chK α β (exp Λ) i := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> h1 := mul_inv_cancel₀ (Gamma_ne_zero h.add_ne)</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> h2 := mul_inv_cancel₀ (Gamma_ne_zero h.sub_ne)</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> e1 : exp (π * I * (α + β) / 2) * exp (π * I * β / 2) =</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>      exp (-(π * I * α / 2)) * exp (π * (α + β) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">have</span> e2 : exp (exp Λ / 2) = exp (-(exp Λ / 2)) * exp (exp Λ) := <span class="lk">by</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">have</span> e3 : exp (α * (Λ - π * I)) = exp (α * Λ) * exp (-(π * I * α)) := <span class="lk">by</span></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">have</span> e4 : exp (π * I * (β - α) / 2) * exp (π * I * β / 2) * exp (-(π * I * α)) =</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>      exp (-(π * I * α / 2)) * exp (-(π * (α - β) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">rw</span> [← exp_add, ← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  | 0 =&gt;</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">have</span> k := kummer_eq_tricomi (α + β) (1 + 2 * α) Λ</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    <span class="lk">have</span> e5 : exp (-(π * (1 + 2 * α - (α + β)) * I)) = -exp (-(π * (α - β) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      <span class="lk">rw</span> [<span class="lk">show</span> -(π * (1 + 2 * α - (α + β)) * I) = -(π * (α - β) * I) - π * I <span class="lk">by</span> ring, exp_sub,</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>        exp_pi_mul_I]; ring</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    <span class="lk">rw</span> [e5, <span class="lk">show</span> 1 + 2 * α - (α + β) = 1 + α - β <span class="lk">by</span> ring] at k</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    <span class="lk">simp</span> only [endpointColA, endpointColB, endpointF, endpointG, chK, Matrix.cons_val_zero]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    <span class="lk">rw</span> [k, e2, e3, <span class="lk">show</span> α + -β + 1 = 1 + α - β <span class="lk">by</span> ring, neg_neg, chC₁₂]</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    linear_combination exp (-(exp Λ / 2)) * exp (α * Λ) * tricomi (α + β) (1 + 2 * α) Λ *</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>      (e1 - exp (-(π * I * α / 2)) * exp (π * (α + β) * I) * h2) -</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      Gamma (1 + α - β) * (Gamma (α + β))⁻¹ * exp (-(exp Λ / 2)) * exp (exp Λ) * exp (α * Λ) *</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>        tricomi (1 + α - β) (1 + 2 * α) (Λ - π * I) * e4</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  | 1 =&gt;</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">have</span> k := kummer_eq_tricomi (1 + α + β) (1 + 2 * α) Λ</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">have</span> e5 : exp (π * (1 + α + β) * I) = -exp (π * (α + β) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>      <span class="lk">rw</span> [<span class="lk">show</span> π * (1 + α + β) * I = π * (α + β) * I + π * I <span class="lk">by</span> ring, exp_add, exp_pi_mul_I]; ring</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">rw</span> [e5, <span class="lk">show</span> 1 + 2 * α - (1 + α + β) = α - β <span class="lk">by</span> ring] at k</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    <span class="lk">simp</span> only [endpointColA, endpointColB, endpointF, endpointG, chK, Matrix.cons_val_one,</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    <span class="lk">rw</span> [k, e2, e3, <span class="lk">show</span> α + β + 1 = 1 + α + β <span class="lk">by</span> ring, <span class="lk">show</span> α + -β = α - β <span class="lk">by</span> ring, neg_neg, chC₂₁]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    linear_combination -(Gamma (1 + α + β) * (Gamma (α - β))⁻¹) * exp (-(exp Λ / 2)) *</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>      exp (α * Λ) * tricomi (1 + α + β) (1 + 2 * α) Λ * e1 +</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      exp (-(exp Λ / 2)) * exp (exp Λ) * exp (α * Λ) *</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>        tricomi (α - β) (1 + 2 * α) (Λ - π * I) *</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>          (e4 - exp (-(π * I * α / 2)) * exp (-(π * (α - β) * I)) * h1)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a><span class="lc">/-- `|Re ζ| &lt; |Im ζ|` in terms of the argument. -/</span></span>
+<span class="ln" id="L272"><a id="arg_of_mem_chOuter"></a><a class="no" href="#L272">272</a><span class="lk">theorem</span> arg_of_mem_chOuter (h : ζ ∈ chOuter) : π / 4 &lt; |arg ζ| ∧ |arg ζ| &lt; 3 * π / 4 := <span class="lk">by</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">have</span> h : |ζ.re| &lt; |ζ.im| := h</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">have</span> h0 : 0 &lt; ‖ζ‖ := norm_pos_iff.2 (<span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at h)</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">have</span> hle := abs_arg_le_pi ζ</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> h1 : ζ.re = ‖ζ‖ * Real.cos |arg ζ| := <span class="lk">by</span> <span class="lk">rw</span> [Real.cos_abs, norm_mul_cos_arg]</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> h2 : |ζ.im| = ‖ζ‖ * Real.sin |arg ζ| := <span class="lk">by</span></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    <span class="lk">rw</span> [← norm_mul_sin_arg ζ, abs_mul, abs_norm, Real.abs_sin_eq_sin_abs_of_abs_le_pi hle]</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">rw</span> [h1, h2, abs_mul, abs_norm, mul_lt_mul_iff_right₀ h0] at h</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> h3 := abs_lt.1 h</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  constructor</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  · by_contra! hc</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">have</span> : Real.cos (π / 2 - |arg ζ|) ≤ Real.cos |arg ζ| :=</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      Real.cos_le_cos_of_nonneg_of_le_pi (abs_nonneg _) (<span class="lk">by</span> linarith [abs_nonneg (arg ζ)])</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>        (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">rw</span> [Real.cos_pi_div_two_sub] at this</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    linarith</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  · by_contra! hc</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    <span class="lk">have</span> : Real.cos (|arg ζ| - π / 2) ≤ Real.cos (π - |arg ζ|) :=</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>      Real.cos_le_cos_of_nonneg_of_le_pi (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    <span class="lk">rw</span> [Real.cos_pi_sub, Real.cos_sub_pi_div_two] at this</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    linarith</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a><span class="lc">/-- The factor in front of the entire function: `ζ ^ α` for `Re ζ &gt; 0` and `(-ζ) ^ α` for</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a><span class="lc">`Re ζ &lt; 0`. -/</span></span>
+<span class="ln" id="L297"><a id="chH"></a><a class="no" href="#L297">297</a><span class="lk">noncomputable</span> <span class="lk">def</span> chH (α ζ : ℂ) : ℂ := <span class="lk">if</span> 0 &lt; ζ.re <span class="lk">then</span> ζ ^ α <span class="lk">else</span> (-ζ) ^ α</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a><span class="lc">/-- **The first column outside the lenses** is given by Kummer's function. -/</span></span>
+<span class="ln" id="L300"><a id="chPsi_eq_kummer"></a><a class="no" href="#L300">300</a><span class="lk">theorem</span> chPsi_eq_kummer (h : CHParam α β) (hζ : ζ ∈ (chJumpData α β).contourᶜ ∩ chOuter)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    (i : Fin 2) : chPsi α β ζ i 0 = chH α ζ * exp (-(I * ζ / 2)) * chK α β (I * ζ) i := <span class="lk">by</span></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">have</span> hA := chAngle_isSectorAngles</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := hA.exists_sector (<span class="lk">fun</span> _ ↦ rfl) hζ.1</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">obtain</span> ⟨o1, o2⟩ := arg_of_mem_chOuter hζ.2</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">have</span> hS := chPsi_isSectorial α β k ζ h0 hk</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">have</span> hlog : endpointLog (chIdx k) ζ = log ζ := endpointLog_eq _ h0</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    ⟨(chIdx_lo k).trans hk.1.le, hk.2.le.trans (chIdx_hi k)⟩</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  dsimp only [chSheet] at hS</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">rw</span> [hlog] at hS</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> hcol := kummer_col h (log ζ + π * I / 2) i</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">rw</span> [exp_add_pi_div_two, exp_log h0, <span class="lk">show</span> log ζ + π * I / 2 - π * I = log ζ - π * I / 2 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    at hcol</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> e1 : exp (-(π * I * α / 2)) * exp (α * (log ζ + π * I / 2)) = ζ ^ α := <span class="lk">by</span></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    <span class="lk">rw</span> [cpow_def_of_ne_zero h0, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">rw</span> [e1] at hcol</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lc">-- the reference matrix</span></span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">have</span> hE : ∀ N : Matrix (Fin 2) (Fin 2) ℂ, (endpointMid β α (-chC₁₂ α β) (-chC₂₁ α β) (log ζ) *</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      endpointExp (-ζ) * N) i 0 =</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      N 0 0 * exp (-(I * ζ / 2)) * endpointColA β α (-chC₂₁ α β) (log ζ + π * I / 2) i +</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>        N 1 0 * exp (I * ζ / 2) * endpointColB β α (-chC₁₂ α β) (log ζ - π * I / 2) i := <span class="lk">by</span></span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    intro N</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">rw</span> [endpointExp_neg_eq]</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">simp</span> [Matrix.mul_apply, Fin.sum_univ_two, endpointMid]</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    ring</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">have</span> e2 : exp (-(π * I * (α + β) / 2)) * exp (π * I * β) = exp (π * I * (β - α) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">have</span> e3 : exp (-(π * I * (β - α) / 2)) * exp (π * I * β) = exp (π * I * (α + β) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  <span class="lk">have</span> m5 : (endpointMid β α (-chC₁₂ α β) (-chC₂₁ α β) (log ζ) * endpointExp (-ζ) *</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      chConst α β 5) i 0 = ζ ^ α * exp (-(I * ζ / 2)) * chK α β (I * ζ) i := <span class="lk">by</span></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">rw</span> [hE, ← hcol]</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    congr 3 &lt;;&gt; <span class="lk">simp</span> [chConst, chE, chL, e2]</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  <span class="lk">have</span> m2 : (endpointMid β α (-chC₁₂ α β) (-chC₂₁ α β) (log ζ) * endpointExp (-ζ) *</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>      chConst α β 2) i 0 = ζ ^ α * exp (-(I * ζ / 2)) * chK α β (I * ζ) i := <span class="lk">by</span></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    <span class="lk">rw</span> [hE, ← hcol]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>    congr 3 &lt;;&gt; <span class="lk">simp</span> [chConst, chR, chE, chL, e3]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">have</span> hJ : ∀ N : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      (N * !![exp (-(π * I * α)), 0; 0, exp (π * I * α)]) i 0 = N i 0 * exp (-(π * I * α)) :=</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">fun</span> N ↦ <span class="lk">by</span> <span class="lk">simp</span> [Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">have</span> hreal := norm_mul_cos_arg ζ</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">have</span> hn : 0 &lt; ‖ζ‖ := norm_pos_iff.2 h0</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">have</span> hpos : -(π / 2) &lt; arg ζ → arg ζ &lt; π / 2 → chH α ζ = ζ ^ α := <span class="lk">fun</span> h1 h2 ↦ <span class="lk">by</span></span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    <span class="lk">rw</span> [chH, ite_eq_left]</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    <span class="lk">rw</span> [← hreal]</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">exact</span> mul_pos hn (Real.cos_pos_of_mem_Ioo ⟨h1, h2⟩)</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">have</span> hneg : π / 2 &lt; |arg ζ| → chH α ζ = (-ζ) ^ α := <span class="lk">fun</span> h1 ↦ <span class="lk">by</span></span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">rw</span> [chH, ite_eq_right]</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    <span class="lk">rw</span> [← hreal, ← Real.cos_abs, not_lt]</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    <span class="lk">exact</span> mul_nonpos_of_nonneg_of_nonpos hn.le (Real.cos_nonpos_of_pi_div_two_le_of_le h1.le</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>      (<span class="lk">by</span> linarith [abs_arg_le_pi ζ]))</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> hneg0 : -ζ ≠ 0 := neg_ne_zero.2 h0</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  | 0 =&gt;</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">have</span> h2 : arg ζ &lt; -(3 * π / 4) := hk.2</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    <span class="lk">rw</span> [abs_of_neg (<span class="lk">by</span> linarith)] at o2; linarith</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  | 1 =&gt;</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>    <span class="lk">have</span> h1 : -(3 * π / 4) &lt; arg ζ := hk.1</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    <span class="lk">have</span> h2 : arg ζ &lt; -(π / 2) := hk.2</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">have</span> u := endpointMid_eq (ch_conn h) (log ζ)</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    <span class="lk">rw</span> [exp_log h0] at u</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    <span class="lk">have</span> v := m2</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    <span class="lk">rw</span> [u, Matrix.mul_assoc (endpointLow _ _ _ _ _), ch_conj_lower, ← Matrix.mul_assoc,</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      Matrix.mul_assoc _ _ (chConst α β 2), ch_const_lower, ← Matrix.mul_assoc] at v</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    <span class="lk">rw</span> [<span class="lk">show</span> chJump α β 1 = !![exp (-(π * I * α)), 0; 0, exp (π * I * α)] <span class="lk">from</span> rfl, hJ] at v</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    change _ = endpointLow _ _ _ _ _ * _ * chConst α β 1 at hS</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    <span class="lk">rw</span> [hS, hneg (<span class="lk">by</span> <span class="lk">rw</span> [abs_of_neg (<span class="lk">by</span> linarith)]; linarith)]</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    <span class="lk">have</span> e4 : exp (-(π * I * α)) * exp (π * I * α) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">have</span> e5 : (-ζ) ^ α = ζ ^ α * exp (π * I * α) := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      <span class="lk">have</span> : log (-ζ) = log ζ + π * I := <span class="lk">by</span></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>        <span class="lk">rw</span> [log, log, norm_neg, arg_neg_eq_arg_add_pi_of_im_neg (arg_neg_iff.1 (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>        push_cast; ring</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>      <span class="lk">rw</span> [cpow_def_of_ne_zero hneg0, cpow_def_of_ne_zero h0, this, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">rw</span> [e5]</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    linear_combination exp (π * I * α) * v - (endpointLow β α (-chC₁₂ α β) (-chC₂₁ α β) (log ζ) *</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>      endpointExp (-ζ) * chConst α β 1) i 0 * e4</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  | 2 =&gt;</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    <span class="lk">have</span> h1 : -(π / 2) &lt; arg ζ := hk.1</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    <span class="lk">have</span> h2 : arg ζ &lt; -(π / 4) := hk.2</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    <span class="lk">rw</span> [hS, hpos h1 (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    <span class="lk">exact</span> m2</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  | 3 =&gt;</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    <span class="lk">have</span> h1 : -(π / 4) &lt; arg ζ := hk.1</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">have</span> h2 : arg ζ &lt; 0 := hk.2</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    <span class="lk">rw</span> [abs_of_neg h2] at o1; linarith</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  | 4 =&gt;</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    <span class="lk">have</span> h1 : 0 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    <span class="lk">have</span> h2 : arg ζ &lt; π / 4 := hk.2</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">rw</span> [abs_of_pos h1] at o1; linarith</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  | 5 =&gt;</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    <span class="lk">have</span> h1 : π / 4 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    <span class="lk">have</span> h2 : arg ζ &lt; π / 2 := hk.2</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>    <span class="lk">rw</span> [hS, hpos (<span class="lk">by</span> linarith) h2]</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    <span class="lk">exact</span> m5</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  | 6 =&gt;</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">have</span> h1 : π / 2 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    <span class="lk">have</span> h2 : arg ζ &lt; 3 * π / 4 := hk.2</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    <span class="lk">have</span> u := endpointUp_eq (ch_conn h) (log ζ)</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    <span class="lk">rw</span> [exp_log h0] at u</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    change _ = endpointUp _ _ _ _ _ * _ * chConst α β 6 at hS</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    <span class="lk">rw</span> [hS, u, Matrix.mul_assoc (endpointMid _ _ _ _ _), ch_conj_upper, ← Matrix.mul_assoc,</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>      Matrix.mul_assoc _ _ (chConst α β 6), ch_const_upper, ← Matrix.mul_assoc]</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    <span class="lk">rw</span> [<span class="lk">show</span> chJump α β 5 = !![exp (-(π * I * α)), 0; 0, exp (π * I * α)] <span class="lk">from</span> rfl, hJ, m5,</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>      hneg (<span class="lk">by</span> <span class="lk">rw</span> [abs_of_pos (<span class="lk">by</span> linarith)]; linarith)]</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    <span class="lk">have</span> e5 : (-ζ) ^ α = ζ ^ α * exp (-(π * I * α)) := <span class="lk">by</span></span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      <span class="lk">have</span> : log (-ζ) = log ζ - π * I := <span class="lk">by</span></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>        <span class="lk">rw</span> [log, log, norm_neg, arg_neg_eq_arg_sub_pi_of_im_pos]</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>        · push_cast; ring</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>        · <span class="lk">rw</span> [← norm_mul_sin_arg ζ]</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>          <span class="lk">exact</span> mul_pos hn (Real.sin_pos_of_pos_of_lt_pi (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith))</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>      <span class="lk">rw</span> [cpow_def_of_ne_zero hneg0, cpow_def_of_ne_zero h0, this, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    <span class="lk">rw</span> [e5]; ring</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  | 7 =&gt;</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    <span class="lk">have</span> h1 : 3 * π / 4 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    <span class="lk">rw</span> [abs_of_pos (<span class="lk">by</span> linarith)] at o2; linarith</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a></span>
+<span class="ln" id="L417"><a id="zero_mem_contour"></a><a class="no" href="#L417">417</a><span class="lk">theorem</span> zero_mem_contour (α β : ℂ) : (0 : ℂ) ∈ (chJumpData α β).contour := <span class="lk">by</span></span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  by_contra h</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  <span class="lk">exact</span> ((chAngle_isSectorAngles.mem_contour_compl (D := chJumpData α β) (<span class="lk">fun</span> _ ↦ rfl)).1 h).1 rfl</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a></span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a><span class="lc">/-- The behaviour at the origin. -/</span></span>
+<span class="ln" id="L422"><a id="chPsi_origin"></a><a class="no" href="#L422">422</a><span class="lk">theorem</span> chPsi_origin (h : CHParam α β) : CHOrigin α β (chPsi α β) := <span class="lk">by</span></span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>  <span class="lk">refine</span> ⟨?_, <span class="lk">fun</span> i ↦ ?_⟩</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  · <span class="lk">have</span> h1 := endpointSol_isBigO_chWeight h.re_pos β (-chC₁₂ α β) (-chC₂₁ α β) _</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>      (zero_mem_contour α β)</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>    <span class="lk">have</span> h2 : (<span class="lk">fun</span> ζ ↦ endpointExp (-ζ)) =O[𝓝[(chJumpData α β).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>      ((differentiable_endpointExp.continuous.comp continuous_neg).tendsto 0 |&gt;.isBigO_one ℝ).mono</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>        nhdsWithin_le_nhds</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    <span class="lk">have</span> h3 : (<span class="lk">fun</span> ζ ↦ chConst α β (chSector ζ)) =O[𝓝[(chJumpData α β).contourᶜ] 0]</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>        <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>      <span class="lk">refine</span> IsBigO.of_bound (∑ k, ‖chConst α β k‖) (.of_forall <span class="lk">fun</span> ζ ↦ ?_)</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>      <span class="lk">rw</span> [norm_one, mul_one]</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>      <span class="lk">exact</span> Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖chConst α β k‖) (<span class="lk">fun</span> _ _ ↦ norm_nonneg _)</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>        (Finset.mem_univ _)</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    <span class="lk">have</span> h4 := (h1.mul h2).mul h3</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    <span class="lk">simp</span> only [mul_one] at h4</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    <span class="lk">exact</span> h4</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>  · <span class="lk">have</span> hc : Continuous <span class="lk">fun</span> ζ ↦ exp (-(I * ζ / 2)) * chK α β (I * ζ) i := <span class="lk">by</span></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>      <span class="lk">have</span> hk : ∀ a b : ℂ, Continuous <span class="lk">fun</span> ζ ↦ regularizedHGFun {a} {b} (I * ζ) := <span class="lk">fun</span> a b ↦</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>        continuous_kummer.comp (f := <span class="lk">fun</span> ζ : ℂ ↦ (a, b, I * ζ)) (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>      <span class="lk">refine</span> (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> ζ : ℂ ↦ exp (-(I * ζ / 2))).mul ?_</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>      <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>      | 0 =&gt; <span class="lk">exact</span> continuous_const.mul (hk _ _)</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>      | 1 =&gt; <span class="lk">exact</span> continuous_const.mul (hk _ _)</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    <span class="lk">have</span> h1 : (<span class="lk">fun</span> ζ ↦ exp (-(I * ζ / 2)) * chK α β (I * ζ) i)</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>        =O[𝓝[(chJumpData α β).contourᶜ ∩ chOuter] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      ((hc.tendsto 0).isBigO_one ℝ).mono nhdsWithin_le_nhds</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    <span class="lk">have</span> h2 : (chH α) =O[𝓝[(chJumpData α β).contourᶜ ∩ chOuter] 0] <span class="lk">fun</span> ζ ↦ ‖ζ‖ ^ α.re := <span class="lk">by</span></span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>      <span class="lk">refine</span> IsBigO.of_bound (Real.exp (π * |α.im|)) ?_</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      <span class="lk">have</span> h0 : ζ ≠ 0 := <span class="lk">fun</span> h ↦ hζ.1 (h ▸ zero_mem_contour α β)</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>      <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity), chH, mul_comm]</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      split_ifs</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      · <span class="lk">exact</span> norm_cpow_le_of_ne_zero h0 α</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>      · <span class="lk">have</span> := norm_cpow_le_of_ne_zero (neg_ne_zero.2 h0) α</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>        rwa [norm_neg] at this</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    <span class="lk">have</span> h3 := h2.mul h1</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    <span class="lk">simp</span> only [mul_one] at h3</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    <span class="lk">refine</span> h3.congr' ?_ .rfl</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    <span class="lk">rw</span> [chPsi_eq_kummer h hζ, mul_assoc]</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a></span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

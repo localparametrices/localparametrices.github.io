@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/Gluing.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/Gluing.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/Gluing.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.Liouville</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.FDeriv.Pow</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.RemovableSingularity</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.HasPrimitives</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Topology.ExtendFrom</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">/-!</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc"># Gluing holomorphic functions across a contour</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">The analytic heart of every uniqueness proof for a Riemann-Hilbert problem.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `differentiableOn_of_continuousOn_of_line`: a continuous function which is holomorphic off a line</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  is holomorphic (Morera's theorem).</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `exists_entire_of_noJump`: a function without jumps and with removable singularities is entire.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `eq_const_of_noJump`: a function which is holomorphic off a contour, has no jump across it,</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">  has at most removable singularities at finitely many exceptional points, and tends to `a` at</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  infinity, is identically `a`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">-/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> <span class="lk">scoped</span> Interval ComplexConjugate</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lk">variable</span> {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] [CompleteSpace E]</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-- A continuous function which is holomorphic off a horizontal line is holomorphic. -/</span></span>
+<span class="ln" id="L32"><a id="differentiableOn_of_continuousOn_of_im_ne"></a><a class="no" href="#L32">32</a><span class="lk">theorem</span> differentiableOn_of_continuousOn_of_im_ne {U : Set ℂ} (hU : IsOpen U) {f : ℂ → E} {c : ℝ}</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    (hc : ContinuousOn f U) (hd : ∀ z ∈ U, z.im ≠ c → DifferentiableAt ℂ f z) :</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    DifferentiableOn ℂ f U := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">refine</span> (isConservativeOn_and_continuousOn_iff_isDifferentiableOn hU).1 ⟨<span class="lk">fun</span> z w hzw ↦ ?_, hc⟩</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">rw</span> [← add_eq_zero_iff_eq_neg, wedgeIntegral_add_wedgeIntegral_eq]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lk">have</span> key : ∀ a b : ℝ, [[a, b]] ⊆ [[z.im, w.im]] → c ∉ Ioo (min a b) (max a b) →</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>      (∫ x : ℝ <span class="lk">in</span> z.re..w.re, f (x + a * I)) - (∫ x : ℝ <span class="lk">in</span> z.re..w.re, f (x + b * I)) +</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>      I • (∫ y : ℝ <span class="lk">in</span> a..b, f (w.re + y * I)) - I • (∫ y : ℝ <span class="lk">in</span> a..b, f (z.re + y * I)) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    intro a b hab hcab</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    <span class="lk">have</span> := integral_boundary_rect_eq_zero_of_continuousOn_of_differentiableOn f</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>      (z.re + a * I) (w.re + b * I) (hc.mono <span class="lk">fun</span> u hu ↦ hzw ?_) <span class="lk">fun</span> u hu ↦ ?_</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    · <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    · <span class="lk">simp</span> only [mem_reProdIm] at hu</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>      <span class="lk">simp</span> only [Rectangle, mem_reProdIm]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      <span class="lk">exact</span> ⟨<span class="lk">by</span> <span class="lk">simpa</span> using hu.1, hab (<span class="lk">by</span> <span class="lk">simpa</span> using hu.2)⟩</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    · <span class="lk">simp</span> only [mem_reProdIm] at hu</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>      <span class="lk">refine</span> (hd u (hzw ?_) <span class="lk">fun</span> h ↦ hcab ?_).differentiableWithinAt</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      · <span class="lk">simp</span> only [Rectangle, mem_reProdIm]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>        <span class="lk">exact</span> ⟨Ioo_subset_Icc_self (<span class="lk">by</span> <span class="lk">simpa</span> using hu.1),</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>          hab (Ioo_subset_Icc_self (<span class="lk">by</span> <span class="lk">simpa</span> using hu.2))⟩</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      · <span class="lk">simpa</span> [h] using hu.2</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  by_cases h : c ∈ [[z.im, w.im]]</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  · <span class="lk">have</span> h1 := key z.im c (uIcc_subset_uIcc_left h) (<span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      rcases le_total z.im c <span class="lk">with</span> h' | h' &lt;;&gt; <span class="lk">simp</span> [h'])</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">have</span> h2 := key c w.im (uIcc_subset_uIcc_right h) (<span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      rcases le_total c w.im <span class="lk">with</span> h' | h' &lt;;&gt; <span class="lk">simp</span> [h'])</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    <span class="lk">have</span> hint : ∀ r ∈ [[z.re, w.re]], ∀ a b : ℝ, [[a, b]] ⊆ [[z.im, w.im]] →</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>        IntervalIntegrable (<span class="lk">fun</span> y : ℝ ↦ f (r + y * I)) MeasureTheory.volume a b := <span class="lk">by</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>      intro r hr a b hab</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      <span class="lk">refine</span> ContinuousOn.intervalIntegrable (hc.comp (<span class="lk">by</span> fun_prop) <span class="lk">fun</span> y hy ↦ hzw ?_)</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      <span class="lk">simp</span> only [Rectangle, mem_reProdIm]</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      <span class="lk">exact</span> ⟨<span class="lk">by</span> <span class="lk">simpa</span> using hr, <span class="lk">by</span> <span class="lk">simpa</span> using hab hy⟩</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">have</span> e : ∀ r ∈ [[z.re, w.re]], (∫ y : ℝ <span class="lk">in</span> z.im..w.im, f (r + y * I)) =</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>        (∫ y : ℝ <span class="lk">in</span> z.im..c, f (r + y * I)) + ∫ y : ℝ <span class="lk">in</span> c..w.im, f (r + y * I) := <span class="lk">fun</span> r hr ↦</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>      (intervalIntegral.integral_add_adjacent_intervals (hint r hr _ _ (uIcc_subset_uIcc_left h))</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>        (hint r hr _ _ (uIcc_subset_uIcc_right h))).symm</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">rw</span> [e _ right_mem_uIcc, e _ left_mem_uIcc, smul_add, smul_add]</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    <span class="lk">have</span> h12 := congrArg₂ (· + ·) h1 h2</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    <span class="lk">simp</span> only [add_zero] at h12</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    <span class="lk">rw</span> [← h12]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    abel</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  · <span class="lk">exact</span> key _ _ subset_rfl <span class="lk">fun</span> h' ↦ h (Ioo_subset_Icc_self h')</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a><span class="lc">/-- A continuous function which is holomorphic off the line through `p` with direction `d` is</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lc">holomorphic. -/</span></span>
+<span class="ln" id="L77"><a id="differentiableOn_of_continuousOn_of_line"></a><a class="no" href="#L77">77</a><span class="lk">theorem</span> differentiableOn_of_continuousOn_of_line {U : Set ℂ} (hU : IsOpen U) {f : ℂ → E} {p d : ℂ}</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    (hd0 : d ≠ 0) (hc : ContinuousOn f U)</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    (hd : ∀ z ∈ U, ((z - p) * conj d).im ≠ 0 → DifferentiableAt ℂ f z) :</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    DifferentiableOn ℂ f U := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">have</span> hnn : (Complex.normSq d) ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using hd0</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">have</span> hg : Continuous <span class="lk">fun</span> w : ℂ ↦ p + d * w := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">have</span> h1 : DifferentiableOn ℂ (<span class="lk">fun</span> w ↦ f (p + d * w)) ((<span class="lk">fun</span> w ↦ p + d * w) ⁻¹' U) := <span class="lk">by</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    <span class="lk">refine</span> differentiableOn_of_continuousOn_of_im_ne (c := 0) (hU.preimage hg)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>      (hc.comp hg.continuousOn <span class="lk">fun</span> _ h ↦ h) <span class="lk">fun</span> w hw hne ↦ ?_</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">refine</span> (hd _ hw ?_).comp (𝕜 := ℂ) w (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">have</span> : (p + d * w - p) * conj d = (Complex.normSq d : ℂ) * w := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>      <span class="lk">rw</span> [← Complex.mul_conj]; ring</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">rw</span> [this, Complex.im_ofReal_mul]</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    <span class="lk">exact</span> mul_ne_zero hnn hne</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  intro z hz</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> e : p + d * ((z - p) / d) = z := <span class="lk">by</span> field_simp; ring</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">have</span> h2 : DifferentiableAt ℂ (<span class="lk">fun</span> w ↦ f (p + d * w)) ((z - p) / d) :=</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    h1.differentiableAt ((hU.preimage hg).mem_nhds (<span class="lk">by</span> <span class="lk">simpa</span> [e] using hz))</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h3 : DifferentiableAt ℂ (<span class="lk">fun</span> z ↦ f (p + d * ((z - p) / d))) z :=</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    DifferentiableAt.comp (𝕜 := ℂ) (g := <span class="lk">fun</span> w ↦ f (p + d * w)) (f := <span class="lk">fun</span> z ↦ (z - p) / d) z h2</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">have</span> : (<span class="lk">fun</span> z ↦ f (p + d * ((z - p) / d))) = f := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    funext z; congr 1; field_simp; ring</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">rw</span> [this] at h3</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">exact</span> h3.differentiableWithinAt</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a><span class="lc">/-- If `F` is holomorphic near `s` except at `s`, has at most a pole there, and is `o((z - s)⁻¹)`</span></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">along *some* nontrivial filter converging to `s` (for instance inside one sector), then `F` is</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a><span class="lc">bounded near `s`. -/</span></span>
+<span class="ln" id="L106"><a id="isBigO_one_of_isLittleO_of_le"></a><a class="no" href="#L106">106</a><span class="lk">theorem</span> isBigO_one_of_isLittleO_of_le {F : ℂ → E} {s : ℂ}</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    (hd : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] s, DifferentiableAt ℂ F z) (N : ℕ)</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    (hO : F =O[𝓝[≠] s] <span class="lk">fun</span> z ↦ ((z - s) ^ N)⁻¹) {l : Filter ℂ} [l.NeBot] (hl : l ≤ 𝓝[≠] s)</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    (ho : F =o[l] <span class="lk">fun</span> z ↦ (z - s)⁻¹) : F =O[𝓝[≠] s] <span class="lk">fun</span> _ ↦ (1 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> hne : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] s, z - s ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using sub_ne_zero.2 hz</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">have</span> hsub : Tendsto (<span class="lk">fun</span> z ↦ z - s) (𝓝[≠] s) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">have</span> : Tendsto (<span class="lk">fun</span> z ↦ z - s) (𝓝 s) (𝓝 (s - s)) :=</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      (continuous_id.sub continuous_const).tendsto s</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    <span class="lk">rw</span> [sub_self] at this</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">exact</span> this.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  induction N <span class="lk">with</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  | zero =&gt; <span class="lk">simpa</span> using hO</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  | succ N ih =&gt;</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">refine</span> ih ?_</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">set</span> H : ℂ → E := <span class="lk">fun</span> z ↦ (z - s) ^ (N + 1) • F z <span class="lk">with</span> hH</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">have</span> hHd : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] s, DifferentiableAt ℂ H z := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      filter_upwards [hd] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>      <span class="lk">exact</span> ((differentiableAt_id.sub_const s).pow _).smul hz</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">have</span> hHO : H =O[𝓝[≠] s] <span class="lk">fun</span> _ ↦ (1 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>      <span class="lk">refine</span> ((isBigO_refl (<span class="lk">fun</span> z ↦ (z - s) ^ (N + 1)) _).smul hO).congr' .rfl ?_</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      <span class="lk">simp</span> [hz]</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> hHb : IsBoundedUnder (· ≤ ·) (𝓝[≠] s) <span class="lk">fun</span> z ↦ ‖H z - H s‖ := <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      <span class="lk">have</span> : (<span class="lk">fun</span> z ↦ H z - H s) =O[𝓝[≠] s] <span class="lk">fun</span> _ ↦ (1 : ℂ) :=</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>        hHO.sub (isBigO_const_const _ one_ne_zero _)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      <span class="lk">exact</span> (isBigO_const_iff.1 this).2</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">have</span> hHt := tendsto_limUnder_of_differentiable_on_punctured_nhds_of_bounded_under hHd hHb</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">have</span> hH0 : Tendsto H l (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      <span class="lk">have</span> h1 : (<span class="lk">fun</span> z ↦ (z - s) • F z) =o[l] <span class="lk">fun</span> _ ↦ (1 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>        <span class="lk">refine</span> ((isBigO_refl (<span class="lk">fun</span> z ↦ z - s) _).smul_isLittleO ho).congr' .rfl ?_</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>        filter_upwards [hl hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>        <span class="lk">simp</span> [hz]</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> z ↦ (z - s) ^ N) l (𝓝 (0 ^ N)) := (hsub.mono_left hl).pow N</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      <span class="lk">have</span> h3 := h2.smul ((isLittleO_one_iff ℂ).1 h1)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      <span class="lk">rw</span> [smul_zero] at h3</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      <span class="lk">refine</span> h3.congr <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      <span class="lk">simp</span> only [hH, smul_smul, pow_succ]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">rw</span> [tendsto_nhds_unique (hHt.mono_left hl) hH0] at hHt</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    <span class="lk">have</span> hupd : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] s, Function.update H s 0 z = H z := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using Function.update_of_ne hz _ _</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">have</span> hA : AnalyticAt ℂ (Function.update H s 0) s := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      <span class="lk">refine</span> analyticAt_of_differentiable_on_punctured_nhds_of_continuousAt ?_</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>        (continuousAt_update_same.2 hHt)</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      filter_upwards [hHd, self_mem_nhdsWithin] <span class="lk">with</span> z hz hzs</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      <span class="lk">refine</span> hz.congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      filter_upwards [isOpen_ne.mem_nhds hzs] <span class="lk">with</span> w hw using Function.update_of_ne hw _ _</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">have</span> hHO' : H =O[𝓝[≠] s] <span class="lk">fun</span> z ↦ z - s := <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      <span class="lk">refine</span> (hA.differentiableAt.isBigO_sub.mono nhdsWithin_le_nhds).congr' ?_ .rfl</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      filter_upwards [hupd] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      <span class="lk">simp</span> [hz]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">refine</span> ((isBigO_refl (<span class="lk">fun</span> z ↦ ((z - s) ^ (N + 1))⁻¹) _).smul hHO').congr' ?_ ?_</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    · filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      <span class="lk">rw</span> [hH, smul_smul, inv_mul_cancel₀ (pow_ne_zero _ hz), one_smul]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    · filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      <span class="lk">simp</span> only [smul_eq_mul]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      field_simp</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>      ring</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a></span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a><span class="lc">/-- `Φ` has at most a removable singularity at `s`, seen from the complement of the contour `Γ`:</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">it grows at most like a power, and is `o((z - s)⁻¹)` along some nontrivial filter, for instance</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a><span class="lc">inside one sector. If `Φ = o((z - s)⁻¹)` in all directions, see `HasWeakSingularity.of_isLittleO`.</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a><span class="lc">-/</span></span>
+<span class="ln" id="L169"><a id="HasWeakSingularity"></a><a class="no" href="#L169">169</a><span class="lk">def</span> HasWeakSingularity (Φ : ℂ → E) (Γ : Set ℂ) (s : ℂ) : Prop :=</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  ∃ N : ℕ, (Φ =O[𝓝[Γᶜ] s] <span class="lk">fun</span> z ↦ ((z - s) ^ N)⁻¹) ∧</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    ∃ l : Filter ℂ, l.NeBot ∧ l ≤ 𝓝[Γᶜ] s ∧ Φ =o[l] <span class="lk">fun</span> z ↦ (z - s)⁻¹</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a><span class="lk">omit</span> [NormedSpace ℂ E] [CompleteSpace E] <span class="lk">in</span></span>
+<span class="ln" id="L174"><a id="HasWeakSingularity.of_isLittleO"></a><a class="no" href="#L174">174</a><span class="lk">theorem</span> HasWeakSingularity.of_isLittleO {Φ : ℂ → E} {Γ : Set ℂ} {s : ℂ} [(𝓝[Γᶜ] s).NeBot]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    (h : Φ =o[𝓝[Γᶜ] s] <span class="lk">fun</span> z ↦ (z - s)⁻¹) : HasWeakSingularity Φ Γ s :=</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  ⟨1, <span class="lk">by</span> <span class="lk">simpa</span> using h.isBigO, _, ‹_›, le_rfl, h⟩</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a><span class="lc">/-- `Γ` is a contour with finite exceptional set `S`: a closed set which, near each of its points</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a><span class="lc">outside `S`, is contained in a line. -/</span></span>
+<span class="ln" id="L180"><a id="IsPiecewiseLinear"></a><a class="no" href="#L180">180</a><span class="lk">structure</span> IsPiecewiseLinear (Γ S : Set ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  isClosed : IsClosed Γ</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  finite : S.Finite</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  subset : S ⊆ Γ</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  line : ∀ z ∈ Γ \ S, ∃ d : ℂ, d ≠ 0 ∧ ∀ᶠ w <span class="lk">in</span> 𝓝 z, w ∈ Γ → ((w - z) * conj d).im = 0</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a></span>
+<span class="ln" id="L186"><a id="IsPiecewiseLinear.dense_compl"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> IsPiecewiseLinear.dense_compl {Γ S : Set ℂ} (h : IsPiecewiseLinear Γ S) : Dense Γᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">rw</span> [← interior_eq_empty_iff_dense_compl, Set.eq_empty_iff_forall_notMem]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> key : ∀ z ∈ interior Γ, z ∈ S := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    intro z hz</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    by_contra hzS</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    <span class="lk">obtain</span> ⟨d, hd, hl⟩ := h.line z ⟨interior_subset hz, hzS⟩</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">have</span> h1 : ∀ᶠ w <span class="lk">in</span> 𝓝 z, ((w - z) * conj d).im = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      filter_upwards [hl, isOpen_interior.mem_nhds hz] <span class="lk">with</span> w hw hw' using hw (interior_subset hw')</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ z + t * (I * d)) (𝓝[≠] 0) (𝓝 z) := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>      <span class="lk">have</span> : Continuous <span class="lk">fun</span> t : ℝ ↦ z + t * (I * d) := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      <span class="lk">simpa</span> using (this.tendsto 0).mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">obtain</span> ⟨t, ht, ht0⟩ := ((h2.eventually h1).and self_mem_nhdsWithin).exists</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">have</span> e : (z + t * (I * d) - z) * conj d = ((t * Complex.normSq d : ℝ) : ℂ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      push_cast</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      <span class="lk">rw</span> [← Complex.mul_conj]; ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    <span class="lk">rw</span> [e] at ht</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">simp</span> only [mul_im, ofReal_re, I_im, mul_one, ofReal_im, I_re, mul_zero, add_zero] at ht</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">exact</span> (mul_ne_zero ht0 (<span class="lk">by</span> <span class="lk">simpa</span> using hd)) ht</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  intro z hz</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">have</span> : (𝓝[≠] z).NeBot := inferInstance</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  <span class="lk">have</span> hfin : (interior Γ).Finite := h.finite.subset key</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">have</span> : ∀ᶠ w <span class="lk">in</span> 𝓝[≠] z, w ∈ interior Γ :=</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    nhdsWithin_le_nhds (isOpen_interior.mem_nhds hz)</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> h3 : ∀ᶠ w <span class="lk">in</span> 𝓝[≠] z, w ∉ interior Γ := <span class="lk">by</span></span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">have</span> := (hfin.subset (sdiff_subset (t := {z}))).isClosed.isOpen_compl.mem_nhds</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      (<span class="lk">show</span> z ∈ (interior Γ \ {z})ᶜ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    filter_upwards [nhdsWithin_le_nhds this, self_mem_nhdsWithin] <span class="lk">with</span> w hw hwz hwi</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    <span class="lk">exact</span> hw ⟨hwi, hwz⟩</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">obtain</span> ⟨w, hw, hw'⟩ := (this.and h3).exists</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">exact</span> hw' hw</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a><span class="lc">/-- **Gluing principle, away from the exceptional points.** If `Φ` is holomorphic off a contour `Γ`</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a><span class="lc">and has no jump at the regular points of `Γ`, then it extends to the complement of `S`. -/</span></span>
+<span class="ln" id="L219"><a id="differentiableAt_extendFrom_of_noJump"></a><a class="no" href="#L219">219</a><span class="lk">theorem</span> differentiableAt_extendFrom_of_noJump {Γ S : Set ℂ} (hΓ : IsPiecewiseLinear Γ S)</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    {Φ : ℂ → E} (hd : DifferentiableOn ℂ Φ Γᶜ)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    (hj : ∀ z ∈ Γ \ S, ∃ b, Tendsto Φ (𝓝[Γᶜ] z) (𝓝 b)) :</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    (∀ z ∈ Sᶜ, DifferentiableAt ℂ (extendFrom Γᶜ Φ) z) ∧ ∀ z ∈ Γᶜ, extendFrom Γᶜ Φ z = Φ z := <span class="lk">by</span></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> hdense := hΓ.dense_compl</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> hopen : IsOpen Γᶜ := hΓ.isClosed.isOpen_compl</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> hSo : IsOpen Sᶜ := hΓ.finite.isClosed.isOpen_compl</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">set</span> F : ℂ → E := extendFrom Γᶜ Φ <span class="lk">with</span> hF</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> hFe : ∀ z ∈ Γᶜ, F z = Φ z := extendFrom_extends hd.continuousOn</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> hcont : ContinuousOn F Sᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    <span class="lk">refine</span> continuousOn_extendFrom (<span class="lk">fun</span> z _ ↦ hdense z) <span class="lk">fun</span> z hz ↦ ?_</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    by_cases hzΓ : z ∈ Γ</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    · <span class="lk">exact</span> hj z ⟨hzΓ, hz⟩</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    · <span class="lk">exact</span> ⟨_, hd.continuousOn z hzΓ⟩</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hFd : ∀ z ∈ Γᶜ, DifferentiableAt ℂ F z := <span class="lk">fun</span> z hz ↦</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    (hd.differentiableAt (hopen.mem_nhds hz)).congr_of_eventuallyEq</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>      (<span class="lk">by</span> filter_upwards [hopen.mem_nhds hz] <span class="lk">with</span> w hw using hFe w hw)</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> z hz ↦ ?_, hFe⟩</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  by_cases hzΓ : z ∈ Γ</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  · <span class="lk">obtain</span> ⟨d, hd0, hl⟩ := hΓ.line z ⟨hzΓ, hz⟩</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">obtain</span> ⟨V, hV, hVo, hzV⟩ := eventually_nhds_iff.1 (hl.and (hSo.mem_nhds hz))</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">refine</span> (differentiableOn_of_continuousOn_of_line (p := z) hVo hd0</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      (hcont.mono <span class="lk">fun</span> w hw ↦ (hV w hw).2) <span class="lk">fun</span> w hw hne ↦ ?_).differentiableAt (hVo.mem_nhds hzV)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">exact</span> hFd w <span class="lk">fun</span> hwΓ ↦ hne ((hV w hw).1 hwΓ)</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  · <span class="lk">exact</span> hFd z hzΓ</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lc">/-- **Gluing principle.** Let `Φ` be holomorphic off a contour `Γ`. If `Φ` has no jump at the</span></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a><span class="lc">regular points of `Γ` and at most removable singularities at the exceptional points, then `Φ`</span></span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a><span class="lc">extends to an entire function. -/</span></span>
+<span class="ln" id="L248"><a id="exists_entire_of_noJump"></a><a class="no" href="#L248">248</a><span class="lk">theorem</span> exists_entire_of_noJump {Γ S : Set ℂ} (hΓ : IsPiecewiseLinear Γ S) {Φ : ℂ → E}</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    (hd : DifferentiableOn ℂ Φ Γᶜ)</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    (hj : ∀ z ∈ Γ \ S, ∃ b, Tendsto Φ (𝓝[Γᶜ] z) (𝓝 b))</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    (hs : ∀ s ∈ S, HasWeakSingularity Φ Γ s) :</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    ∃ F : ℂ → E, Differentiable ℂ F ∧ ∀ z ∈ Γᶜ, F z = Φ z := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> hdense := hΓ.dense_compl</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">obtain</span> ⟨hFd', hFe⟩ := differentiableAt_extendFrom_of_noJump hΓ hd hj</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">set</span> F : ℂ → E := extendFrom Γᶜ Φ <span class="lk">with</span> hF</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">have</span> hFs : ∀ s ∈ S, DifferentiableAt ℂ F s := <span class="lk">by</span></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    intro s hsS</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">obtain</span> ⟨N, hO, l, hl0, hl, ho⟩ := hs s hsS</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">have</span> hle : 𝓝[Γᶜ] s ≤ 𝓝[≠] s := nhdsWithin_mono _ <span class="lk">fun</span> w hw h ↦ hw (h ▸ hΓ.subset hsS)</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">have</span> hS' : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] s, z ∈ Sᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      <span class="lk">have</span> := (hΓ.finite.subset (sdiff_subset (t := {s}))).isClosed.isOpen_compl.mem_nhds</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>        (<span class="lk">show</span> s ∈ (S \ {s})ᶜ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      filter_upwards [nhdsWithin_le_nhds this, self_mem_nhdsWithin] <span class="lk">with</span> w hw hwz hwi</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      <span class="lk">exact</span> hw ⟨hwi, hwz⟩</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    <span class="lk">have</span> hd1 : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] s, DifferentiableAt ℂ F z := hS'.mono hFd'</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">have</span> hO1 : F =O[𝓝[≠] s] <span class="lk">fun</span> z ↦ ((z - s) ^ N)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      <span class="lk">obtain</span> ⟨C, hC⟩ := hO.bound</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      <span class="lk">refine</span> IsBigO.of_bound C ?_</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      <span class="lk">rw</span> [eventually_nhdsWithin_iff] at hC</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>      <span class="lk">obtain</span> ⟨V, hV, hVo, hsV⟩ := eventually_nhds_iff.1 hC</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      filter_upwards [hS', nhdsWithin_le_nhds (hVo.mem_nhds hsV), self_mem_nhdsWithin]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>        <span class="lk">with</span> z hzS hzV hzs</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>      <span class="lk">have</span> : (𝓝[Γᶜ] z).NeBot := mem_closure_iff_nhdsWithin_neBot.1 (hdense z)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      <span class="lk">have</span> h1 : Tendsto F (𝓝[Γᶜ] z) (𝓝 (F z)) :=</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>        (hFd' z hzS).continuousAt.tendsto.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>      <span class="lk">have</span> h2 : ContinuousAt (<span class="lk">fun</span> z ↦ C * ‖((z - s) ^ N)⁻¹‖) z := <span class="lk">by</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>        <span class="lk">have</span> : (z - s) ^ N ≠ 0 := pow_ne_zero _ (sub_ne_zero.2 hzs)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>        fun_prop (disch := assumption)</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      <span class="lk">refine</span> le_of_tendsto_of_tendsto h1.norm (h2.tendsto.mono_left nhdsWithin_le_nhds) ?_</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      filter_upwards [nhdsWithin_le_nhds (hVo.mem_nhds hzV), self_mem_nhdsWithin] <span class="lk">with</span> w hw hwΓ</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      <span class="lk">rw</span> [hFe w hwΓ]</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      <span class="lk">exact</span> hV w hw hwΓ</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">have</span> ho1 : F =o[l] <span class="lk">fun</span> z ↦ (z - s)⁻¹ :=</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>      ho.congr' (<span class="lk">by</span> filter_upwards [hl self_mem_nhdsWithin] <span class="lk">with</span> w hw using (hFe w hw).symm) .rfl</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">have</span> hb := isBigO_one_of_isLittleO_of_le hd1 N hO1 (hl.trans hle) ho1</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">have</span> hb' : IsBoundedUnder (· ≤ ·) (𝓝[≠] s) <span class="lk">fun</span> z ↦ ‖F z - F s‖ :=</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>      (isBigO_const_iff.1 (hb.sub (isBigO_const_const (F s) one_ne_zero _))).2</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">have</span> ht := tendsto_limUnder_of_differentiable_on_punctured_nhds_of_bounded_under hd1 hb'</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">have</span> hFs' : F s = limUnder (𝓝[≠] s) F := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      <span class="lk">refine</span> extendFrom_eq (hdense s) ((ht.mono_left hle).congr' ?_)</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw using hFe w hw</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    <span class="lk">rw</span> [← hFs'] at ht</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    <span class="lk">exact</span> (analyticAt_of_differentiable_on_punctured_nhds_of_continuousAt hd1</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      (continuousAt_iff_punctured_nhds.2 ht)).differentiableAt</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">refine</span> ⟨F, <span class="lk">fun</span> z ↦ ?_, hFe⟩</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  by_cases hz : z ∈ S</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  exacts [hFs z hz, hFd' z hz]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a><span class="lc">/-- **Gluing principle and Liouville's theorem.** Let `Φ` be holomorphic off a contour `Γ`. If `Φ`</span></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a><span class="lc">has no jump at the regular points of `Γ`, at most removable singularities at the exceptional points,</span></span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a><span class="lc">and tends to `a` at infinity, then `Φ` is identically `a` off `Γ`. -/</span></span>
+<span class="ln" id="L302"><a id="eq_const_of_noJump"></a><a class="no" href="#L302">302</a><span class="lk">theorem</span> eq_const_of_noJump {Γ S : Set ℂ} (hΓ : IsPiecewiseLinear Γ S) {Φ : ℂ → E} {a : E}</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    (hd : DifferentiableOn ℂ Φ Γᶜ)</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    (hj : ∀ z ∈ Γ \ S, ∃ b, Tendsto Φ (𝓝[Γᶜ] z) (𝓝 b))</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    (hs : ∀ s ∈ S, HasWeakSingularity Φ Γ s)</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    (hinf : Tendsto Φ (cobounded ℂ ⊓ 𝓟 Γᶜ) (𝓝 a)) : ∀ z ∈ Γᶜ, Φ z = a := <span class="lk">by</span></span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">have</span> hdense := hΓ.dense_compl</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">obtain</span> ⟨F, hFD, hFe⟩ := exists_entire_of_noJump hΓ hd hj hs</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> hFi : Tendsto F (cocompact ℂ) (𝓝 a) := <span class="lk">by</span></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    <span class="lk">rw</span> [← Metric.cobounded_eq_cocompact, (Metric.nhds_basis_closedBall).tendsto_right_iff]</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    intro ε hε</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">have</span> h1 := hinf.eventually (Metric.closedBall_mem_nhds a hε)</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    <span class="lk">rw</span> [eventually_inf_principal, (hasBasis_cobounded_norm).eventually_iff] at h1</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    <span class="lk">obtain</span> ⟨R, -, hR⟩ := h1</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    filter_upwards [(hasBasis_cobounded_norm).mem_of_mem (i := R + 1) trivial] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    <span class="lk">have</span> hcl : IsClosed (F ⁻¹' Metric.closedBall a ε) :=</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      Metric.isClosed_closedBall.preimage hFD.continuous</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">have</span> hW : IsOpen {w : ℂ | R &lt; ‖w‖} := isOpen_lt continuous_const continuous_norm</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">have</span> hz' : z ∈ closure ({w : ℂ | R &lt; ‖w‖} ∩ Γᶜ) :=</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      hdense.open_subset_closure_inter hW (lt_of_lt_of_le (<span class="lk">by</span> linarith) hz)</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lk">refine</span> closure_minimal (<span class="lk">fun</span> w hw ↦ ?_) hcl hz'</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">rw</span> [mem_preimage, hFe w hw.2]</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">exact</span> hR (<span class="lk">show</span> R ≤ ‖w‖ <span class="lk">from</span> le_of_lt hw.1) hw.2</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  intro z hz</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">rw</span> [← hFe z hz]</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">exact</span> hFD.apply_eq_of_tendsto_cocompact z hFi</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a></span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/Fuchsian.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/Fuchsian.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/Fuchsian.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Isomonodromy</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.RealAxis</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Fuchsian behaviour at the base point of the rays</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Many model problems prescribe, at a point `c` where rays meet,</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`Ψ ζ = H ζ * (ζ - c) ^ a * E k` in the `k`-th sector, with `H` holomorphic at `c`, exponents `a` and</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">constant connection matrices `E k`. The matrices `E k` are not free: the jump relations force</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">`E (k + 1) = E k * J k`, and going once around the point forces `E 0 = exp (2πi a) * E last`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">`IsFuchsian` records all of this. For exponents which do not differ by nonzero integers the</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">condition determines the solution, and it gives the residue of `Ψ' Ψ⁻¹`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsFuchsian.exists_mul_adjugate`: two functions with the same data differ by a holomorphic factor.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `exists_isFuchsian`: the local form follows from the jumps and a growth condition.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `IsFuchsian.isBigO_logDeriv`: `Ψ' Ψ⁻¹` has a simple pole with residue `H c * diag a * (H c)⁻¹`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">-/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">variable</span> {n : Type*} [Fintype n] [DecidableEq n] {m : ℕ}</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- The diagonal matrix with entries `z ^ a i` (principal branch). -/</span></span>
+<span class="ln" id="L31"><a id="powDiag"></a><a class="no" href="#L31">31</a><span class="lk">noncomputable</span> <span class="lk">def</span> powDiag (a : n → ℂ) (z : ℂ) : Matrix n n ℂ := Matrix.diagonal <span class="lk">fun</span> i ↦ z ^ a i</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">/-- The `k`-th sector cut out by the rays `arg z = θ j` and the negative axis: `arg z` lies above</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">the first `k` angles and below the other ones. -/</span></span>
+<span class="ln" id="L35"><a id="arc"></a><a class="no" href="#L35">35</a><span class="lk">def</span> arc (θ : Fin m → ℝ) (k : Fin (m + 1)) : Set ℂ :=</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  {z | ∀ j : Fin m, (j.castSucc &lt; k → θ j &lt; arg z) ∧ (k ≤ j.castSucc → arg z &lt; θ j)}</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- The points near `c` which lie on none of the rays `arg (z - c) = θ j`. -/</span></span>
+<span class="ln" id="L39"><a id="offRays"></a><a class="no" href="#L39">39</a><span class="lk">def</span> offRays (θ : Fin m → ℝ) (c : ℂ) : Set ℂ := {z | z ≠ c ∧ ∀ j, arg (z - c) ≠ θ j}</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lc">/-- Exponents which do not differ by nonzero integers. -/</span></span>
+<span class="ln" id="L42"><a id="Nonresonant"></a><a class="no" href="#L42">42</a><span class="lk">def</span> Nonresonant (a : n → ℂ) : Prop := ∀ i j, ∀ k : ℤ, a i - a j = k → a i = a j</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a><span class="lc">/-- `Ψ z = H z * (z - c) ^ a * E k` in the `k`-th sector near `c`, with `H` holomorphic at `c` and</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lc">connection matrices `E k` which are compatible with the jumps `J k` and with the monodromy. -/</span></span>
+<span class="ln" id="L46"><a id="IsFuchsian"></a><a class="no" href="#L46">46</a><span class="lk">structure</span> IsFuchsian (θ : Fin m → ℝ) (J : Fin m → Matrix n n ℂ) (a : n → ℂ) (c : ℂ)</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    (Ψ H : ℂ → Matrix n n ℂ) (E : Fin (m + 1) → Matrix n n ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  differentiableAt : ∀ᶠ z <span class="lk">in</span> 𝓝 c, DifferentiableAt ℂ H z</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  det_left : (H c).det = 1</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  det_right : (E 0).det = 1</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  step : ∀ j : Fin m, E j.succ = E j.castSucc * J j</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  closing : E 0 = Matrix.diagonal (<span class="lk">fun</span> i ↦ exp (2 * π * I * a i)) * E (Fin.last m)</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  eq : ∀ᶠ z <span class="lk">in</span> 𝓝[≠] c, ∀ k, z - c ∈ arc θ k → Ψ z = H z * powDiag a (z - c) * E k</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a id="exists_mem_arc"></a><a class="no" href="#L55">55</a><span class="lk">theorem</span> exists_mem_arc {θ : Fin m → ℝ} (hθ : StrictMono θ) {z : ℂ} (hz : ∀ j, arg z ≠ θ j) :</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    ∃ k, z ∈ arc θ k := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  classical</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">set</span> S : Finset (Fin (m + 1)) :=</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    Finset.univ.filter <span class="lk">fun</span> k ↦ ∀ j : Fin m, j.castSucc &lt; k → θ j &lt; arg z</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">have</span> hS : S.Nonempty := ⟨0, <span class="lk">by</span> <span class="lk">simp</span> [S]⟩</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">have</span> hk := S.max'_mem hS</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">set</span> k := S.max' hS</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">have</span> hk' := (Finset.mem_filter.1 hk).2</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">refine</span> ⟨k, <span class="lk">fun</span> j ↦ ⟨hk' j, <span class="lk">fun</span> hj ↦ ?_⟩⟩</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  by_contra! hle</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> h1 : θ j &lt; arg z := hle.lt_of_ne (hz j).symm</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> h2 : j.succ ∈ S := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">refine</span> Finset.mem_filter.2 ⟨Finset.mem_univ _, <span class="lk">fun</span> i hi ↦ ?_⟩</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    <span class="lk">exact</span> (hθ.monotone (Fin.castSucc_lt_succ_iff.1 hi)).trans_lt h1</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">exact</span> absurd (S.le_max' _ h2) (not_le.2 (hj.trans_lt j.castSucc_lt_succ))</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a id="det_powDiag"></a><a class="no" href="#L72">72</a><span class="lk">theorem</span> det_powDiag {a : n → ℂ} (ha : ∑ i, a i = 0) {z : ℂ} (hz : z ≠ 0) :</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    (powDiag a z).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">simp</span> only [powDiag, Matrix.det_diagonal, cpow_def_of_ne_zero hz]</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">rw</span> [← exp_sum, ← Finset.mul_sum, ha, mul_zero, exp_zero]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lc">/-- A matrix which commutes with the monodromy commutes with the powers. -/</span></span>
+<span class="ln" id="L78"><a id="commute_powDiag"></a><a class="no" href="#L78">78</a><span class="lk">theorem</span> commute_powDiag {a : n → ℂ} {C : Matrix n n ℂ} (hC : ∀ i j, C i j ≠ 0 → a i = a j) (z : ℂ) :</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    powDiag a z * C = C * powDiag a z := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  ext i j</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">rw</span> [powDiag, Matrix.diagonal_mul, Matrix.mul_diagonal]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  by_cases h : C i j = 0</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  · <span class="lk">simp</span> [h]</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  · <span class="lk">rw</span> [hC i j h, mul_comm]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a><span class="lc">/-! ### Rays from the origin with given angles -/</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a><span class="lk">section</span> Angles</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a><span class="lk">variable</span> {θ : Fin m → ℝ} {D : JumpData n (Fin m)}</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a><span class="lk">omit</span> [Fintype n] [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L93"><a id="disjoint_of_angles"></a><a class="no" href="#L93">93</a><span class="lk">theorem</span> disjoint_of_angles (hθ : StrictMono θ) (hθ' : ∀ j, θ j ∈ Ioc (-π) π)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    (hD : ∀ j, D.ray j = Ray.ofAngle (θ j)) :</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    Pairwise <span class="lk">fun</span> j k ↦ Disjoint (D.ray j).carrier (D.ray k).carrier := <span class="lk">fun</span> j k hjk ↦ <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">simp</span> only [hD]; <span class="lk">exact</span> Ray.disjoint_ofAngle (hθ' _) (hθ' _) (hθ.injective.ne hjk)</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a><span class="lk">omit</span> [Fintype n] [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L99"><a id="contour_compl_eq_offRays"></a><a class="no" href="#L99">99</a><span class="lk">theorem</span> contour_compl_eq_offRays [NeZero m] (hθ' : ∀ j, θ j ∈ Ioc (-π) π)</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    (hD : ∀ j, D.ray j = Ray.ofAngle (θ j)) : D.contourᶜ = offRays θ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  ext z</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">simp</span> only [JumpData.contour, mem_compl_iff, mem_iUnion, not_exists, hD,</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    Ray.mem_closedCarrier_ofAngle (hθ' _), not_or, offRays, mem_ofPred_eq, sub_zero]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">exact</span> ⟨<span class="lk">fun</span> H ↦ ⟨(H 0).1, <span class="lk">fun</span> k ↦ (H k).2⟩, <span class="lk">fun</span> H k ↦ ⟨H.1, H.2 k⟩⟩</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a><span class="lk">omit</span> [Fintype n] [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L107"><a id="basePoints_of_angles"></a><a class="no" href="#L107">107</a><span class="lk">theorem</span> basePoints_of_angles [NeZero m] (hD : ∀ j, D.ray j = Ray.ofAngle (θ j)) :</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    D.basePoints = {0} := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  ext z</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">simp</span> only [JumpData.basePoints, mem_range, hD, Ray.base_ofAngle, mem_singleton_iff]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">exact</span> ⟨<span class="lk">fun</span> ⟨_, h⟩ ↦ h.symm, <span class="lk">fun</span> h ↦ ⟨0, h.symm⟩⟩</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lk">end</span> Angles</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a><span class="lk">namespace</span> IsFuchsian</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lk">variable</span> {θ : Fin m → ℝ} {J : Fin m → Matrix n n ℂ} {a : n → ℂ} {c : ℂ}</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  {Ψ Ψ' H H' : ℂ → Matrix n n ℂ} {E E' : Fin (m + 1) → Matrix n n ℂ}</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a></span>
+<span class="ln" id="L120"><a id="det_connection"></a><a class="no" href="#L120">120</a><span class="lk">theorem</span> det_connection (h : IsFuchsian θ J a c Ψ H E) (hJ : ∀ j, (J j).det = 1) (k) :</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    (E k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  induction k using Fin.induction <span class="lk">with</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  | zero =&gt; <span class="lk">exact</span> h.det_right</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  | succ j ih =&gt; <span class="lk">rw</span> [h.step, Matrix.det_mul, ih, hJ, mul_one]</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a><span class="lc">/-- The connection matrices of two functions with the same data differ by one matrix `C`, which only</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a><span class="lc">mixes equal exponents. -/</span></span>
+<span class="ln" id="L128"><a id="exists_connection"></a><a class="no" href="#L128">128</a><span class="lk">theorem</span> exists_connection (h : IsFuchsian θ J a c Ψ H E) (h' : IsFuchsian θ J a c Ψ' H' E')</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0) (hr : Nonresonant a) :</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    ∃ C : Matrix n n ℂ, (∀ k, E k * (E' k).adjugate = C) ∧ ∀ i j, C i j ≠ 0 → a i = a j := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> h1 : ∀ k, E k * (E' k).adjugate = E 0 * (E' 0).adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    intro k</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    induction k using Fin.induction <span class="lk">with</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    | zero =&gt; rfl</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    | succ j ih =&gt;</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      <span class="lk">rw</span> [← ih, h.step, h'.step, Matrix.adjugate_mul_distrib, Matrix.mul_assoc,</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>        ← Matrix.mul_assoc (J j), Matrix.mul_adjugate, hJ, one_smul, Matrix.one_mul]</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">refine</span> ⟨_, h1, <span class="lk">fun</span> i j hij ↦ ?_⟩</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">set</span> D : Matrix n n ℂ := Matrix.diagonal (<span class="lk">fun</span> i ↦ exp (2 * π * I * a i)) <span class="lk">with</span> hD</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> hDd : D.det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">rw</span> [hD, Matrix.det_diagonal, ← exp_sum, ← Finset.mul_sum, ha, mul_zero, exp_zero]</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">set</span> C := E 0 * (E' 0).adjugate</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">have</span> h2 : C * D = D * C := <span class="lk">by</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">have</span> h3 : C = D * C * D.adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      conv_lhs =&gt; <span class="lk">rw</span> [<span class="lk">show</span> C = E 0 * (E' 0).adjugate <span class="lk">from</span> rfl, h.closing, h'.closing]</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      <span class="lk">rw</span> [Matrix.adjugate_mul_distrib, ← h1 (Fin.last m)]</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      <span class="lk">simp</span> only [Matrix.mul_assoc, D]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    calc C * D = D * C * D.adjugate * D := <span class="lk">by</span> <span class="lk">rw</span> [← h3]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [Matrix.mul_assoc, Matrix.adjugate_mul, hDd, one_smul, Matrix.mul_one]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> h4 := congrFun (congrFun h2 i) j</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">rw</span> [hD, Matrix.diagonal_mul, Matrix.mul_diagonal, mul_comm] at h4</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h5 := mul_right_cancel₀ hij h4</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">obtain</span> ⟨k, hk⟩ := exp_eq_exp_iff_exists_int.1 h5.symm</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">refine</span> hr i j k ?_</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">have</span> h6 : (2 * π * I : ℂ) ≠ 0 := two_pi_I_ne_zero</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">refine</span> mul_left_cancel₀ h6 ?_</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  linear_combination hk</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a></span>
+<span class="ln" id="L159"><a id="eventually_exists_arc"></a><a class="no" href="#L159">159</a><span class="lk">theorem</span> eventually_exists_arc (hθ : StrictMono θ) (h : IsFuchsian θ J a c Ψ H E) :</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    ∀ᶠ z <span class="lk">in</span> 𝓝[offRays θ c] c, ∃ k, z - c ∈ arc θ k ∧ Ψ z = H z * powDiag a (z - c) * E k := <span class="lk">by</span></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">have</span> hle : 𝓝[offRays θ c] c ≤ 𝓝[≠] c := nhdsWithin_mono _ <span class="lk">fun</span> z hz ↦ hz.1</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  filter_upwards [h.eq.filter_mono hle, self_mem_nhdsWithin] <span class="lk">with</span> z hz hzo</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">obtain</span> ⟨k, hk⟩ := exists_mem_arc hθ hzo.2</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">exact</span> ⟨k, hk, hz k hk⟩</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">/-- Two functions with the same Fuchsian data differ by a holomorphic factor. -/</span></span>
+<span class="ln" id="L167"><a id="exists_mul_adjugate"></a><a class="no" href="#L167">167</a><span class="lk">theorem</span> exists_mul_adjugate (hθ : StrictMono θ) (h : IsFuchsian θ J a c Ψ H E)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    (h' : IsFuchsian θ J a c Ψ' H' E') (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0)</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    (hr : Nonresonant a) :</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    ∃ C : Matrix n n ℂ, (∀ k, E k * (E' k).adjugate = C) ∧ (∀ i j, C i j ≠ 0 → a i = a j) ∧</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      ∀ᶠ z <span class="lk">in</span> 𝓝[offRays θ c] c, Ψ z * (Ψ' z).adjugate = H z * C * (H' z).adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">obtain</span> ⟨C, hC, hCa⟩ := h.exists_connection h' hJ ha hr</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">refine</span> ⟨C, hC, hCa, ?_⟩</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">have</span> hle : 𝓝[offRays θ c] c ≤ 𝓝[≠] c := nhdsWithin_mono _ <span class="lk">fun</span> z hz ↦ hz.1</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  filter_upwards [h.eventually_exists_arc hθ, h'.eq.filter_mono hle, self_mem_nhdsWithin]</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">with</span> z ⟨k, hk, hz⟩ hz' hzo</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  <span class="lk">have</span> hT := det_powDiag ha (sub_ne_zero.2 hzo.1)</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">rw</span> [hz, hz' k hk]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">simp</span> only [Matrix.adjugate_mul_distrib, Matrix.mul_assoc]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">rw</span> [← Matrix.mul_assoc (E k), hC, ← Matrix.mul_assoc C, ← Matrix.mul_assoc (powDiag a _),</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    ← Matrix.mul_assoc (powDiag a _), commute_powDiag hCa, Matrix.mul_assoc C, Matrix.mul_adjugate,</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    hT, one_smul, Matrix.mul_one]</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a></span>
+<span class="ln" id="L184"><a id="isBigO_mul_adjugate"></a><a class="no" href="#L184">184</a><span class="lk">theorem</span> isBigO_mul_adjugate (hθ : StrictMono θ) (h : IsFuchsian θ J a c Ψ H E)</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    (h' : IsFuchsian θ J a c Ψ' H' E') (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0)</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    (hr : Nonresonant a) :</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    (<span class="lk">fun</span> z ↦ Ψ z * (Ψ' z).adjugate) =O[𝓝[offRays θ c] c] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">obtain</span> ⟨C, -, -, hz⟩ := h.exists_mul_adjugate hθ h' hJ ha hr</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> z ↦ H z * C * (H' z).adjugate) c :=</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    ((h.differentiableAt.self_of_nhds.mul_const C).mul</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      ((ModelRHP.differentiable_adjugate _).comp c h'.differentiableAt.self_of_nhds)).continuousAt</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">exact</span> ((h1.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ).congr' (hz.mono <span class="lk">fun</span> z hz ↦ hz.symm)</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    .rfl</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a></span>
+<span class="ln" id="L195"><a id="isBigO_det"></a><a class="no" href="#L195">195</a><span class="lk">theorem</span> isBigO_det (hθ : StrictMono θ) (h : IsFuchsian θ J a c Ψ H E)</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0) :</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    (<span class="lk">fun</span> z ↦ (Ψ z).det) =O[𝓝[offRays θ c] c] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> z ↦ (H z).det) c :=</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    ((ModelRHP.differentiable_det _).comp c h.differentiableAt.self_of_nhds).continuousAt</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">refine</span> ((h1.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ).congr' ?_ .rfl</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  filter_upwards [h.eventually_exists_arc hθ, self_mem_nhdsWithin] <span class="lk">with</span> z ⟨k, hk, hz⟩ hzo</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">rw</span> [hz, Matrix.det_mul, Matrix.det_mul, det_powDiag ha (sub_ne_zero.2 hzo.1),</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    h.det_connection hJ, mul_one, mul_one]</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a><span class="lc">/-- The two conditions at a base point which make a model problem admissible. -/</span></span>
+<span class="ln" id="L206"><a id="weak_det"></a><a class="no" href="#L206">206</a><span class="lk">theorem</span> weak_det (hθ : StrictMono θ) (h : IsFuchsian θ J a c Ψ H E)</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0) {Γ : Set ℂ} (hc : c ∈ Γ) (hΓ : Dense Γᶜ)</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    (hle : 𝓝[Γᶜ] c ≤ 𝓝[offRays θ c] c) : HasWeakSingularity (<span class="lk">fun</span> z ↦ (Ψ z).det) Γ c := <span class="lk">by</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> : (𝓝[Γᶜ] c).NeBot := mem_closure_iff_nhdsWithin_neBot.1 (hΓ c)</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">exact</span> .of_isBigO_one hc ((h.isBigO_det hθ hJ ha).mono hle)</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a></span>
+<span class="ln" id="L212"><a id="weak_mul_adjugate"></a><a class="no" href="#L212">212</a><span class="lk">theorem</span> weak_mul_adjugate (hθ : StrictMono θ) (h : IsFuchsian θ J a c Ψ H E)</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    (h' : IsFuchsian θ J a c Ψ' H' E') (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0)</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    (hr : Nonresonant a) {Γ : Set ℂ} (hc : c ∈ Γ) (hΓ : Dense Γᶜ)</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    (hle : 𝓝[Γᶜ] c ≤ 𝓝[offRays θ c] c) :</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    HasWeakSingularity (<span class="lk">fun</span> z ↦ Ψ z * (Ψ' z).adjugate) Γ c := <span class="lk">by</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">have</span> : (𝓝[Γᶜ] c).NeBot := mem_closure_iff_nhdsWithin_neBot.1 (hΓ c)</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">exact</span> .of_isBigO_one hc ((h.isBigO_mul_adjugate hθ h' hJ ha hr).mono hle)</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-! ### The logarithmic derivative -/</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a></span>
+<span class="ln" id="L222"><a id="isOpen_arc"></a><a class="no" href="#L222">222</a><span class="lk">private</span> <span class="lk">theorem</span> isOpen_arc {k : Fin (m + 1)} {z : ℂ} (hz : z ∈ arc θ k) (hs : z ∈ slitPlane) :</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    ∀ᶠ w <span class="lk">in</span> 𝓝 z, w ∈ arc θ k := <span class="lk">by</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  by_cases h : j.castSucc &lt; k</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  · filter_upwards [(continuousAt_arg hs).eventually (lt_mem_nhds ((hz j).1 h))] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">exact</span> ⟨<span class="lk">fun</span> _ ↦ hw, <span class="lk">fun</span> h' ↦ absurd h (not_lt.2 h')⟩</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  · filter_upwards [(continuousAt_arg hs).eventually (gt_mem_nhds ((hz j).2 (not_lt.1 h)))]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      <span class="lk">with</span> w hw</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    <span class="lk">exact</span> ⟨<span class="lk">fun</span> h' ↦ absurd h' h, <span class="lk">fun</span> _ ↦ hw⟩</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a><span class="lc">/-- Near a point off the rays, a function which is given sector by sector by</span></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a><span class="lc">`H w * (w - c) ^ a * E k` is given by one holomorphic branch of the powers, also across the negative</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a><span class="lc">axis. -/</span></span>
+<span class="ln" id="L235"><a id="exists_branch"></a><a class="no" href="#L235">235</a><span class="lk">theorem</span> exists_branch (hθ : StrictMono θ) (hθ' : ∀ j, θ j ∈ Ioc (-π) π)</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    (hE : ∀ k, (E k).det = 1)</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    (hcl : E 0 = Matrix.diagonal (<span class="lk">fun</span> i ↦ exp (2 * π * I * a i)) * E (Fin.last m)) {z : ℂ}</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    (hzo : z ∈ offRays θ c)</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    (hz : ∀ᶠ w <span class="lk">in</span> 𝓝 z, ∀ k, w - c ∈ arc θ k → Ψ w = H w * powDiag a (w - c) * E k) :</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    ∃ (L : ℂ → ℂ) (F : Matrix n n ℂ), HasDerivAt L (z - c)⁻¹ z ∧</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      F.det = 1 ∧ Ψ =ᶠ[𝓝 z] <span class="lk">fun</span> w ↦ H w * Matrix.diagonal (<span class="lk">fun</span> i ↦ exp (a i * L w)) * F := <span class="lk">by</span></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> hz0 : z - c ≠ 0 := sub_ne_zero.2 hzo.1</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">have</span> hsub : Tendsto (<span class="lk">fun</span> w ↦ w - c) (𝓝 z) (𝓝 (z - c)) := <span class="lk">by</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    <span class="lk">have</span> : Continuous <span class="lk">fun</span> w ↦ w - c := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">exact</span> this.tendsto z</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">obtain</span> ⟨k, hk⟩ := exists_mem_arc hθ hzo.2</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  by_cases hs : z - c ∈ slitPlane</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  · <span class="lk">refine</span> ⟨<span class="lk">fun</span> w ↦ log (w - c), E k, ?_, hE k, ?_⟩</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    · <span class="lk">simpa</span> using ((hasDerivAt_id z).sub_const c).clog hs</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    · filter_upwards [hz, hsub.eventually (isOpen_arc hk hs), hsub.eventually_ne hz0]</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>        <span class="lk">with</span> w hw hwk hw0</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>      <span class="lk">rw</span> [hw k hwk, powDiag]</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>      <span class="lk">simp</span> only [cpow_def_of_ne_zero hw0, mul_comm]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  · <span class="lc">-- the negative axis</span></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    <span class="lk">have</span> hpi : arg (z - c) = π := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>      by_contra hne; <span class="lk">exact</span> hs (mem_slitPlane_iff_arg.2 ⟨hne, hz0⟩)</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">obtain</span> ⟨hre, him⟩ := arg_eq_pi_iff.1 hpi</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">have</span> hlt : ∀ j, θ j &lt; π := <span class="lk">fun</span> j ↦ (hθ' j).2.lt_of_ne <span class="lk">fun</span> e ↦ hzo.2 j (hpi.trans e.symm)</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">have</span> hneg : -(z - c) ∈ slitPlane := mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> <span class="lk">simpa</span> using hre))</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">have</span> hcw : ContinuousWithinAt arg {w : ℂ | 0 ≤ w.im} (z - c) :=</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      continuousWithinAt_arg_of_re_neg_of_im_zero hre him</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    <span class="lk">have</span> hup : ∀ᶠ w <span class="lk">in</span> 𝓝 (z - c), 0 ≤ w.im → ∀ j, θ j &lt; arg w :=</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      eventually_nhdsWithin_iff.1 (hcw.eventually (eventually_all.2 <span class="lk">fun</span> j ↦</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>        lt_mem_nhds (<span class="lk">by</span> <span class="lk">rw</span> [hpi]; <span class="lk">exact</span> hlt j)))</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    <span class="lk">have</span> hdown : ∀ᶠ w <span class="lk">in</span> 𝓝 (z - c), w.im &lt; 0 → ∀ j, arg w &lt; θ j :=</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>      eventually_nhdsWithin_iff.1 ((tendsto_arg_nhdsWithin_im_neg_of_re_neg_of_im_zero</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>        hre him).eventually (eventually_all.2 <span class="lk">fun</span> j ↦ gt_mem_nhds (hθ' j).1))</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    <span class="lk">have</span> hre' : ∀ᶠ w : ℂ <span class="lk">in</span> 𝓝 (z - c), w.re &lt; 0 := (isOpen_lt continuous_re</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      continuous_const).mem_nhds hre</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">refine</span> ⟨<span class="lk">fun</span> w ↦ log (-(w - c)) + π * I, E (Fin.last m), ?_, hE _, ?_⟩</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    · <span class="lk">refine</span> ((((hasDerivAt_id z).sub_const c).neg).clog hneg).add_const _ |&gt;.congr_deriv ?_</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>      <span class="lk">exact</span> (neg_div_neg_eq _ _).trans (one_div _)</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    · filter_upwards [hz, hsub.eventually hup, hsub.eventually hdown, hsub.eventually hre',</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>        hsub.eventually_ne hz0] <span class="lk">with</span> w hw hw1 hw2 hw3 hw0</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>      rcases le_or_gt 0 (w - c).im <span class="lk">with</span> him' | him'</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>      · <span class="lk">have</span> hwk : w - c ∈ arc θ (Fin.last m) := <span class="lk">fun</span> j ↦</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>          ⟨<span class="lk">fun</span> _ ↦ hw1 him' j, <span class="lk">fun</span> h' ↦ absurd h' (not_le.2 j.castSucc_lt_last)⟩</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>        <span class="lk">have</span> harg : arg (-(w - c)) = arg (w - c) - π := arg_neg_eq_arg_sub_pi_iff.2</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>          (him'.lt_or_eq.imp_right <span class="lk">fun</span> e ↦ ⟨e.symm, hw3⟩)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>        <span class="lk">rw</span> [hw _ hwk, powDiag]</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>        congr 3</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>        funext i</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>        <span class="lk">rw</span> [cpow_def_of_ne_zero hw0, log, log, norm_neg, harg]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>        congr 1</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>        push_cast; ring</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>      · <span class="lk">have</span> hwk : w - c ∈ arc θ 0 := <span class="lk">fun</span> j ↦</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>          ⟨<span class="lk">fun</span> h' ↦ absurd h' (Fin.not_lt_zero _), <span class="lk">fun</span> _ ↦ hw2 him' j⟩</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>        <span class="lk">have</span> harg : arg (-(w - c)) = arg (w - c) + π :=</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>          arg_neg_eq_arg_add_pi_iff.2 (Or.inl him')</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>        <span class="lk">rw</span> [hw _ hwk, hcl, ← Matrix.mul_assoc, powDiag, Matrix.mul_assoc (H w),</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>          Matrix.diagonal_mul_diagonal]</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>        congr 3</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>        funext i</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>        <span class="lk">rw</span> [cpow_def_of_ne_zero hw0, ← exp_add, log, log, norm_neg, harg]</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        congr 1</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>        push_cast; ring</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a><span class="lc">/-- Near any point off the rays, `Ψ` is given by one holomorphic branch of the powers, also across</span></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a><span class="lc">the negative axis. -/</span></span>
+<span class="ln" id="L300"><a id="eventually_exists_branch"></a><a class="no" href="#L300">300</a><span class="lk">theorem</span> eventually_exists_branch (hθ : StrictMono θ) (hθ' : ∀ j, θ j ∈ Ioc (-π) π)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    (h : IsFuchsian θ J a c Ψ H E) (hJ : ∀ j, (J j).det = 1) :</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    ∀ᶠ z <span class="lk">in</span> 𝓝[offRays θ c] c, ∃ (L : ℂ → ℂ) (F : Matrix n n ℂ), HasDerivAt L (z - c)⁻¹ z ∧</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      F.det = 1 ∧ Ψ =ᶠ[𝓝 z] <span class="lk">fun</span> w ↦ H w * Matrix.diagonal (<span class="lk">fun</span> i ↦ exp (a i * L w)) * F := <span class="lk">by</span></span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">have</span> hle : 𝓝[offRays θ c] c ≤ 𝓝[≠] c := nhdsWithin_mono _ <span class="lk">fun</span> z hz ↦ hz.1</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">have</span> h1 := (eventually_eventually_nhdsWithin.2 h.eq).filter_mono hle</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  filter_upwards [h1, self_mem_nhdsWithin] <span class="lk">with</span> z hz hzo</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">rw</span> [isOpen_compl_singleton.nhdsWithin_eq hzo.1] at hz</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">exact</span> exists_branch hθ hθ' (h.det_connection hJ) h.closing hzo hz</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a><span class="lc">/-- **The logarithmic derivative** of a function with Fuchsian behaviour at `c` has a simple pole</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a><span class="lc">with residue `H c * diag a * (H c)⁻¹`. -/</span></span>
+<span class="ln" id="L312"><a id="isBigO_logDeriv"></a><a class="no" href="#L312">312</a><span class="lk">theorem</span> isBigO_logDeriv (hθ : StrictMono θ) (hθ' : ∀ j, θ j ∈ Ioc (-π) π)</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    (h : IsFuchsian θ J a c Ψ H E) (hJ : ∀ j, (J j).det = 1) :</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    (<span class="lk">fun</span> z ↦ deriv Ψ z * (Ψ z)⁻¹ - (z - c)⁻¹ • (H c * Matrix.diagonal a * (H c)⁻¹))</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>      =O[𝓝[offRays θ c] c] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> hHc := h.differentiableAt.self_of_nhds</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">have</span> hdet : ∀ᶠ z <span class="lk">in</span> 𝓝 c, (H z).det ≠ 0 :=</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    ((ModelRHP.differentiable_det _).comp c hHc).continuousAt.eventually_ne</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      (<span class="lk">by</span> <span class="lk">rw</span> [Function.comp_apply, h.det_left]; <span class="lk">exact</span> one_ne_zero)</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  <span class="lk">have</span> hHd : DifferentiableAt ℂ (deriv H) c := <span class="lk">by</span></span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lk">obtain</span> ⟨U, hU, hUo, hcU⟩ := _root_.mem_nhds_iff.1 h.differentiableAt</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">have</span> : DifferentiableOn ℂ H U := <span class="lk">fun</span> w hw ↦ (hU hw).differentiableWithinAt</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">exact</span> (this.deriv hUo).differentiableAt (hUo.mem_nhds hcU)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">have</span> hinv := hHc.matrix_inv_of_ne hdet.self_of_nhds</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">set</span> K : ℂ → Matrix n n ℂ := <span class="lk">fun</span> z ↦ H z * Matrix.diagonal a * (H z)⁻¹</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">have</span> hK : DifferentiableAt ℂ K c := (hHc.mul_const _).mul hinv</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  <span class="lk">have</span> h1 : (<span class="lk">fun</span> z ↦ deriv H z * (H z)⁻¹) =O[𝓝[offRays θ c] c] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    ((hHd.mul hinv).continuousAt.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">have</span> h2 : (<span class="lk">fun</span> z ↦ (z - c)⁻¹ • (K z - K c)) =O[𝓝[offRays θ c] c] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    <span class="lk">have</span> h3 := (isBigO_refl (<span class="lk">fun</span> z ↦ (z - c)⁻¹) (𝓝[offRays θ c] c)).smul</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      (hK.isBigO_sub.mono (nhdsWithin_le_nhds (s := offRays θ c)))</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">refine</span> h3.trans (IsBigO.of_bound 1 ?_)</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    <span class="lk">rw</span> [smul_eq_mul, inv_mul_cancel₀ (sub_ne_zero.2 hz.1)]; <span class="lk">simp</span></span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">refine</span> (h1.add h2).congr' ?_ .rfl</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  filter_upwards [h.eventually_exists_branch hθ hθ' hJ, self_mem_nhdsWithin,</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>    nhdsWithin_le_nhds hdet, nhdsWithin_le_nhds h.differentiableAt]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    <span class="lk">with</span> z ⟨L, F, hL, hF, hΨ⟩ hzo hd hHz</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">set</span> T : ℂ → Matrix n n ℂ := <span class="lk">fun</span> w ↦ Matrix.diagonal <span class="lk">fun</span> i ↦ exp (a i * L w)</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">have</span> hT : HasDerivAt T ((z - c)⁻¹ • (Matrix.diagonal a * T z)) z := <span class="lk">by</span></span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    by_cases hij : i = j</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    · subst hij</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>      <span class="lk">simp</span> only [T, Matrix.diagonal_apply_eq, Matrix.smul_apply, Matrix.diagonal_mul_diagonal]</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>      <span class="lk">refine</span> (hL.const_mul (a i)).cexp.congr_deriv ?_</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>      <span class="lk">simp</span> only [smul_eq_mul]; ring</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    · <span class="lk">simp</span> only [T, Matrix.diagonal_apply_ne _ hij, Matrix.smul_apply, Matrix.diagonal_mul_diagonal,</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>        smul_zero]</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>      <span class="lk">exact</span> hasDerivAt_const _ _</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">have</span> hTu : IsUnit (T z * F).det := <span class="lk">by</span></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    <span class="lk">rw</span> [Matrix.det_mul, hF, mul_one, Matrix.det_diagonal]</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    <span class="lk">exact</span> isUnit_iff_ne_zero.2 (Finset.prod_ne_zero_iff.2 <span class="lk">fun</span> i _ ↦ exp_ne_zero _)</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lk">have</span> hd' : deriv Ψ z = (deriv H z + (z - c)⁻¹ • (H z * Matrix.diagonal a)) * (T z * F) := <span class="lk">by</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">refine</span> hΨ.deriv_eq.trans (((hHz.hasDerivAt.mul hT).mul_const F).deriv.trans ?_)</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">simp</span> only [Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_assoc]</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">have</span> hv : Ψ z = H z * (T z * F) := <span class="lk">by</span> <span class="lk">rw</span> [hΨ.eq_of_nhds, Matrix.mul_assoc]</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  change deriv H z * (H z)⁻¹ + (z - c)⁻¹ • (K z - K c) = deriv Ψ z * (Ψ z)⁻¹ - (z - c)⁻¹ • K c</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">rw</span> [hd', hv, Matrix.mul_inv_rev, Matrix.mul_assoc, ← Matrix.mul_assoc (T z * F),</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    Matrix.mul_nonsing_inv _ hTu, Matrix.one_mul, Matrix.add_mul, Matrix.smul_mul, smul_sub]</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  abel</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a><span class="lk">end</span> IsFuchsian</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a><span class="lc">/-! ### Fuchsian behaviour from a growth condition -/</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a></span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a><span class="lk">section</span> Growth</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a></span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a><span class="lk">variable</span> {θ : Fin m → ℝ} {J : Fin m → Matrix n n ℂ} {a : n → ℂ}</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  {Ψ : ℂ → Matrix n n ℂ} {E : Fin (m + 1) → Matrix n n ℂ}</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a></span>
+<span class="ln" id="L371"><a id="arc_unique"></a><a class="no" href="#L371">371</a><span class="lk">theorem</span> arc_unique {k k' : Fin (m + 1)} {z : ℂ} (h : z ∈ arc θ k) (h' : z ∈ arc θ k') :</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    k = k' := <span class="lk">by</span></span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> key : ∀ {k k' : Fin (m + 1)}, z ∈ arc θ k → z ∈ arc θ k' → ¬ k &lt; k' := <span class="lk">by</span></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    intro k k' h h' hlt</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">have</span> hk : (k : ℕ) &lt; m := lt_of_lt_of_le (Fin.lt_def.1 hlt) (Nat.lt_succ_iff.1 k'.isLt)</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">have</span> e : (⟨k, hk⟩ : Fin m).castSucc = k := rfl</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">exact</span> lt_asymm ((h ⟨k, hk⟩).2 e.ge) ((h' ⟨k, hk⟩).1 (e.trans_lt hlt))</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">exact</span> le_antisymm (not_lt.1 (key h' h)) (not_lt.1 (key h h'))</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a><span class="lk">open</span> Classical <span class="lk">in</span></span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a><span class="lc">/-- The function `z ^ a * E k` in the `k`-th sector. -/</span></span>
+<span class="ln" id="L382"><a id="sectorPow"></a><a class="no" href="#L382">382</a><span class="lk">noncomputable</span> <span class="lk">def</span> sectorPow (θ : Fin m → ℝ) (a : n → ℂ) (E : Fin (m + 1) → Matrix n n ℂ) (z : ℂ) :</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    Matrix n n ℂ :=</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  powDiag a z * E (<span class="lk">if</span> h : ∃ k, z ∈ arc θ k <span class="lk">then</span> h.choose <span class="lk">else</span> 0)</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a></span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a><span class="lk">omit</span> [Fintype n] <span class="lk">in</span></span>
+<span class="ln" id="L387"><a id="sectorPow_eq"></a><a class="no" href="#L387">387</a><span class="lk">theorem</span> sectorPow_eq [Fintype n] {k : Fin (m + 1)} {z : ℂ} (h : z ∈ arc θ k) :</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    sectorPow θ a E z = powDiag a z * E k := <span class="lk">by</span></span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">have</span> h1 : ∃ k, z ∈ arc θ k := ⟨k, h⟩</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  <span class="lk">rw</span> [sectorPow, dite_eq_left h1, arc_unique h1.choose_spec h]</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a><span class="lc">/-- **Fuchsian behaviour from a growth condition.** Let `Ψ` have constant jumps `J k` on rays from</span></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a><span class="lc">the origin, and let the matrices `E k` be compatible with the jumps and with the exponents `a`. If</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a><span class="lc">`Ψ * (z ^ a * E k)⁻¹ = o(1 / z)` in each sector, then `Ψ = H * z ^ a * E k` near the origin, with</span></span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a><span class="lc">`H` entire. -/</span></span>
+<span class="ln" id="L396"><a id="exists_isFuchsian"></a><a class="no" href="#L396">396</a><span class="lk">theorem</span> exists_isFuchsian [NeZero m] (hθ : StrictMono θ) (hθ' : ∀ j, θ j ∈ Ioo (-π) π)</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    {D : JumpData n (Fin m)} (hD : ∀ j, D.ray j = Ray.ofAngle (θ j))</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    (hDJ : ∀ j z, D.jump j z = J j) (hJ : ∀ j, (J j).det = 1) (ha : ∑ i, a i = 0)</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    (hE0 : (E 0).det = 1) (hstep : ∀ j : Fin m, E j.succ = E j.castSucc * J j)</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    (hcl : E 0 = Matrix.diagonal (<span class="lk">fun</span> i ↦ exp (2 * π * I * a i)) * E (Fin.last m))</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    (hd : DifferentiableOn ℂ Ψ D.contourᶜ) (hj : D.HasJump Ψ)</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    (hdet : ∀ z ∈ D.contourᶜ, (Ψ z).det = 1)</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    (hw : ∀ k, (<span class="lk">fun</span> z ↦ Ψ z * (powDiag a z * E k)⁻¹) =o[𝓝[arc θ k ∩ {0}ᶜ] 0] <span class="lk">fun</span> z ↦ z⁻¹) :</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    ∃ H, IsFuchsian θ J a 0 Ψ H E ∧ Differentiable ℂ H := <span class="lk">by</span></span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">have</span> hθ'' : ∀ j, θ j ∈ Ioc (-π) π := <span class="lk">fun</span> j ↦ Ioo_subset_Ioc_self (hθ' j)</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">have</span> hdisj := disjoint_of_angles hθ hθ'' hD</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">have</span> hc := contour_compl_eq_offRays hθ'' hD</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">have</span> hb : D.basePoints = {0} := basePoints_of_angles hD</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> hpl := D.isPiecewiseLinear hdisj</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">have</span> h0Γ : (0 : ℂ) ∈ D.contour := hpl.subset (<span class="lk">by</span> <span class="lk">rw</span> [hb]; rfl)</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">have</span> hE : ∀ k, (E k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    intro k</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    induction k using Fin.induction <span class="lk">with</span></span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    | zero =&gt; <span class="lk">exact</span> hE0</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    | succ j ih =&gt; <span class="lk">rw</span> [hstep, Matrix.det_mul, ih, hJ, mul_one]</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">have</span> hdet' : ∀ z ∈ D.contourᶜ, (sectorPow θ a E z).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    intro z hz</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">rw</span> [hc] at hz</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    <span class="lk">obtain</span> ⟨k, hk⟩ := exists_mem_arc hθ <span class="lk">fun</span> j ↦ <span class="lk">by</span> <span class="lk">simpa</span> using hz.2 j</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    <span class="lk">rw</span> [sectorPow_eq hk, Matrix.det_mul, det_powDiag ha hz.1, hE, one_mul]</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">have</span> hd' : DifferentiableOn ℂ (sectorPow θ a E) D.contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    intro z hz</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    <span class="lk">rw</span> [hc] at hz</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    <span class="lk">obtain</span> ⟨L, F, hL, -, h1⟩ := IsFuchsian.exists_branch (Ψ := sectorPow θ a E) (H := <span class="lk">fun</span> _ ↦ 1)</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>      (a := a) hθ hθ'' hE hcl hz (.of_forall <span class="lk">fun</span> w k hk ↦ <span class="lk">by</span></span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>        <span class="lk">rw</span> [sub_zero] at hk ⊢; <span class="lk">rw</span> [sectorPow_eq hk, Matrix.one_mul])</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">refine</span> DifferentiableAt.differentiableWithinAt (DifferentiableAt.congr_of_eventuallyEq ?_ h1)</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    <span class="lk">refine</span> ((ModelRHP.differentiableWithinAt_matrix (s := univ) <span class="lk">fun</span> i j ↦ ?_).differentiableAt</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>      univ_mem).mul_const F</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    <span class="lk">simp</span> only [Matrix.one_mul, Matrix.diagonal_apply]</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    split_ifs</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    · <span class="lk">exact</span> (hL.differentiableAt.const_mul (a i)).cexp.differentiableWithinAt</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    · <span class="lk">exact</span> differentiableWithinAt_const _</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  <span class="lk">have</span> hj' : D.HasJump (sectorPow θ a E) := <span class="lk">by</span></span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    intro j z hz</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    <span class="lk">rw</span> [hD] at hz ⊢</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    <span class="lk">rw</span> [hDJ]</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">obtain</span> ⟨h0, harg⟩ := (Ray.mem_carrier_ofAngle (hθ'' j)).1 hz</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>    <span class="lk">have</span> hs : z ∈ slitPlane := mem_slitPlane_iff_arg.2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [harg]; <span class="lk">exact</span> (hθ' j).2.ne, h0⟩</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    <span class="lk">have</span> hcont : ContinuousAt (powDiag a) z := <span class="lk">by</span></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>      <span class="lk">refine</span> (ModelRHP.differentiableWithinAt_matrix (s := univ) <span class="lk">fun</span> i k ↦ ?_).differentiableAt</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>        univ_mem |&gt;.continuousAt</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>      <span class="lk">simp</span> only [powDiag, Matrix.diagonal_apply]</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>      split_ifs</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>      · <span class="lk">exact</span> (differentiableAt_id.cpow_const hs).differentiableWithinAt</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      · <span class="lk">exact</span> differentiableWithinAt_const _</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>    <span class="lk">have</span> harc : ∀ᶠ w <span class="lk">in</span> 𝓝 z, ∀ i, (i &lt; j → θ i &lt; arg w) ∧ (j &lt; i → arg w &lt; θ i) := <span class="lk">by</span></span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>      <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> i ↦ ?_</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>      rcases lt_trichotomy i j <span class="lk">with</span> h | h | h</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      · filter_upwards [(continuousAt_arg hs).eventually (lt_mem_nhds (harg ▸ hθ h))] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>        <span class="lk">exact</span> ⟨<span class="lk">fun</span> _ ↦ hw, <span class="lk">fun</span> h' ↦ absurd h (not_lt.2 h'.le)⟩</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>      · <span class="lk">exact</span> .of_forall <span class="lk">fun</span> w ↦ ⟨<span class="lk">fun</span> h' ↦ absurd h h'.ne, <span class="lk">fun</span> h' ↦ absurd h h'.ne'⟩</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      · filter_upwards [(continuousAt_arg hs).eventually (gt_mem_nhds (harg ▸ hθ h))] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>        <span class="lk">exact</span> ⟨<span class="lk">fun</span> h' ↦ absurd h (not_lt.2 h'.le), <span class="lk">fun</span> _ ↦ hw⟩</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    <span class="lk">refine</span> <span class="lk">fun</span> _ ↦ exists_boundaryValues (M := <span class="lk">fun</span> w ↦ powDiag a w * E j.castSucc)</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>      (M' := <span class="lk">fun</span> w ↦ powDiag a w * E j.succ) ?_ ?_</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>      ((hcont.mul continuousAt_const).tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      ((hcont.mul continuousAt_const).tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      (<span class="lk">by</span> <span class="lk">rw</span> [hstep, Matrix.mul_assoc])</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    · filter_upwards [Ray.eventually_right_ofAngle (hθ' j) one_pos hz, nhdsWithin_le_nhds harc]</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>        <span class="lk">with</span> w hw hw'</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>      <span class="lk">refine</span> sectorPow_eq <span class="lk">fun</span> i ↦ ⟨<span class="lk">fun</span> h ↦ (hw' i).1 (Fin.castSucc_lt_castSucc_iff.1 h), <span class="lk">fun</span> h ↦ ?_⟩</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>      rcases (Fin.castSucc_le_castSucc_iff.1 h).eq_or_lt <span class="lk">with</span> rfl | h</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>      · <span class="lk">exact</span> hw.2.2</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      · <span class="lk">exact</span> (hw' i).2 h</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    · filter_upwards [Ray.eventually_left_ofAngle (hθ' j) one_pos hz, nhdsWithin_le_nhds harc]</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>        <span class="lk">with</span> w hw hw'</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>      <span class="lk">refine</span> sectorPow_eq <span class="lk">fun</span> i ↦ ⟨<span class="lk">fun</span> h ↦ ?_, <span class="lk">fun</span> h ↦ (hw' i).2 (Fin.succ_le_castSucc_iff.1 h)⟩</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>      rcases (Fin.castSucc_lt_succ_iff.1 h).eq_or_lt <span class="lk">with</span> rfl | h</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>      · <span class="lk">exact</span> hw.2.1</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>      · <span class="lk">exact</span> (hw' i).1 h</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">have</span> hweak : (<span class="lk">fun</span> z ↦ Ψ z * (sectorPow θ a E z).adjugate) =o[𝓝[D.contourᶜ] 0]</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>      <span class="lk">fun</span> z ↦ (z - 0)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    <span class="lk">simp</span> only [sub_zero]</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>    <span class="lk">have</span> h1 : 𝓝[D.contourᶜ] (0 : ℂ) ≤ ⨆ k, 𝓝[arc θ k ∩ {0}ᶜ] 0 := <span class="lk">by</span></span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>      <span class="lk">rw</span> [← nhdsWithin_iUnion]</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>      <span class="lk">refine</span> nhdsWithin_mono _ <span class="lk">fun</span> z hz ↦ ?_</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>      <span class="lk">rw</span> [hc] at hz</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>      <span class="lk">obtain</span> ⟨k, hk⟩ := exists_mem_arc hθ <span class="lk">fun</span> j ↦ <span class="lk">by</span> <span class="lk">simpa</span> using hz.2 j</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      <span class="lk">exact</span> mem_iUnion.2 ⟨k, hk, hz.1⟩</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    <span class="lk">have</span> key : ∀ k, (<span class="lk">fun</span> z ↦ Ψ z * (sectorPow θ a E z).adjugate) =o[𝓝[arc θ k ∩ {0}ᶜ] 0]</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>        <span class="lk">fun</span> z ↦ z⁻¹ := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>      <span class="lk">refine</span> (hw k).congr' ?_ .rfl</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      <span class="lk">rw</span> [sectorPow_eq hz.1, Matrix.inv_def, Matrix.det_mul, det_powDiag ha hz.2, hE, one_mul,</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>        Ring.inverse_one, one_smul]</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>    <span class="lk">exact</span> IsLittleO.mono (isLittleO_iff.2 <span class="lk">fun</span> c hc ↦</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>      eventually_iSup.2 <span class="lk">fun</span> k ↦ isLittleO_iff.1 (key k) hc) h1</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  <span class="lk">have</span> : (𝓝[D.contourᶜ] (0 : ℂ)).NeBot := mem_closure_iff_nhdsWithin_neBot.1 (hpl.dense_compl 0)</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  <span class="lk">obtain</span> ⟨H, hH, hH'⟩ := exists_entire_mul_inv hdisj (<span class="lk">fun</span> j z ↦ <span class="lk">by</span> <span class="lk">rw</span> [hDJ, hJ]) hd hj hd' hj' hdet'</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>    (<span class="lk">fun</span> s hs ↦ <span class="lk">by</span></span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>      <span class="lk">obtain</span> rfl : s = 0 := <span class="lk">by</span> rwa [hb] at hs</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>      <span class="lk">exact</span> .of_isLittleO hweak)</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>  <span class="lk">refine</span> ⟨H, ⟨.of_forall <span class="lk">fun</span> z ↦ hH z, ?_, hE0, hstep, hcl, ?_⟩, hH⟩</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>  · <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z ↦ (H z).det) (𝓝[D.contourᶜ] 0) (𝓝 (H 0).det) :=</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>      ((ModelRHP.differentiable_det.comp hH).continuous.tendsto 0).mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    <span class="lk">refine</span> tendsto_nhds_unique h1 (tendsto_const_nhds.congr' ?_)</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    <span class="lk">rw</span> [hH' z hz, Matrix.det_mul, Matrix.det_nonsing_inv, hdet z hz, hdet' z hz]</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>    <span class="lk">simp</span></span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>  · filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz k hk</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>    <span class="lk">rw</span> [sub_zero] at hk ⊢</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>    <span class="lk">have</span> hzc : z ∈ D.contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>      <span class="lk">rw</span> [hc]</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>      <span class="lk">refine</span> ⟨hz, <span class="lk">fun</span> j ↦ ?_⟩</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>      <span class="lk">rw</span> [sub_zero]</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>      rcases lt_or_ge j.castSucc k <span class="lk">with</span> h | h</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>      · <span class="lk">exact</span> ((hk j).1 h).ne'</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>      · <span class="lk">exact</span> ((hk j).2 h).ne</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    <span class="lk">have</span> hu : IsUnit (sectorPow θ a E z).det := <span class="lk">by</span> <span class="lk">rw</span> [hdet' z hzc]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    <span class="lk">rw</span> [hH' z hzc, Matrix.mul_assoc, ← sectorPow_eq hk, Matrix.mul_assoc,</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>      Matrix.nonsing_inv_mul _ hu, Matrix.mul_one]</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a></span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a><span class="lk">end</span> Growth</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a></span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

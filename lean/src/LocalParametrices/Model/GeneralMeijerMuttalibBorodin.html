@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/GeneralMeijerMuttalibBorodin.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/GeneralMeijerMuttalibBorodin.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/GeneralMeijerMuttalibBorodin.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.GeneralMeijerTheorem</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.RingTheory.RootsOfUnity.Complex</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.RingTheory.Polynomial.Cyclotomic.Basic</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># Chapter 16: the Muttalib-Borodin case `θ = 1 / r`</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">For the parameters `(α, 0, -1 / r, …, -(r - 1) / r)`, the numbers `exp (-2 π i b j)`, `j ≥ 1`, are</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">all the `r`-th roots of unity. So `c 1 = … = c (r - 1) = 0`, and the jumps on the two rays have</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">just one entry off the diagonal.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">-/</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">open</span> Set Complex Polynomial</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">variable</span> {r : ℕ}</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">/-- The parameters `(α, 0, -1 / r, …, -(r - 1) / r)`. -/</span></span>
+<span class="ln" id="L25"><a id="muttalibBorodin"></a><a class="no" href="#L25">25</a><span class="lk">noncomputable</span> <span class="lk">def</span> muttalibBorodin (r : ℕ) (α : ℝ) : Fin (r + 1) → ℝ :=</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>  Fin.cons α <span class="lk">fun</span> i ↦ -((i : ℕ) / r)</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a id="isMeijerParam_muttalibBorodin"></a><a class="no" href="#L28">28</a><span class="lk">theorem</span> isMeijerParam_muttalibBorodin {α : ℝ} (hα : -1 &lt; α) :</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>    IsMeijerParam (muttalibBorodin r α) <span class="lk">where</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  lt j := <span class="lk">by</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    <span class="lk">refine</span> Fin.cases ?_ (<span class="lk">fun</span> i ↦ ?_) j</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    · <span class="lk">exact</span> lt_add_one _</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    · change -(((i : ℕ) : ℝ) / r) &lt; α + 1</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>      <span class="lk">have</span> : 0 ≤ ((i : ℕ) : ℝ) / r := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>      linarith</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  anti i j hi hij := <span class="lk">by</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    <span class="lk">obtain</span> ⟨i, rfl⟩ := Fin.exists_succ_eq.2 hi</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    <span class="lk">obtain</span> ⟨j, rfl⟩ := Fin.exists_succ_eq.2 (<span class="lk">fun</span> h ↦ hi (Fin.le_zero_iff.1 (h ▸ hij)))</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    change -(((j : ℕ) : ℝ) / r) ≤ -(((i : ℕ) : ℝ) / r)</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">have</span> h1 : ((i : ℕ) : ℝ) ≤ (j : ℕ) := <span class="lk">by</span> exact_mod_cast Fin.succ_le_succ_iff.1 hij</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    gcongr</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="prod_tailSet_muttalibBorodin"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> prod_tailSet_muttalibBorodin (hr : 0 &lt; r) (α : ℝ) :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    ∏ j ∈ tailSet r r, ((X : ℂ[X]) - C (exp (-(2 * π * I * muttalibBorodin r α j)))) =</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>      X ^ r - 1 := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">have</span> h1 := isPrimitiveRoot_exp r hr.ne'</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">have</span> h2 : tailSet r r = Finset.univ.map (Fin.succEmb r) := <span class="lk">by</span></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    ext j</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    <span class="lk">rw</span> [mem_tailSet, Finset.mem_map]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    constructor</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    · intro h</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      <span class="lk">obtain</span> ⟨i, hi⟩ := Fin.exists_succ_eq.2 (<span class="lk">fun</span> h0 : j = 0 ↦ <span class="lk">by</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>        <span class="lk">rw</span> [h0, Fin.val_zero] at h; omega)</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>      <span class="lk">exact</span> ⟨i, Finset.mem_univ _, hi⟩</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    · rintro ⟨i, -, rfl⟩</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      <span class="lk">rw</span> [Fin.coe_succEmb, Fin.val_succ]; omega</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">have</span> h3 : ∀ i : Fin r, exp (-(2 * π * I * muttalibBorodin r α i.succ)) =</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>      exp (2 * π * I / r) ^ (i : ℕ) := <span class="lk">by</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    intro i</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">rw</span> [← exp_natCast_mul]</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    congr 1</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    change -(2 * π * I * ((-(((i : ℕ) : ℝ) / r) : ℝ) : ℂ)) = _</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    push_cast; ring</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">rw</span> [h2, Finset.prod_map]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">simp</span> only [Fin.coe_succEmb, h3]</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> h4 := h1.nthRoots_eq (one_pow r)</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">rw</span> [Fin.prod_univ_eq_prod_range (<span class="lk">fun</span> i ↦ (X : ℂ[X]) - C (exp (2 * π * I / r) ^ i)) r,</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    X_pow_sub_one_eq_prod hr h1, nthRootsFinset, ← Multiset.toFinset_eq h1.nthRoots_one_nodup,</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    Finset.prod_mk]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  change _ = ((nthRoots r (1 : ℂ)).map <span class="lk">fun</span> ζ ↦ X - C ζ).prod</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">rw</span> [h4, Multiset.map_map]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">simp</span> only [Function.comp_def, mul_one]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  rfl</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a></span>
+<span class="ln" id="L75"><a id="expEsymm_muttalibBorodin"></a><a class="no" href="#L75">75</a><span class="lk">theorem</span> expEsymm_muttalibBorodin (hr : 0 &lt; r) (α : ℝ) {k : ℕ} (hk : k ≤ r) :</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    (-1) ^ k * expEsymm (muttalibBorodin r α) (tailSet r r) k =</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      (X ^ r - 1 : ℂ[X]).coeff (r - k) := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">have</span> h1 : Multiset.card ((tailSet r r).val.map</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>      <span class="lk">fun</span> j ↦ exp (-(2 * π * I * muttalibBorodin r α j))) = r := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">rw</span> [Multiset.card_map]; <span class="lk">exact</span> card_tailSet (Nat.le_succ r)</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">have</span> h2 := Multiset.prod_X_sub_C_coeff ((tailSet r r).val.map</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    <span class="lk">fun</span> j ↦ exp (-(2 * π * I * muttalibBorodin r α j))) (k := r - k) (<span class="lk">by</span> <span class="lk">rw</span> [h1]; omega)</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">rw</span> [h1, Nat.sub_sub_self hk, Multiset.map_map] at h2</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">rw</span> [← prod_tailSet_muttalibBorodin hr α]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">exact</span> h2.symm</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a><span class="lc">/-- The intermediate coefficients vanish. -/</span></span>
+<span class="ln" id="L88"><a id="meijerRho_muttalibBorodin"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> meijerRho_muttalibBorodin (α : ℝ) {k : ℕ} (h0 : 0 &lt; k) (hk : k &lt; r) :</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    meijerRho (muttalibBorodin r α) k r = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> h1 := expEsymm_muttalibBorodin (h0.trans hk) α hk.le</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">rw</span> [coeff_sub, coeff_X_pow, coeff_one, ite_eq_right (<span class="lk">by</span> omega), ite_eq_right (<span class="lk">by</span> omega),</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    sub_zero] at h1</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">rw</span> [meijerRho, mul_right_comm ((-1) ^ k), h1, zero_mul, zero_mul]</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a></span>
+<span class="ln" id="L95"><a id="meijerShift_muttalibBorodin"></a><a class="no" href="#L95">95</a><span class="lk">theorem</span> meijerShift_muttalibBorodin (hr : 0 &lt; r) (α : ℝ) :</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    meijerShift (muttalibBorodin r α) = (α - r + 1 / 2) / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">have</span> hr' : (r : ℝ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hr.ne'</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">have</span> h1 : ∑ j, muttalibBorodin r α j = α - (r - 1) / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">rw</span> [Fin.sum_univ_succ]</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    change α + ∑ i : Fin r, -(((i : ℕ) : ℝ) / r) = _</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    <span class="lk">rw</span> [Fin.sum_univ_eq_sum_range (<span class="lk">fun</span> i ↦ -((i : ℝ) / r)) r]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">have</span> h2 : ∀ n : ℕ, ∑ i ∈ Finset.range n, -((i : ℝ) / r) = -(n * (n - 1) / 2 / r) := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      intro n</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      induction n <span class="lk">with</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>      | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>      | succ n ih =&gt; <span class="lk">rw</span> [Finset.sum_range_succ, ih]; push_cast; field_simp; ring</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    <span class="lk">rw</span> [h2]; field_simp; ring</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">rw</span> [meijerShift, meijerGamma, h1]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">simp</span> only [Fintype.card_fin]</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  push_cast</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  congr 1</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  ring</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a><span class="lc">/-- The number `c 0 / c r = exp (i π (3 - 2 r α) / (r + 1))`. -/</span></span>
+<span class="ln" id="L115"><a id="meijerRho_ratio_muttalibBorodin"></a><a class="no" href="#L115">115</a><span class="lk">theorem</span> meijerRho_ratio_muttalibBorodin (hr : 0 &lt; r) (α : ℝ) :</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    meijerRho (muttalibBorodin r α) 0 r = exp (I * π * (3 - 2 * r * α) / (r + 1)) *</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>      meijerRho (muttalibBorodin r α) r r := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> hq : (r + 1 : ℂ) ≠ 0 := natCast_add_one_ne_zero' r</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> h0 := expEsymm_muttalibBorodin hr α (Nat.zero_le r)</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> h1 := expEsymm_muttalibBorodin hr α le_rfl</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">rw</span> [coeff_sub, coeff_X_pow, coeff_one, Nat.sub_zero, ite_eq_left rfl, ite_eq_right hr.ne',</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    sub_zero] at h0</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">rw</span> [coeff_sub, coeff_X_pow, coeff_one, Nat.sub_self, ite_eq_right hr.ne, ite_eq_left rfl,</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    zero_sub] at h1</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> h2 : exp (I * π * (2 * (0 : ℕ) - r) * meijerShift (muttalibBorodin r α)) =</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>      -(exp (I * π * (3 - 2 * r * α) / (r + 1)) *</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>        exp (I * π * (2 * r - r) * meijerShift (muttalibBorodin r α))) := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">have</span> h3 : exp (r * (2 * π * I) + -(2 * (2 * π * I)) + π * I) = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>      <span class="lk">rw</span> [exp_add, exp_add, exp_neg, exp_natCast_mul, exp_two_pi_mul_I, one_pow, exp_pi_mul_I]</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      <span class="lk">have</span> := (exp_natCast_mul 2 (2 * π * I))</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      <span class="lk">rw</span> [exp_two_pi_mul_I, one_pow] at this</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      push_cast at this</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      <span class="lk">rw</span> [this]; norm_num</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">rw</span> [← neg_one_mul, ← h3, ← exp_add, ← exp_add, meijerShift_muttalibBorodin hr]</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    congr 1</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    push_cast</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    field_simp</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    ring</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">rw</span> [meijerRho, meijerRho, h2]</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  generalize exp (I * π * ∑ j ∈ tailSet r r, (muttalibBorodin r α j : ℂ)) = E</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  linear_combination (-(E * (exp (I * π * (3 - 2 * r * α) / (r + 1)) *</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    exp (I * π * (2 * r - r) * meijerShift (muttalibBorodin r α))))) * (h0 + h1)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a><span class="lc">/-- **The jump on the ray of angle `φ`** in the Muttalib-Borodin case. -/</span></span>
+<span class="ln" id="L145"><a id="meijerJ1_muttalibBorodin"></a><a class="no" href="#L145">145</a><span class="lk">theorem</span> meijerJ1_muttalibBorodin (hr : 0 &lt; r) (α : ℝ) : meijerJ1 (muttalibBorodin r α) =</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    1 + Matrix.single 0 (Fin.last r) (exp (I * π * (3 - 2 * r * α) / (r + 1))) := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> hne := meijerRho_self_ne_zero (muttalibBorodin r α) le_rfl</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> hl : (0 : Fin (r + 1)) ≠ Fin.last r := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">have</span> := congrArg Fin.val h; <span class="lk">rw</span> [Fin.val_zero, Fin.val_last] at this; omega</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  ext i j</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">rw</span> [meijerJ1, Matrix.of_apply, Matrix.add_apply, Matrix.one_apply, Matrix.single_apply]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  by_cases hj : j = Fin.last r</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  · subst hj</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">rw</span> [ite_eq_left rfl]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    by_cases hi : i = 0</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    · subst hi</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      <span class="lk">rw</span> [ite_eq_right hl, ite_eq_left ⟨rfl, rfl⟩, zero_add, Fin.val_zero,</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>        meijerRho_ratio_muttalibBorodin hr, mul_div_assoc, div_self hne, mul_one]</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">fun</span> h : 0 = i ∧ _ ↦ hi h.1.symm), add_zero]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>      by_cases hi' : i = Fin.last r</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      · <span class="lk">rw</span> [hi', ite_eq_left rfl, Fin.val_last, div_self hne]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      · <span class="lk">rw</span> [ite_eq_right hi', meijerRho_muttalibBorodin α (Fin.pos_iff_ne_zero.2 hi)</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>          (Fin.val_lt_last hi'), zero_div]</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  · <span class="lk">rw</span> [ite_eq_right hj, ite_eq_right (<span class="lk">fun</span> h : _ ∧ Fin.last r = j ↦ hj h.2.symm), add_zero]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">/-- **The jump on the ray of angle `-φ`** in the Muttalib-Borodin case. -/</span></span>
+<span class="ln" id="L167"><a id="meijerJ3_muttalibBorodin"></a><a class="no" href="#L167">167</a><span class="lk">theorem</span> meijerJ3_muttalibBorodin (hr : 0 &lt; r) (α : ℝ) : meijerJ3 (muttalibBorodin r α) =</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    1 - Matrix.single (Fin.last r) 0 (exp (-(I * π * (3 - 2 * r * α) / (r + 1)))) := <span class="lk">by</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> hne := meijerRho_self_ne_zero (muttalibBorodin r α) le_rfl</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> hl : (0 : Fin (r + 1)) ≠ Fin.last r := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">have</span> := congrArg Fin.val h; <span class="lk">rw</span> [Fin.val_zero, Fin.val_last] at this; omega</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  ext i j</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">rw</span> [meijerJ3, Matrix.of_apply, Matrix.sub_apply, Matrix.one_apply, Matrix.single_apply]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  by_cases hj : j = 0</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  · subst hj</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [ite_eq_left rfl]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    by_cases hi : i = 0</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    · subst hi</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      <span class="lk">rw</span> [ite_eq_left rfl, ite_eq_left rfl, ite_eq_right (<span class="lk">fun</span> h : _ ∧ _ ↦ hl h.1.symm), sub_zero]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    · <span class="lk">rw</span> [ite_eq_right hi, ite_eq_right hi, zero_sub]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      congr 1</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      by_cases hi' : i = Fin.last r</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>      · subst hi'</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>        <span class="lk">rw</span> [ite_eq_left ⟨rfl, rfl⟩, meijerRho_ratio_muttalibBorodin hr, Fin.val_last, exp_neg]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>        field_simp</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      · <span class="lk">rw</span> [ite_eq_right (<span class="lk">fun</span> h : _ ∧ _ ↦ hi' h.1.symm),</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>          meijerRho_muttalibBorodin α (Fin.pos_iff_ne_zero.2 hi) (Fin.val_lt_last hi'), zero_div]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  · <span class="lk">rw</span> [ite_eq_right hj, ite_eq_right (<span class="lk">fun</span> h : _ ∧ 0 = j ↦ hj h.2.symm), sub_zero]</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

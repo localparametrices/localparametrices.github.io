@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveISymmetry.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveISymmetry.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveISymmetry.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveILax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.SqrtSymmetry</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Symmetries of the Painlevé I model problem</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `pi_schwarz`: if `s` and `s₀` are real, `s₁ = conj s₋₁` and `s₂ = conj s₋₂`, then</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">  `σ₃ conj (Ψ (conj ζ)) σ₃ = Ψ ζ`. Hence `a₁`, `H`, `y` are real (`pi_real`).</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `isReal_ofKapaev`: the reality condition in the symmetric coordinates.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `isReal_tritronquee_iff`: among the five tritronquée points only the first one is real.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">-/</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">variable</span> {q : PIStokes} {s : ℂ}</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">/-- The reality condition on the Stokes multipliers. -/</span></span>
+<span class="ln" id="L25"><a id="PIStokes.IsReal"></a><a class="no" href="#L25">25</a><span class="lk">def</span> PIStokes.IsReal (q : PIStokes) : Prop :=</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>  conj q.s₀ = q.s₀ ∧ q.s₁ = conj q.t₁ ∧ q.s₂ = conj q.t₂</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- The reality condition in the symmetric coordinates. -/</span></span>
+<span class="ln" id="L29"><a id="isReal_ofKapaev"></a><a class="no" href="#L29">29</a><span class="lk">theorem</span> isReal_ofKapaev {c : Fin 5 → ℂ} :</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>    (PIStokes.ofKapaev c).IsReal ↔ conj (c 0) = -c 0 ∧ c 1 = -conj (c 4) ∧ c 2 = -conj (c 3) := <span class="lk">by</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  <span class="lk">simp</span> only [PIStokes.IsReal, PIStokes.ofKapaev, map_mul, map_neg, conj_I, neg_neg]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  <span class="lk">refine</span> and_congr ?_ (and_congr ?_ ?_)</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>  · constructor</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    · intro h; <span class="lk">exact</span> mul_left_cancel₀ I_ne_zero (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    · intro h; <span class="lk">rw</span> [h]; ring</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  · constructor</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    · intro h; <span class="lk">exact</span> mul_left_cancel₀ I_ne_zero (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    · intro h; <span class="lk">rw</span> [h]; ring</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  · constructor</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    · intro h; <span class="lk">exact</span> mul_left_cancel₀ I_ne_zero (<span class="lk">by</span> linear_combination -h)</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    · intro h; <span class="lk">rw</span> [h]; ring</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">/-- Among the tritronquée points only the first one is real. -/</span></span>
+<span class="ln" id="L44"><a id="isReal_tritronquee_iff"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> isReal_tritronquee_iff (r : Fin 5) :</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    (PIStokes.ofKapaev (tritronquee r)).IsReal ↔ r = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">have</span> h : ¬ (0 : ℂ) = I := I_ne_zero.symm</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">rw</span> [isReal_ofKapaev]</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  fin_cases r &lt;;&gt; <span class="lk">simp</span> [tritronquee, h]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lc">/-- The reflection of the six rays. -/</span></span>
+<span class="ln" id="L51"><a id="piRefl"></a><a class="no" href="#L51">51</a><span class="lk">def</span> piRefl : Fin 6 → Fin 6 := ![4, 3, 2, 1, 0, 5]</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a></span>
+<span class="ln" id="L53"><a id="pi_isSqrtReflection"></a><a class="no" href="#L53">53</a><span class="lk">theorem</span> pi_isSqrtReflection (h : q.IsReal) : IsSqrtReflection piAngle (piJump q) piRefl <span class="lk">where</span></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  angle j := <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [piAngle, piRefl]</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  last := rfl</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  jump k := <span class="lk">by</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    <span class="lk">obtain</span> ⟨h0, h1, h2⟩ := h</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">have</span> h1' : conj q.s₁ = q.t₁ := <span class="lk">by</span> <span class="lk">rw</span> [h1, conj_conj]</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">have</span> h2' : conj q.s₂ = q.t₂ := <span class="lk">by</span> <span class="lk">rw</span> [h2, conj_conj]</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    fin_cases k</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    · change pauli₃ * (!![1, q.s₂; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ *</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>        !![1, q.t₂; 0, 1] = 1</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      <span class="lk">rw</span> [pauli₃_map_conj, Matrix.mul_fin_two, Matrix.one_fin_two]; <span class="lk">simp</span> [h2']</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    · change pauli₃ * (!![1, 0; q.s₁, 1] : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ *</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>        !![1, 0; q.t₁, 1] = 1</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      <span class="lk">rw</span> [pauli₃_map_conj, Matrix.mul_fin_two, Matrix.one_fin_two]; <span class="lk">simp</span> [h1']</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    · change pauli₃ * (!![1, q.s₀; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ *</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>        !![1, q.s₀; 0, 1] = 1</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      <span class="lk">rw</span> [pauli₃_map_conj, Matrix.mul_fin_two, Matrix.one_fin_two]; <span class="lk">simp</span> [h0]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    · change pauli₃ * (!![1, 0; q.t₁, 1] : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ *</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>        !![1, 0; q.s₁, 1] = 1</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>      <span class="lk">rw</span> [pauli₃_map_conj, Matrix.mul_fin_two, Matrix.one_fin_two]; <span class="lk">simp</span> [h1]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    · change pauli₃ * (!![1, q.t₂; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ *</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>        !![1, q.s₂; 0, 1] = 1</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>      <span class="lk">rw</span> [pauli₃_map_conj, Matrix.mul_fin_two, Matrix.one_fin_two]; <span class="lk">simp</span> [h2]</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    · change pauli₃ * (!![0, -1; 1, 0] : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ *</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>        !![0, -1; 1, 0] = 1</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>      <span class="lk">rw</span> [pauli₃_map_conj, Matrix.mul_fin_two, Matrix.one_fin_two]; <span class="lk">simp</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a id="conj_piPoly"></a><a class="no" href="#L81">81</a><span class="lk">theorem</span> conj_piPoly (hs : conj s = s) (z : ℂ) : conj (piPoly s (conj z)) = piPoly s z := <span class="lk">by</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">simp</span> [piPoly, hs, map_ofNat]</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a><span class="lc">/-- **Schwarz symmetry.** -/</span></span>
+<span class="ln" id="L85"><a id="pi_schwarz"></a><a class="no" href="#L85">85</a><span class="lk">theorem</span> pi_schwarz (hq : q.IsCyclic) (h : q.IsReal) (hs : conj s = s)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (hΨ : (piRHP q s).IsSolution Ψ) {ζ : ℂ}</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    (hζ : ζ ∈ (piRHP q s).contourᶜ) : pauli₃ * (Ψ (conj ζ)).map conj * pauli₃ = Ψ ζ :=</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  sqrt_schwarz (pi_isSqrtData hq) (pi_isSqrtReflection h) (conj_piPoly hs) hΨ hζ</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a><span class="lc">/-- **Reality**: for real `s`, the functions `a₁`, `H`, `y` are real and `b₁`, `c₁` are</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lc">imaginary. -/</span></span>
+<span class="ln" id="L92"><a id="pi_real"></a><a class="no" href="#L92">92</a><span class="lk">theorem</span> pi_real (hq : q.IsCyclic) (h : q.IsReal) (hs : conj s = s) {U : Set ℂ}</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    (hf : IsPIFamily q U Ψ C) (hU : IsOpen U) (hsU : s ∈ U) :</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    conj (sqrtA C s) = sqrtA C s ∧ conj (sqrtH C s) = sqrtH C s ∧ conj (piY C s) = piY C s ∧</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>      conj (C 1 s 0 1) = -C 1 s 0 1 ∧ conj (C 1 s 1 0) = -C 1 s 1 0 := <span class="lk">by</span></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">obtain</span> ⟨h1, h2, h3, h4⟩ := sqrt_real (pi_isSqrtData hq) (pi_isSqrtReflection h) (conj_piPoly hs)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    hf hU hsU (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> ⟨h1, h2, ?_, h3, h4⟩</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">rw</span> [piY_eq hq hf hU hsU]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">simp</span> [h1, h2, map_ofNat]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

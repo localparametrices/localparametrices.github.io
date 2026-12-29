@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HardEdgePainleve.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HardEdgePainleve.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HardEdgePainleve.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.HardEdgeAlgebra</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.TacnodePainleve</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The hard-edge tacnode problem and the inhomogeneous Painlevé II equation</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">We take the symmetric case `r₁ = r₂ = 1`, `s₁ = s₂ = s` and move `(s, τ)` along a curve. With</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`K = 2^(1/3)` put `σ = K² (2 s - τ²)`, `q = K d` and `p = K² ((c + τ) d - b)`, where</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`(Ψ₁)₁₂ = b`, `(Ψ₁)₁₃ = i c` and `(Ψ₁)₁₄ = i d`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `htac_coeff_neg`: `S_J Ψ_k S_J = (-1)^k Ψ_k`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsHtacFamily.coeff_one_eq`: the form of `Ψ₁`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsHtacFamily.lax_z_symm`, `IsHtacFamily.lax_t_symm`: the Lax pair with explicit matrices.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsHtacFamily.hasDerivAt_htacq`, `hasDerivAt_htacp`: `q̇ = σ̇ p` and `ṗ = σ̇ (σ q + 2 q³ - ν)`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `IsHtacFamily.painleveII`: `q̈ = σ q + 2 q³ - ν` when `σ` is the coordinate on the curve.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `IsHtacFamily.entries`: the entries of `Ψ₁` in terms of `q` and `p`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">Which solution of Painlevé II this is (the Hastings-McLeod solution) is not proved here.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">-/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- `K = 2^(1/3)`. -/</span></span>
+<span class="ln" id="L31"><a id="htacK"></a><a class="no" href="#L31">31</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacK : ℝ := 2 ^ (1 / 3 : ℝ)</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a id="htacK_pos"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> htacK_pos : 0 &lt; htacK := Real.rpow_pos_of_pos two_pos _</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a id="htacK_pow"></a><a class="no" href="#L35">35</a><span class="lk">theorem</span> htacK_pow : (htacK : ℂ) ^ 3 = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">have</span> h : htacK ^ 3 = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    <span class="lk">rw</span> [htacK, ← Real.rpow_natCast _ 3, ← Real.rpow_mul two_pos.le,</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>      <span class="lk">show</span> (1 / 3 : ℝ) * (3 : ℕ) = 1 <span class="lk">by</span> norm_num, Real.rpow_one]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  exact_mod_cast h</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lc">/-- `σ = 2^(2/3) (2 s - τ²)`. -/</span></span>
+<span class="ln" id="L42"><a id="htacσ"></a><a class="no" href="#L42">42</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacσ (s τ : ℂ → ℂ) (t : ℂ) : ℂ := (htacK : ℂ) ^ 2 * (2 * s t - τ t ^ 2)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a><span class="lc">/-- The derivative of `σ` along the curve. -/</span></span>
+<span class="ln" id="L45"><a id="htacσ&#x27;"></a><a class="no" href="#L45">45</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacσ' (τ g g₃ : ℂ → ℂ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  2 * (htacK : ℂ) ^ 2 * (g t - τ t * g₃ t)</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lc">/-- `q = 2^(1/3) d`. -/</span></span>
+<span class="ln" id="L49"><a id="htacq"></a><a class="no" href="#L49">49</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacq (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ := htacK * tacd C t</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- `p = 2^(2/3) ((c + τ) d - b)`. -/</span></span>
+<span class="ln" id="L52"><a id="htacp"></a><a class="no" href="#L52">52</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacp (τ : ℂ → ℂ) (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  (htacK : ℂ) ^ 2 * ((tacc C t + τ t) * tacd C t - C 1 t 0 1)</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a><span class="lk">variable</span> {φ₁ φ₂ : ℝ} {ν c : ℂ} {A : Matrix (Fin 4) (Fin 4) ℂ} {s τ g g₃ : ℂ → ℂ} {t : ℂ}</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  {C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a id="IsTacCurve.hasDerivAt_htacσ"></a><a class="no" href="#L59">59</a><span class="lk">theorem</span> IsTacCurve.hasDerivAt_htacσ (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (t : ℂ) :</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    HasDerivAt (htacσ s τ) (htacσ' τ g g₃ t) t := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">refine</span> ((((hD.hasDerivAt₁ t).const_mul 2).sub ((hD.hasDerivAt₃ t).pow 2)).const_mul</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    ((htacK : ℂ) ^ 2)).congr_deriv ?_</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">simp</span> only [htacσ']</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  push_cast</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  ring</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a id="htacRHP_rightFactor_neg"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> htacRHP_rightFactor_neg {r : ℝ} {s l : ℂ} (z : ℂ) :</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    (htacRHP φ₁ φ₂ r r ν c A s s l).rightFactor z =</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>      tacSJ * (htacRHP φ₁ φ₂ r r ν c A s s l).rightFactor (-z) * tacSJ := <span class="lk">by</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">simp</span> only [htacRHP]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">exact</span> tacGauge_neg z</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a id="tendsto_neg_infinity_htac"></a><a class="no" href="#L73">73</a><span class="lk">theorem</span> tendsto_neg_infinity_htac :</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (cobounded ℂ ⊓ 𝓟 (htacData φ₁ φ₂ ν).contourᶜ)</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      (cobounded ℂ ⊓ 𝓟 (htacData φ₁ φ₂ ν).contourᶜ) :=</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  tendsto_neg_cobounded.inf (tendsto_principal_principal.2 <span class="lk">fun</span> _ hz ↦ htac_neg_mem hz)</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a><span class="lc">/-- **Parity of the expansion**: `S_J Ψ_k S_J = (-1)^k Ψ_k`. -/</span></span>
+<span class="ln" id="L79"><a id="htac_coeff_neg"></a><a class="no" href="#L79">79</a><span class="lk">theorem</span> htac_coeff_neg (hφ : IsTacAngles φ₁ φ₂) (hA : IsHtacConn ν c A) {r : ℝ} {s l : ℂ}</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ} {C : ℕ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    (hΨ : (htacRHP φ₁ φ₂ r r ν c A s s l).IsSolution Ψ)</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    (hC : HasExpansion (cobounded ℂ ⊓ 𝓟 (htacData φ₁ φ₂ ν).contourᶜ) N C</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>      <span class="lk">fun</span> z ↦ Ψ z * ((htacRHP φ₁ φ₂ r r ν c A s s l).rightFactor z)⁻¹) :</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    ∀ k &lt; N, tacSJ * C k * tacSJ = (-1 : ℂ) ^ k • C k := <span class="lk">by</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> := ((htacData φ₁ φ₂ ν).isPiecewiseLinear hφ.sector.disjoint).neBot_infinity</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> hinv : (tacSJ)⁻¹ = tacSJ := Matrix.inv_eq_right_inv tacSJ_mul_self</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> h1 := hC.comp_neg tendsto_neg_infinity_htac</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">have</span> h2 := (hC.const_mul tacSJ).mul_const tacSJ</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">refine</span> HasExpansion.unique inf_le_left (h2.congr ?_ <span class="lk">fun</span> _ _ ↦ rfl) h1</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">have</span> h5 := htac_unique hφ hA.det (htac_isSolution_neg hφ hA hΨ) hΨ hz</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  beta_reduce at h5</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">rw</span> [← h5, htacRHP_rightFactor_neg z, Matrix.mul_inv_rev, Matrix.mul_inv_rev, hinv]</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  generalize ((htacRHP φ₁ φ₂ r r ν c A s s l).rightFactor (-z))⁻¹ = F</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">simp</span> only [Matrix.mul_assoc, tacSJ_mul_self, Matrix.mul_one]</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">simp</span> only [← Matrix.mul_assoc, tacSJ_mul_self, Matrix.one_mul]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a><span class="lc">/-- A matrix which is odd for the conjugation by `S_J`. -/</span></span>
+<span class="ln" id="L100"><a id="eq_htacMmat"></a><a class="no" href="#L100">100</a><span class="lk">theorem</span> eq_htacMmat {M : Matrix (Fin 4) (Fin 4) ℂ} (h : tacSJ * M * tacSJ = (-1 : ℂ) ^ 1 • M) :</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    M = htacMmat (M 0 0) (M 0 1) (-I * M 0 2) (-I * M 0 3) (-I * M 2 0) (-I * M 2 1) (M 3 3)</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>      (M 2 3) := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">have</span> H : ∀ i j, (tacSJ * M * tacSJ) i j = ((-1 : ℂ) ^ 1 • M) i j := <span class="lk">fun</span> i j ↦ <span class="lk">by</span> <span class="lk">rw</span> [h]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> h1 := H 0 0</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">have</span> h2 := H 0 1</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h3 := H 0 2</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> h4 := H 0 3</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">have</span> h5 := H 2 0</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">have</span> h6 := H 2 1</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> h7 := H 2 2</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">have</span> h8 := H 2 3</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">simp</span> [tacSJ, Matrix.mul_apply, Fin.sum_univ_four, Matrix.vecMul,</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    dotProduct] at h1 h2 h3 h4 h5 h6 h7 h8</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  ext i j</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [htacMmat, ← mul_assoc] &lt;;&gt; first</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    | linear_combination h1</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    | linear_combination -h1</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    | linear_combination h2</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    | linear_combination -h2</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    | linear_combination h3</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    | linear_combination -h3</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    | linear_combination h4</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    | linear_combination -h4</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    | linear_combination h5</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    | linear_combination -h5</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    | linear_combination h6</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    | linear_combination -h6</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    | linear_combination h7</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    | linear_combination -h7</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    | linear_combination h8</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a><span class="lk">namespace</span> IsHtacFamily</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a><span class="lc">/-- The residue at the origin along the family. -/</span></span>
+<span class="ln" id="L135"><a id="residue_symm"></a><a class="no" href="#L135">135</a><span class="lk">theorem</span> residue_symm (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U N Ψ C)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    (<span class="lk">fun</span> z ↦ deriv (Ψ t) z * (Ψ t z)⁻¹ - z⁻¹ • (ν • tacSJ))</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      =O[𝓝[(htacData φ₁ φ₂ ν).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  htac_residue_symm hD.angles hA hν (h.isSolution t ht)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a><span class="lc">/-- `Ψ₁` and its relations. -/</span></span>
+<span class="ln" id="L143"><a id="coeff_one_eq"></a><a class="no" href="#L143">143</a><span class="lk">theorem</span> coeff_one_eq (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    ∃ a e f h' g' : ℂ, C 1 t = htacMmat a (C 1 t 0 1) (tacc C t) (tacd C t) e f g' h' ∧</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      g' = -a - tacc C t ^ 2 + tacd C t ^ 2 + s t ∧ h' = C 1 t 0 1 - 2 * τ t * tacd C t ∧</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      f = -2 * C 1 t 0 1 * tacc C t + tacc C t ^ 2 * tacd C t + 2 * τ t * tacc C t * tacd C t +</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>        2 * τ t ^ 2 * tacd C t - tacd C t ^ 3 - 2 * s t * tacd C t + ν := <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> h1 := eq_htacMmat (htac_coeff_neg hD.angles hA (h.isSolution t ht)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    (h.expansion t ht).hasExpansion 1 (<span class="lk">by</span> omega))</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h2 := h.coeff_two hD hA.det ht (h.residue_symm hD hA hν ht)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">refine</span> ⟨_, _, _, _, _, h1, ?_⟩</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">rw</span> [tacU₀, tacA] at h2</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">simp</span> only [ofReal_one] at h2</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">rw</span> [h1] at h2</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">exact</span> htac_algebra h2</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a></span>
+<span class="ln" id="L159"><a id="tacU₀_eq"></a><a class="no" href="#L159">159</a><span class="lk">theorem</span> tacU₀_eq (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    tacU₀ 1 1 s s τ C t = htacUmat (s t) (τ t) (C 1 t 0 1) (tacc C t) (tacd C t) := <span class="lk">by</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">obtain</span> ⟨a, e, f, h', g', h1, h2, h3, -⟩ := h.coeff_one_eq hD hA hν ht</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">rw</span> [tacU₀, tacA, h1]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">simp</span> only [ofReal_one]</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">exact</span> htacU_eq h2 h3</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a><span class="lc">/-- **The equation in `ζ`** with the matrix of the literature. -/</span></span>
+<span class="ln" id="L169"><a id="lax_z_symm"></a><a class="no" href="#L169">169</a><span class="lk">theorem</span> lax_z_symm (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    ∀ z ∈ (htacData φ₁ φ₂ ν).contourᶜ, HasDerivAt (Ψ t) ((z • tacL 1 1 +</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>      htacUmat (s t) (τ t) (C 1 t 0 1) (tacc C t) (tacd C t) + z⁻¹ • (ν • tacSJ)) * Ψ t z) z := <span class="lk">by</span></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">rw</span> [← h.tacU₀_eq hD hA hν ht]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">exact</span> lax_z (N := N + 1) h hD hA.det ht (h.residue_symm hD hA hν ht)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a><span class="lc">/-- The constant term of the equation in `t`. -/</span></span>
+<span class="ln" id="L178"><a id="tacV₀_eq"></a><a class="no" href="#L178">178</a><span class="lk">theorem</span> tacV₀_eq (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    tacV₀ 1 1 g g g₃ C t = g t • htacVmat (s t) (τ t) (tacc C t) (tacd C t) +</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      g₃ t • htacWmat (C 1 t 0 1) (tacd C t) (-I * C 1 t 2 1)</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        (C 1 t 0 1 - 2 * τ t * tacd C t) := <span class="lk">by</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">obtain</span> ⟨a, e, f, h', g', h1, h2, h3, -⟩ := h.coeff_one_eq hD hA hν ht</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">have</span> h4 : -I * C 1 t 2 1 = f := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">rw</span> [h1]; <span class="lk">simp</span> [htacMmat, ← mul_assoc]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">rw</span> [tacV₀, tacB, h4, ← h3]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  conv_lhs =&gt; <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">simp</span> only [ofReal_one]</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">exact</span> htacV_eq h2 h3 _ _</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a><span class="lc">/-- **The equation in `t`** with the matrices of the literature: along `s` (`g = 1`, `g₃ = 0`) and</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a><span class="lc">along `τ` (`g = 0`, `g₃ = 1`). -/</span></span>
+<span class="ln" id="L194"><a id="lax_t_symm"></a><a class="no" href="#L194">194</a><span class="lk">theorem</span> lax_t_symm (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    ∀ z ∈ (htacData φ₁ φ₂ ν).contourᶜ, HasDerivAt (<span class="lk">fun</span> t ↦ Ψ t z)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>      ((z • tacPL (g t) (g t) (g₃ t) +</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>        (g t • htacVmat (s t) (τ t) (tacc C t) (tacd C t) +</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>          g₃ t • htacWmat (C 1 t 0 1) (tacd C t) (-I * C 1 t 2 1)</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>            (C 1 t 0 1 - 2 * τ t * tacd C t))) * Ψ t z) t := <span class="lk">by</span></span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">have</span> h1 : tacB 1 1 g g g₃ t = tacPL (g t) (g t) (g₃ t) := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">rw</span> [tacB]; congr 1; push_cast; ring</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">rw</span> [← h.tacV₀_eq hD hA hν ht, ← h1]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">exact</span> lax_t (N := N + 1) h hD hA.det ht</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a><span class="lc">/-- The derivatives of three entries of the matrix of the equation in `ζ`. -/</span></span>
+<span class="ln" id="L208"><a id="hasDerivAt_entries"></a><a class="no" href="#L208">208</a><span class="lk">theorem</span> hasDerivAt_entries (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) {X : ℂ}</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    (hX : X = (tacc C t + τ t) * tacd C t - C 1 t 0 1) :</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    HasDerivAt (tacd C) (4 * (g t - τ t * g₃ t) * X) t ∧</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    HasDerivAt (tacc C) (4 * (g t - τ t * g₃ t) * tacd C t ^ 2 + 2 * g t * s t) t ∧</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    HasDerivAt (<span class="lk">fun</span> t ↦ C 1 t 0 1 - τ t * tacd C t)</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>      ((4 * (g t - τ t * g₃ t) * tacd C t ^ 2 + 2 * g t * s t) * tacd C t +</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>        tacc C t * (4 * (g t - τ t * g₃ t) * X) - 4 * (g t - τ t * g₃ t) *</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>          ((2 * s t - τ t ^ 2) * tacd C t + 2 * tacd C t ^ 3 - ν / 2)) t := <span class="lk">by</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> h1 := (compatibility (N := N + 1) h hD hA.det ht (X := <span class="lk">fun</span> _ ↦ ν • tacSJ)</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">fun</span> t ht ↦ h.residue_symm hD hA hν ht).1</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> h2 := h1.congr_of_eventuallyEq (f₁ := <span class="lk">fun</span> t ↦ htacUmat (s t) (τ t) (C 1 t 0 1) (tacc C t)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    (tacd C t)) (<span class="lk">by</span></span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>      filter_upwards [hD.isOpen.mem_nhds ht] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      <span class="lk">exact</span> (h.tacU₀_eq hD hA hν ht).symm)</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">obtain</span> ⟨a, e, f, h', g', h3, -, -, h4⟩ := h.coeff_one_eq hD hA hν ht</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> h5 : -I * C 1 t 2 1 = f := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">rw</span> [h3]; <span class="lk">simp</span> [htacMmat, ← mul_assoc]</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> h6 : tacB 1 1 g g g₃ t = tacPL (g t) (g t) ((1 ^ 2 + 1 ^ 2) / 2 * g₃ t) := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">rw</span> [tacB]; <span class="lk">simp</span> only [ofReal_one]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">obtain</span> ⟨e1, e2, e3⟩ := htac_compat_algebra h4 h6 (h.tacV₀_eq hD hA hν ht |&gt;.trans (<span class="lk">by</span> <span class="lk">rw</span> [h5]))</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    (h.tacU₀_eq hD hA hν ht) rfl</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> d1 := hasDerivAt_entry h2 0 1</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> d2 := hasDerivAt_entry h2 0 0</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> d3 := hasDerivAt_entry h2 2 1</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">rw</span> [e1] at d1</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">rw</span> [e2] at d2</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">rw</span> [e3] at d3</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">rw</span> [hX]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">refine</span> ⟨d1, ?_, ?_⟩</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  · <span class="lk">refine</span> (((hD.hasDerivAt₃ t).sub d2).congr_of_eventuallyEq</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    change tacc C t = τ t - (-tacc C t + τ t)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    ring</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  · <span class="lk">refine</span> ((d3.const_mul (I / 2)).congr_of_eventuallyEq</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>      (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    · change _ = I / 2 * -(I * (C 1 t 0 1 + (C 1 t 0 1 - 2 * τ t * tacd C t)))</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      linear_combination (C 1 t 0 1 - τ t * tacd C t) * I_mul_I</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    · linear_combination (-((4 * (g t - τ t * g₃ t) * tacd C t ^ 2 + 2 * g t * s t) * tacd C t +</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>        tacc C t * (4 * (g t - τ t * g₃ t) * ((tacc C t + τ t) * tacd C t - C 1 t 0 1)) -</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>          4 * (g t - τ t * g₃ t) *</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>          ((2 * s t - τ t ^ 2) * tacd C t + 2 * tacd C t ^ 3 - ν / 2))) * I_mul_I</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a></span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a><span class="lc">/-- **`q̇ = σ̇ p`.** -/</span></span>
+<span class="ln" id="L253"><a id="hasDerivAt_htacq"></a><a class="no" href="#L253">253</a><span class="lk">theorem</span> hasDerivAt_htacq (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    HasDerivAt (htacq C) (htacσ' τ g g₃ t * htacp τ C t) t := <span class="lk">by</span></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">refine</span> ((h.hasDerivAt_entries hD hA hν ht rfl).1.const_mul (htacK : ℂ)).congr_deriv ?_</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">simp</span> only [htacσ', htacp]</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  linear_combination (-2 * htacK * (g t - τ t * g₃ t) *</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    ((tacc C t + τ t) * tacd C t - C 1 t 0 1)) * htacK_pow</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a><span class="lc">/-- **`ṗ = σ̇ (σ q + 2 q³ - ν)`.** -/</span></span>
+<span class="ln" id="L263"><a id="hasDerivAt_htacp"></a><a class="no" href="#L263">263</a><span class="lk">theorem</span> hasDerivAt_htacp (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    HasDerivAt (htacp τ C)</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      (htacσ' τ g g₃ t * (htacσ s τ t * htacq C t + 2 * htacq C t ^ 3 - ν)) t := <span class="lk">by</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">obtain</span> ⟨h1, h2, h3⟩ := h.hasDerivAt_entries hD hA hν ht rfl</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">refine</span> ((((h2.mul h1).sub h3).const_mul ((htacK : ℂ) ^ 2)).congr_of_eventuallyEq</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  · <span class="lk">simp</span> only [htacp, Pi.sub_apply, Pi.mul_apply]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    ring</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  · <span class="lk">simp</span> only [htacσ', htacσ, htacq]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    linear_combination (-2 * (htacK : ℂ) ^ 2 * (g t - τ t * g₃ t) *</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>      ((2 * s t - τ t ^ 2) * tacd C t + 2 * tacd C t ^ 3)) * htacK_pow</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a><span class="lc">/-- **The inhomogeneous Painlevé II equation** `q̈ = σ q + 2 q³ - ν`, when `σ` is the coordinate on</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a><span class="lc">the curve. -/</span></span>
+<span class="ln" id="L279"><a id="painleveII"></a><a class="no" href="#L279">279</a><span class="lk">theorem</span> painleveII (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (hσ : htacσ' τ g g₃ t = 1) (ht : t ∈ U) :</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    HasDerivAt (htacq C) (htacp τ C t) t ∧</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    HasDerivAt (htacp τ C) (htacσ s τ t * htacq C t + 2 * htacq C t ^ 3 - ν) t := <span class="lk">by</span></span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">have</span> h1 := h.hasDerivAt_htacq hD hA hν ht</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> h2 := h.hasDerivAt_htacp hD hA hν ht</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">rw</span> [hσ, one_mul] at h1 h2</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">exact</span> ⟨h1, h2⟩</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a><span class="lc">/-- The relation for `c`. -/</span></span>
+<span class="ln" id="L290"><a id="c_eq"></a><a class="no" href="#L290">290</a><span class="lk">theorem</span> c_eq (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) :</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    tacc C t = s t ^ 2 - (2 * ((tacc C t + τ t) * tacd C t - C 1 t 0 1) ^ 2 -</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      (4 * s t - 2 * τ t ^ 2) * tacd C t ^ 2 - 2 * tacd C t ^ 4 + 2 * ν * tacd C t) := <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">obtain</span> ⟨a, e, f, h', g', h1, -⟩ := h.coeff_one_eq hD hA hν ht</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">refine</span> htac_trace_algebra h1 rfl (h.tacU₀_eq hD hA hν ht) rfl ?_ rfl</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    (h.trace_four hD hA.det ht (h.residue_symm hD hA hν ht) rfl rfl rfl rfl)</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">rw</span> [tacA]; <span class="lk">simp</span> only [ofReal_one]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a><span class="lc">/-- **The entries of `Ψ₁`** in terms of `q`, `p` and `u = p² - σ q² - q⁴ + 2 ν q`. -/</span></span>
+<span class="ln" id="L301"><a id="entries"></a><a class="no" href="#L301">301</a><span class="lk">theorem</span> entries (h : IsHtacFamily φ₁ φ₂ 1 1 ν c A s s τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    (hD : IsTacCurve φ₁ φ₂ 1 1 s s τ g g g₃ U) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    (hν : c = 0 ∨ 1 ≤ 2 * ν.re) (ht : t ∈ U) {K σ q p : ℂ} (hK : K = htacK)</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    (hσ : σ = htacσ s τ t) (hq : q = htacq C t) (hp : p = htacp τ C t) :</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    tacd C t = K⁻¹ * q ∧</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    tacc C t = s t ^ 2 - K⁻¹ * (p ^ 2 - σ * q ^ 2 - q ^ 4 + 2 * ν * q) ∧</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    C 1 t 0 1 = (tacc C t + τ t) * tacd C t - (K ^ 2)⁻¹ * p ∧</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    C 1 t 2 3 = (tacc C t - τ t) * tacd C t - (K ^ 2)⁻¹ * p := <span class="lk">by</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> hK0 : K ≠ 0 := hK ▸ ofReal_ne_zero.2 htacK_pos.ne'</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> hK3 : K ^ 3 = 2 := hK ▸ htacK_pow</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">simp</span> only [htacσ, htacq, htacp, ← hK] at hσ hq hp</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">have</span> e1 : tacd C t = K⁻¹ * q := <span class="lk">by</span> <span class="lk">rw</span> [hq]; field_simp</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">have</span> e2 : (tacc C t + τ t) * tacd C t - C 1 t 0 1 = (K ^ 2)⁻¹ * p := <span class="lk">by</span> <span class="lk">rw</span> [hp]; field_simp</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> e3 : C 1 t 0 1 = (tacc C t + τ t) * tacd C t - (K ^ 2)⁻¹ * p := <span class="lk">by</span> <span class="lk">rw</span> [← e2]; ring</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">refine</span> ⟨e1, ?_, e3, ?_⟩</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  · <span class="lk">have</span> h1 := h.c_eq hD hA hν ht</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">have</span> e4 : 2 * s t - τ t ^ 2 = (K ^ 2)⁻¹ * σ := <span class="lk">by</span> <span class="lk">rw</span> [hσ]; field_simp</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">have</span> e5 : (4 * s t - 2 * τ t ^ 2) = K ^ 3 * ((K ^ 2)⁻¹ * σ) := <span class="lk">by</span> <span class="lk">rw</span> [← e4, hK3]; ring</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">rw</span> [h1, e2, e5, e1]</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    <span class="lk">have</span> e6 : ∀ x : ℂ, 2 * x = K ^ 3 * x := <span class="lk">fun</span> x ↦ <span class="lk">by</span> <span class="lk">rw</span> [hK3]</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lk">rw</span> [e6 (((K ^ 2)⁻¹ * p) ^ 2), e6 ((K⁻¹ * q) ^ 4)]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    field_simp</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  · <span class="lk">obtain</span> ⟨a, e, f, h', g', h1, -, h3, -⟩ := h.coeff_one_eq hD hA hν ht</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">have</span> e4 : C 1 t 2 3 = h' := <span class="lk">by</span> <span class="lk">rw</span> [h1]; rfl</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    <span class="lk">rw</span> [e4, h3]</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    linear_combination e3</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a></span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a><span class="lk">end</span> IsHtacFamily</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

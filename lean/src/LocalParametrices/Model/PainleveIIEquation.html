@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIIEquation.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIIEquation.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIIEquation.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIILax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The Painlevé II equation from the model problem</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">Let `Ψ(ζ; s)` be solutions of the Painlevé II model problem, holomorphic in `s`, whose expansion</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`1 + Ψ₁ / ζ + Ψ₂ / ζ² + Ψ₃ / ζ³ + O(ζ⁻⁴)` is locally uniform in `s` (`IsPIIFamily`). Comparing</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">coefficients in the two linear equations gives the following, with `u = 2i (Ψ₁)₁₂`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `IsPIIFamily.hasDerivAt_piiU`, `IsPIIFamily.hasDerivAt_piiV`: `u' = v` and</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  `v' = s u + 2 u³ - α`, where `v = 4 ((Ψ₂)₁₂ + (Ψ₁)₁₁ (Ψ₁)₁₂)`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsPIIFamily.equation`: `u'' = s u + 2 u³ - α`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsPIIFamily.coeff_one`, `IsPIIFamily.coeff_two`: `Ψ₁` and `Ψ₂` in terms of `u`, `u'` and the</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  Hamiltonian `H = u'² / 2 - s u² / 2 - u⁴ / 2 + α u`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `IsPIIFamily.hasDerivAt_hamiltonian`: `H' = -u² / 2`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">variable</span> {α s₁ s₂ s₃ s : ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- The Hamiltonian of the Painlevé II equation, with `v` in the place of `u'`. -/</span></span>
+<span class="ln" id="L30"><a id="piiHamiltonian"></a><a class="no" href="#L30">30</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiHamiltonian (α s u v : ℂ) : ℂ :=</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  v ^ 2 / 2 - s * u ^ 2 / 2 - u ^ 4 / 2 + α * u</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">/-! ### Relations between the coefficients -/</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a><span class="lk">section</span> Relations</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lk">variable</span> {c c' : ℕ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a id="defectB_two"></a><a class="no" href="#L39">39</a><span class="lk">private</span> <span class="lk">theorem</span> defectB_two {u : ℂ} (h : piiDefectBCoeff u c c' 2 = 0)</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    (h1 : c 1 1 0 = -c 1 0 1) (h1' : c 1 1 1 = -c 1 0 0) :</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    c' 1 0 0 + u * c 1 0 1 = 0 ∧ c' 1 0 1 + u * c 1 0 0 + 2 * I * c 2 0 1 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">have</span> e0 := congrFun (congrFun h 0) 0</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> e1 := congrFun (congrFun h 0) 1</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">simp</span> only [piiDefectBCoeff, shiftCoeff, pauli₁, pauli₃, Matrix.sub_apply, Matrix.add_apply,</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, smul_eq_mul, Matrix.zero_apply,</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    Matrix.cons_val_fin_one, h1, h1'] at e0 e1</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">exact</span> ⟨<span class="lk">by</span> linear_combination e0, <span class="lk">by</span> linear_combination e1⟩</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a id="defectB_three"></a><a class="no" href="#L50">50</a><span class="lk">private</span> <span class="lk">theorem</span> defectB_three {u : ℂ} (h : piiDefectBCoeff u c c' 3 = 0)</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    (h2 : c 2 1 1 = c 2 0 0) : c' 2 0 1 - u * c 2 0 0 + 2 * I * c 3 0 1 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">have</span> e1 := congrFun (congrFun h 0) 1</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">simp</span> only [piiDefectBCoeff, shiftCoeff, pauli₁, pauli₃, Matrix.sub_apply, Matrix.add_apply,</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, smul_eq_mul, Matrix.zero_apply,</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    Matrix.cons_val_fin_one, h2] at e1</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  linear_combination e1</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a id="defect_three"></a><a class="no" href="#L59">59</a><span class="lk">private</span> <span class="lk">theorem</span> defect_three {u v : ℂ} (h0 : c 0 = 1)</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    (h : piiDefectCoeff α s u v c (derivCoeff c) 3 = 0)</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    (h1' : c 1 1 1 = -c 1 0 0) (h2 : c 2 1 1 = c 2 0 0) :</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    8 * I * c 3 0 1 + 2 * I * s * c 1 0 1 + 2 * I * u ^ 2 * c 1 0 1 - 4 * u * c 2 0 0 +</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      2 * I * v * c 1 0 0 - α = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">have</span> e1 := congrFun (congrFun h 0) 1</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">simp</span> only [piiDefectCoeff, shiftCoeff, derivCoeff, pauli₁, pauli₂, pauli₃, h0,</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    Matrix.sub_apply, Matrix.add_apply,</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, smul_eq_mul, Matrix.zero_apply,</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    Matrix.cons_val_fin_one, Matrix.one_apply_eq, h1', h2] at e1</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">simp</span> at e1</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  linear_combination e1</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a id="defect_four"></a><a class="no" href="#L73">73</a><span class="lk">private</span> <span class="lk">theorem</span> defect_four {u v : ℂ} (h : (shiftCoeff (shiftCoeff <span class="lk">fun</span> k ↦ derivCoeff c k -</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>      (I * s) • (c k * pauli₃) - ((-I * (s + 2 * u ^ 2)) • pauli₃ - (2 * v) • pauli₂) * c k) 4 -</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      shiftCoeff (<span class="lk">fun</span> k ↦ (4 * u) • (pauli₁ * c k)) 4 -</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>      shiftCoeff (shiftCoeff (shiftCoeff <span class="lk">fun</span> k ↦ α • (pauli₁ * c k))) 4) 0 0 = 0) :</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    -c 1 0 0 + 2 * I * u ^ 2 * c 2 0 0 - 2 * I * v * c 2 1 0 - 4 * u * c 3 1 0 -</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      α * c 1 1 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">simp</span> only [shiftCoeff, derivCoeff, pauli₁, pauli₂, pauli₃, Matrix.sub_apply, Matrix.smul_apply,</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    Matrix.mul_apply, Fin.sum_univ_two, smul_eq_mul, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one] at h</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">simp</span> at h</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  linear_combination h</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a><span class="lc">/-- The diagonal entries of the equation in `ζ` can be compared to one order more, since</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a><span class="lc">`M σ₃ - σ₃ M` has no diagonal. -/</span></span>
+<span class="ln" id="L87"><a id="pii_coeff_diag"></a><a class="no" href="#L87">87</a><span class="lk">theorem</span> pii_coeff_diag {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    (hΨ : (piiRHP α s₁ s₂ s₃ s).IsSolution Ψ) (hc : HasExpansion piiInf 4 c (piiM s Ψ)) {u v : ℂ}</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    (hu : u = 2 * I * c 1 0 1) (hv : v = 4 * (c 2 0 1 + c 1 0 0 * c 1 0 1)) :</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    -c 1 0 0 + 2 * I * u ^ 2 * c 2 0 0 - 2 * I * v * c 2 1 0 - 4 * u * c 3 1 0 -</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      α * c 1 1 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">have</span> hl := piiInf_le</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> hc' := pii_expansion_deriv hΨ hc</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h1 := ((((hc'.sub ((hc.mul_const pauli₃).const_smul (I * s))).sub</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    (hc.const_mul ((-I * (s + 2 * u ^ 2)) • pauli₃ - (2 * v) • pauli₂))).shift.shift.mono</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      (N' := 5) (<span class="lk">by</span> omega) hl).sub (((hc.const_mul pauli₁).const_smul (4 * u)).shift)).sub</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>        (((hc.const_mul pauli₁).const_smul α).shift.shift.shift.mono (N' := 5) (<span class="lk">by</span> omega) hl)</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> defect_four (HasExpansion.eq_zero hl ((h1.apply 0 0).congr ?_ <span class="lk">fun</span> _ _ ↦ rfl) 4</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    (<span class="lk">by</span> norm_num))</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">have</span> h2 := piiDefect_eq hΨ u v hζ</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">have</span> h3 := (pii_lax_zeta hα hσ hΨ (hc.mono (<span class="lk">by</span> omega) hl) ζ</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    (<span class="lk">by</span> <span class="lk">rw</span> [piiRHP_contour]; <span class="lk">exact</span> hζ)).deriv</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">rw</span> [h3, ← hu, ← hv, sub_self, Matrix.zero_mul] at h2</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h4 := congrFun (congrFun ((smul_eq_zero.1 h2).resolve_left (pow_ne_zero 2 hζ.1)) 0) 0</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> h5 : (piiM s Ψ ζ * pauli₃) 0 0 = (pauli₃ * piiM s Ψ ζ) 0 0 := <span class="lk">by</span></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    <span class="lk">simp</span> [pauli₃, Matrix.mul_apply]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">simp</span> only [piiDefect, Matrix.sub_apply, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, h5,</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    Matrix.zero_apply] at h4 ⊢</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  linear_combination h4</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lk">end</span> Relations</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a><span class="lc">/-- The relation `2 (Ψ₂)₁₁ = (Ψ₁)₁₁² - (Ψ₁)₁₂²`, which comes from the determinant. -/</span></span>
+<span class="ln" id="L117"><a id="pii_coeff_det"></a><a class="no" href="#L117">117</a><span class="lk">theorem</span> pii_coeff_det {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {N : ℕ}</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    {c : ℕ → Matrix (Fin 2) (Fin 2) ℂ} (hN : 2 &lt; N) (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    (hΨ : (piiRHP α s₁ s₂ s₃ s).IsSolution Ψ) (hc : HasExpansion piiInf N c (piiM s Ψ)) :</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    2 * c 2 0 0 = c 1 0 0 ^ 2 - c 1 0 1 ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">obtain</span> ⟨N, rfl⟩ : ∃ n, N = n + 1 := ⟨N - 1, <span class="lk">by</span> omega⟩</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> h0 := pii_coeff_zero hα hΨ hc</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">have</span> h1 := pii_coeff_entries hα hΨ hc (k := 1) (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">have</span> h2 := pii_coeff_entries hα hΨ hc (k := 2) (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">set</span> J : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; -1, 0]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> ht : HasExpansion piiInf (N + 1) (<span class="lk">fun</span> k ↦ (c k).transpose)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      <span class="lk">fun</span> ζ ↦ (piiM s Ψ ζ).transpose :=</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    hc.map (LinearMap.toContinuousLinearMap</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>      (Matrix.transposeLinearEquiv (Fin 2) (Fin 2) ℂ ℂ).toLinearMap)</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> he := (hc.mul_const J).mul ht piiInf_le</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> hJ : HasExpansion piiInf (N + 1) (<span class="lk">fun</span> k ↦ <span class="lk">if</span> k = 0 <span class="lk">then</span> J <span class="lk">else</span> 0) <span class="lk">fun</span> _ ↦ J := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">refine</span> (isBigO_zero _ _).congr_left <span class="lk">fun</span> ζ ↦ ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">simp</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> h3 := (he.congr (c' := mulCoeff (<span class="lk">fun</span> k ↦ c k * J) <span class="lk">fun</span> k ↦ (c k).transpose) (M' := <span class="lk">fun</span> _ ↦ J)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    (<span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      <span class="lk">have</span> hd : (piiM s Ψ ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>        <span class="lk">rw</span> [piiM, Matrix.det_mul, Matrix.det_nonsing_inv, det_piiGauge,</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>          (pii_admissible hα).det_eq_one hΨ ζ (<span class="lk">by</span> <span class="lk">rw</span> [piiRHP_contour]; <span class="lk">exact</span> hζ)]</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>        <span class="lk">simp</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      <span class="lk">rw</span> [Matrix.det_fin_two] at hd</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      ext i j</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>        <span class="lk">simp</span> [J, Matrix.mul_apply, Fin.sum_univ_two] &lt;;&gt;</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>        first | linear_combination hd | linear_combination -hd | ring) <span class="lk">fun</span> _ _ ↦ rfl).unique</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    piiInf_le hJ 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> h4 := congrFun (congrFun h3 0) 1</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">simp</span> [mulCoeff, Finset.Nat.antidiagonal_succ, J, Matrix.mul_apply, Fin.sum_univ_two, h0] at h4</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">simp</span> only [h1.1, h1.2, h2.1] at h4</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  linear_combination h4</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a><span class="lk">namespace</span> IsPIIFamily</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a><span class="lk">variable</span> {U : Set ℂ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  {c : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a id="coeff_entries"></a><a class="no" href="#L157">157</a><span class="lk">theorem</span> coeff_entries (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k) (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    (hs : s ∈ U) : (c 1 s 1 1 = -c 1 s 0 0 ∧ c 1 s 1 0 = -c 1 s 0 1) ∧</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      c 2 s 1 1 = c 2 s 0 0 ∧ c 2 s 1 0 = c 2 s 0 1 := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">have</span> hp := <span class="lk">fun</span> k hk ↦ pii_coeff_entries (c := <span class="lk">fun</span> k ↦ c k s) hα (h.isSolution s hs)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    (h.expansion s hs).hasExpansion (k := k) hk</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">have</span> h1 := hp 1 (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> h2 := hp 2 (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">simp</span> only [pow_one, neg_mul, one_mul, neg_one_sq] at h1 h2</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">exact</span> ⟨h1, h2⟩</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a><span class="lc">/-- The coefficients are holomorphic in `s`. -/</span></span>
+<span class="ln" id="L168"><a id="hasDerivAt_coeff"></a><a class="no" href="#L168">168</a><span class="lk">theorem</span> hasDerivAt_coeff (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) {k : ℕ} (hk : k &lt; 4)</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    (i j : Fin 2) : HasDerivAt (<span class="lk">fun</span> t ↦ c k t i j) (deriv (c k) s i j) s := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> h1 : DifferentiableAt ℂ (c k) s :=</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    (differentiableAt_coeff piiInf_le (h.eventually_differentiableAt hs)</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      (h.expansion s hs)).self_of_nhds k hk</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">exact</span> (LinearMap.toContinuousLinearMap</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    (Matrix.entryLinearMap ℂ ℂ i j)).hasFDerivAt.comp_hasDerivAt s h1.hasDerivAt</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a></span>
+<span class="ln" id="L176"><a id="coeff_one_entry"></a><a class="no" href="#L176">176</a><span class="lk">theorem</span> coeff_one_entry (c : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    c 1 s 0 1 = -(I / 2) * piiU c s := <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">rw</span> [piiU]; linear_combination (c 1 s 0 1) * I_sq</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a></span>
+<span class="ln" id="L180"><a id="deriv_coeff_one"></a><a class="no" href="#L180">180</a><span class="lk">theorem</span> deriv_coeff_one (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) :</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    deriv (c 1) s 0 0 = I / 2 * piiU c s ^ 2 ∧ deriv (c 1) s 0 1 = -(I / 2) * piiV c s := <span class="lk">by</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">obtain</span> ⟨⟨h1, h1'⟩, -⟩ := h.coeff_entries hα hs</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">obtain</span> ⟨e0, e1⟩ := defectB_two ((h.coeff_relations hα hσ hs).2 2 (<span class="lk">by</span> norm_num)) h1' h1</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">have</span> e2 := coeff_one_entry c s</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">simp</span> only [e2] at e0</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> linear_combination e0, ?_⟩</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">rw</span> [piiU] at e1</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">rw</span> [piiV]</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  linear_combination e1</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a><span class="lc">/-- `u' = 4 ((Ψ₂)₁₂ + (Ψ₁)₁₁ (Ψ₁)₁₂)`. -/</span></span>
+<span class="ln" id="L194"><a id="hasDerivAt_piiU"></a><a class="no" href="#L194">194</a><span class="lk">theorem</span> hasDerivAt_piiU (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) : HasDerivAt (piiU c) (piiV c s) s := <span class="lk">by</span></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">refine</span> ((h.hasDerivAt_coeff hs (k := 1) (<span class="lk">by</span> norm_num) 0 1).const_mul (2 * I)).congr_deriv ?_</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">rw</span> [(h.deriv_coeff_one hα hσ hs).2]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  linear_combination (-piiV c s) * I_sq</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a></span>
+<span class="ln" id="L201"><a id="hasDerivAt_piiV"></a><a class="no" href="#L201">201</a><span class="lk">theorem</span> hasDerivAt_piiV (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) :</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    HasDerivAt (piiV c) (s * piiU c s + 2 * piiU c s ^ 3 - α) s := <span class="lk">by</span></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">have</span> d := <span class="lk">fun</span> k hk ↦ h.hasDerivAt_coeff hs (k := k) hk</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  <span class="lk">obtain</span> ⟨⟨h1, h1'⟩, h2, h2'⟩ := h.coeff_entries hα hs</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">obtain</span> ⟨r, r'⟩ := h.coeff_relations hα hσ hs</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">have</span> e2 := defectB_three (r' 3 (<span class="lk">by</span> norm_num)) h2</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> e3 := defect_three (h.coeff_zero hα hs) (r 3 (<span class="lk">by</span> norm_num)) h1 h2</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">obtain</span> ⟨d1, d2⟩ := h.deriv_coeff_one hα hσ hs</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">refine</span> (((d 2 (<span class="lk">by</span> norm_num) 0 1).add</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    ((d 1 (<span class="lk">by</span> norm_num) 0 0).mul (d 1 (<span class="lk">by</span> norm_num) 0 1))).const_mul 4).congr_deriv ?_</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">rw</span> [d1, d2]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">have</span> e4 := coeff_one_entry c s</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">simp</span> only [e4] at e3 ⊢</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  linear_combination 4 * e2 - e3 + (- s * piiU c s - 2 * piiU c s ^ 3) * I_sq</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a><span class="lc">/-- **The Painlevé II equation.** -/</span></span>
+<span class="ln" id="L219"><a id="equation"></a><a class="no" href="#L219">219</a><span class="lk">theorem</span> equation (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) :</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    iteratedDeriv 2 (piiU c) s = s * piiU c s + 2 * piiU c s ^ 3 - α := <span class="lk">by</span></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> h1 : deriv (piiU c) =ᶠ[𝓝 s] piiV c := <span class="lk">by</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    filter_upwards [h.isOpen.mem_nhds hs] <span class="lk">with</span> t ht using (h.hasDerivAt_piiU hα hσ ht).deriv</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">rw</span> [iteratedDeriv_succ, iteratedDeriv_one]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">exact</span> h1.deriv_eq.trans (h.hasDerivAt_piiV hα hσ hs).deriv</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a><span class="lc">/-- `H' = -u² / 2`. -/</span></span>
+<span class="ln" id="L229"><a id="hasDerivAt_hamiltonian"></a><a class="no" href="#L229">229</a><span class="lk">theorem</span> hasDerivAt_hamiltonian (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) :</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    HasDerivAt (<span class="lk">fun</span> t ↦ piiHamiltonian α t (piiU c t) (piiV c t)) (-(piiU c s ^ 2 / 2)) s := <span class="lk">by</span></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hu := h.hasDerivAt_piiU hα hσ hs</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> hv := h.hasDerivAt_piiV hα hσ hs</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">refine</span> (((((hv.pow 2).div_const 2).sub (((hasDerivAt_id s).mul (hu.pow 2)).div_const 2)).sub</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    ((hu.pow 4).div_const 2)).add (hu.const_mul α)).congr_deriv ?_</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">simp</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  ring</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a><span class="lc">/-- `(Ψ₁)₁₁ = -i H`. -/</span></span>
+<span class="ln" id="L241"><a id="coeff_one_diag"></a><a class="no" href="#L241">241</a><span class="lk">theorem</span> coeff_one_diag (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) :</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    c 1 s 0 0 = -I * piiHamiltonian α s (piiU c s) (piiV c s) := <span class="lk">by</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">have</span> hsol := h.isSolution s hs</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> hexp := (h.expansion s hs).hasExpansion</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">obtain</span> ⟨⟨h1, h1'⟩, h2, h2'⟩ := h.coeff_entries hα hs</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> h3' : c 3 s 1 0 = -c 3 s 0 1 := <span class="lk">by</span></span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    <span class="lk">have</span> := (pii_coeff_entries (c := <span class="lk">fun</span> k ↦ c k s) (k := 3) hα hsol hexp (<span class="lk">by</span> norm_num)).2</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    linear_combination this</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">obtain</span> ⟨r, -⟩ := h.coeff_relations hα hσ hs</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">have</span> e3 := defect_three (h.coeff_zero hα hs) (r 3 (<span class="lk">by</span> norm_num)) h1 h2</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> e4 := pii_coeff_diag (c := <span class="lk">fun</span> k ↦ c k s) (u := piiU c s) (v := piiV c s) hα hσ hsol hexp</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    rfl rfl</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">have</span> e6 := coeff_one_entry c s</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">have</span> e7 : c 2 s 0 1 = piiV c s / 4 - c 1 s 0 0 * c 1 s 0 1 := <span class="lk">by</span> <span class="lk">rw</span> [piiV]; ring</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">simp</span> only [h1', h2', h3', e7, e6] at e3 e4</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">rw</span> [piiHamiltonian]</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  linear_combination -e4 - I / 2 * piiU c s * e3 + (4 * piiU c s * c 3 s 0 1 -</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    I / 2 * (s * piiU c s ^ 2 + piiU c s ^ 4)) * I_sq</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a><span class="lc">/-- **The first coefficient** in terms of `u` and the Hamiltonian. -/</span></span>
+<span class="ln" id="L263"><a id="coeff_one"></a><a class="no" href="#L263">263</a><span class="lk">theorem</span> coeff_one (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) :</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    c 1 s = !![-I * piiHamiltonian α s (piiU c s) (piiV c s), -(I / 2) * piiU c s;</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      I / 2 * piiU c s, I * piiHamiltonian α s (piiU c s) (piiV c s)] := <span class="lk">by</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">obtain</span> ⟨⟨h1, h1'⟩, -⟩ := h.coeff_entries hα hs</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">have</span> h2 := h.coeff_one_diag hα hσ hs</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">have</span> h3 := coeff_one_entry c s</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">rw</span> [← Matrix.ext_iff]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    Matrix.cons_val_one, Matrix.cons_val_fin_one, h1, h1', h2, h3, true_and, and_self]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  constructor &lt;;&gt; ring</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a><span class="lc">/-- **The second coefficient** in terms of `u`, `u'` and the Hamiltonian. -/</span></span>
+<span class="ln" id="L277"><a id="coeff_two"></a><a class="no" href="#L277">277</a><span class="lk">theorem</span> coeff_two (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    (hσ : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α))</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    (h : IsPIIFamily α s₁ s₂ s₃ U Ψ c) (hs : s ∈ U) {H : ℂ}</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    (hH : H = piiHamiltonian α s (piiU c s) (piiV c s)) :</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    c 2 s = !![piiU c s ^ 2 / 8 - H ^ 2 / 2, piiV c s / 4 + piiU c s * H / 2;</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      piiV c s / 4 + piiU c s * H / 2, piiU c s ^ 2 / 8 - H ^ 2 / 2] := <span class="lk">by</span></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">obtain</span> ⟨-, h1, h1'⟩ := h.coeff_entries hα hs</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">have</span> h2 := h.coeff_one_diag hα hσ hs</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> h3 := coeff_one_entry c s</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> h4 : c 2 s 0 1 = piiV c s / 4 - c 1 s 0 0 * c 1 s 0 1 := <span class="lk">by</span> <span class="lk">rw</span> [piiV]; ring</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">have</span> h5 := pii_coeff_det (c := <span class="lk">fun</span> k ↦ c k s) (<span class="lk">by</span> norm_num) hα (h.isSolution s hs)</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    (h.expansion s hs).hasExpansion</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">rw</span> [← hH] at h2</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">simp</span> only [h2, h3] at h4 h5</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> h6 : c 2 s 0 0 = piiU c s ^ 2 / 8 - H ^ 2 / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    linear_combination h5 / 2 + (H ^ 2 / 2 - piiU c s ^ 2 / 8) * I_sq</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">have</span> h7 : c 2 s 0 1 = piiV c s / 4 + piiU c s * H / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    linear_combination h4 - (piiU c s * H / 2) * I_sq</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">rw</span> [← Matrix.ext_iff]</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    Matrix.cons_val_one, Matrix.cons_val_fin_one, h1, h1', h6, h7, and_self]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a><span class="lk">end</span> IsPIIFamily</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a></span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

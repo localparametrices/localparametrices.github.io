@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/Hypergeometric.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/Hypergeometric.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/Hypergeometric.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.HypergeometricConnection</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The Gauss hypergeometric model problem (chapter 21)</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The contour is `(-∞, 1]`. It is described by two rays in the direction `-1`: the first one starts at</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`1` and carries the jump `M₁⁻¹` up to the origin and `M_∞` beyond it, the second one starts at `0`</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">and carries the jump `M_∞`. On the segment this is the jump `M₁` of the chapter for the</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">orientation `0 → 1`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `hgRHP`: the model problem, with the local forms at `0` and `1` of the chapter.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `hgRHP_regular`: it has at most one solution, with determinant one.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `hgSol_isSolution`: the solution of the Fuchsian equation given by `₂F₁ (1 / ζ)` for `1 &lt; |ζ|`</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  solves it.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `hgRHP_unique`: it is the only solution.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Complex Filter Topology Set Metric Bornology Asymptotics</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real ComplexConjugate</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lc">/-- The ray from the real point `b` to `-∞`. -/</span></span>
+<span class="ln" id="L28"><a id="leftRay"></a><a class="no" href="#L28">28</a><span class="lk">def</span> leftRay (b : ℝ) : Ray := ⟨b, -1, <span class="lk">by</span> <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a id="mem_leftRay"></a><a class="no" href="#L30">30</a><span class="lk">theorem</span> mem_leftRay {b : ℝ} {z : ℂ} : z ∈ (leftRay b).carrier ↔ z.re &lt; b ∧ z.im = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  <span class="lk">rw</span> [Ray.mem_carrier_iff]; <span class="lk">simp</span> [leftRay]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a id="mem_leftRay_closed"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> mem_leftRay_closed {b : ℝ} {z : ℂ} :</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    z ∈ (leftRay b).closedCarrier ↔ z.re ≤ b ∧ z.im = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">simp</span> [Ray.closedCarrier, leftRay]</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a id="leftRay_left"></a><a class="no" href="#L37">37</a><span class="lk">theorem</span> leftRay_left (b : ℝ) : (leftRay b).left = {z | z.im &lt; 0} := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  ext z; <span class="lk">simp</span> [Ray.left, leftRay]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a id="leftRay_right"></a><a class="no" href="#L40">40</a><span class="lk">theorem</span> leftRay_right (b : ℝ) : (leftRay b).right = {z | 0 &lt; z.im} := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  ext z; <span class="lk">simp</span> [Ray.right, leftRay]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="expDiag_mul_neg"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> expDiag_mul_neg (x L : ℂ) : expDiag x L * expDiag x (-L) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">rw</span> [← expDiag_add, add_neg_cancel, expDiag_zero]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a id="expDiag_inv"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> expDiag_inv (x L : ℂ) : (expDiag x L)⁻¹ = expDiag x (-L) :=</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  Matrix.inv_eq_right_inv (expDiag_mul_neg x L)</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a><span class="lc">/-- The matrices `expDiag x (log z)` are the powers `z ^ (x σ₃)`. -/</span></span>
+<span class="ln" id="L50"><a id="expDiag_log"></a><a class="no" href="#L50">50</a><span class="lk">theorem</span> expDiag_log (x : ℂ) {z : ℂ} (hz : z ≠ 0) :</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    expDiag x (log z) = !![z ^ x, 0; 0, z ^ (-x)] := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">rw</span> [expDiag, cpow_def_of_ne_zero hz, cpow_def_of_ne_zero hz, mul_comm x, mul_comm (-x)]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a id="expDiag_neg_log"></a><a class="no" href="#L54">54</a><span class="lk">theorem</span> expDiag_neg_log (x : ℂ) {z : ℂ} (hz : z ≠ 0) :</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    expDiag x (-log z) = !![z ^ (-x), 0; 0, z ^ x] := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">rw</span> [expDiag, cpow_def_of_ne_zero hz, cpow_def_of_ne_zero hz, <span class="lk">show</span> x * -log z = log z * -x <span class="lk">by</span> ring,</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    <span class="lk">show</span> -x * -log z = log z * x <span class="lk">by</span> ring]</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- A matrix which intertwines two connection matrices of the same monodromy commutes with the</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a><span class="lc">powers. -/</span></span>
+<span class="ln" id="L61"><a id="conj_expDiag"></a><a class="no" href="#L61">61</a><span class="lk">theorem</span> conj_expDiag {x : ℂ} (hx : ∀ k : ℤ, 2 * x ≠ k) {M C C' : Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    (hM : M.det = 1) (hC : C * M = expDiag x (2 * π * I) * C)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    (hC' : C' * M = expDiag x (2 * π * I) * C') (L : ℂ) :</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    expDiag x L * (C * C'.adjugate) * (expDiag x L).adjugate = C * C'.adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">set</span> D := C * C'.adjugate <span class="lk">with</span> hD</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">set</span> E := expDiag x (2 * π * I) <span class="lk">with</span> hE</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> h1 : M * C'.adjugate = C'.adjugate * E := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">have</span> h2 := congrArg Matrix.adjugate hC'</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    <span class="lk">rw</span> [Matrix.adjugate_mul_distrib, Matrix.adjugate_mul_distrib] at h2</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    calc M * C'.adjugate = M * (C'.adjugate * (E.adjugate * E)) := <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>          <span class="lk">rw</span> [Matrix.adjugate_mul, det_expDiag, one_smul, Matrix.mul_one]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>      _ = M * M.adjugate * (C'.adjugate * E) := <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>          <span class="lk">rw</span> [← Matrix.mul_assoc C'.adjugate, ← h2]; <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [Matrix.mul_adjugate, hM, one_smul, Matrix.one_mul]</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">have</span> h3 : D * E = E * D := <span class="lk">by</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">rw</span> [hD, Matrix.mul_assoc, ← h1, ← Matrix.mul_assoc, hC, Matrix.mul_assoc]</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> hne : exp (x * (2 * π * I)) ≠ exp (-x * (2 * π * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    intro h</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">obtain</span> ⟨k, hk⟩ := exp_eq_exp_iff_exists_int.1 h</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">refine</span> hx k (mul_right_cancel₀ two_pi_I_ne_zero ?_)</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    linear_combination hk</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">have</span> h01 := congrFun (congrFun h3 0) 1</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">have</span> h10 := congrFun (congrFun h3 1) 0</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">simp</span> only [hE, expDiag, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    Matrix.cons_val_zero, Matrix.cons_val_one, mul_zero, zero_mul, zero_add, add_zero] at h01 h10</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> d01 : D 0 1 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">have</span> : D 0 1 * (exp (x * (2 * π * I)) - exp (-x * (2 * π * I))) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>      linear_combination -h01</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">exact</span> (mul_eq_zero.1 this).resolve_right (sub_ne_zero.2 hne)</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> d10 : D 1 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">have</span> : D 1 0 * (exp (x * (2 * π * I)) - exp (-x * (2 * π * I))) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      linear_combination h10</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">exact</span> (mul_eq_zero.1 this).resolve_right (sub_ne_zero.2 hne)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> h5 : expDiag x L * D = D * expDiag x L := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    ext i j</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      <span class="lk">simp</span> [expDiag, Matrix.mul_apply, Fin.sum_univ_two, d01, d10, mul_comm]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">rw</span> [h5, Matrix.mul_assoc, Matrix.mul_adjugate, det_expDiag, one_smul, Matrix.mul_one]</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a><span class="lk">namespace</span> HGParam</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a><span class="lk">variable</span> (Q : HGParam)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">/-- The matrix `M_∞ = e^{2πi θ_∞ σ₃}`. -/</span></span>
+<span class="ln" id="L105"><a id="MInf"></a><a class="no" href="#L105">105</a><span class="lk">noncomputable</span> <span class="lk">def</span> MInf : Matrix (Fin 2) (Fin 2) ℂ := expDiag Q.θ (2 * π * I)</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a><span class="lc">/-- The matrix `M₀ = M₁⁻¹ M_∞⁻¹`. -/</span></span>
+<span class="ln" id="L108"><a id="M₀"></a><a class="no" href="#L108">108</a><span class="lk">noncomputable</span> <span class="lk">def</span> M₀ : Matrix (Fin 2) (Fin 2) ℂ := Q.M₁⁻¹ * Q.MInf⁻¹</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a id="det_M₁"></a><a class="no" href="#L110">110</a><span class="lk">theorem</span> det_M₁ : Q.M₁.det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">obtain</span> ⟨_, _, _, _, _, h⟩ := Q.toData.exists_connection Q.two_θ₀ Q.two_θ₁</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">exact</span> h.det_M₁</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a></span>
+<span class="ln" id="L114"><a id="M₁_inv"></a><a class="no" href="#L114">114</a><span class="lk">theorem</span> M₁_inv : Q.M₁⁻¹ = Q.M₁.adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">rw</span> [Matrix.inv_def, Q.det_M₁, Ring.inverse_one, one_smul]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lc">/-- The cyclic relation of the monodromy matrices. -/</span></span>
+<span class="ln" id="L118"><a id="MInf_mul_M₁_mul_M₀"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> MInf_mul_M₁_mul_M₀ : Q.MInf * Q.M₁ * Q.M₀ = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> h1 : IsUnit Q.M₁.det := <span class="lk">by</span> <span class="lk">rw</span> [Q.det_M₁]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> h2 : IsUnit Q.MInf.det := <span class="lk">by</span> <span class="lk">rw</span> [MInf, det_expDiag]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">rw</span> [M₀, Matrix.mul_assoc, ← Matrix.mul_assoc Q.M₁, Matrix.mul_nonsing_inv _ h1, Matrix.one_mul,</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    Matrix.mul_nonsing_inv _ h2]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a><span class="lc">/-- The first coefficient `Ψ₁` at infinity. -/</span></span>
+<span class="ln" id="L125"><a id="coeffOne"></a><a class="no" href="#L125">125</a><span class="lk">noncomputable</span> <span class="lk">def</span> coeffOne : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  !![-Q.toData.a₁, pCoeff Q.θ₀ Q.θ₁ Q.θ; pCoeff Q.θ₀ Q.θ₁ (-Q.θ), Q.toData.a₁]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a><span class="lc">/-- The conditions at `ζ = 1` and `ζ = 0`: `Ψ = G₁ (ζ - 1) ^ (θ₁ σ₃) C` near `1`, and</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a><span class="lc">`Ψ = G₀ ζ ^ (θ₀ σ₃) C` for `im ζ &gt; 0`, `Ψ = G₀ ζ ^ (θ₀ σ₃) C M₁⁻¹` for `im ζ &lt; 0` near `0`, with</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a><span class="lc">holomorphic `G₁`, `G₀` and connection matrices which diagonalize `M₁` and `M₀`. -/</span></span>
+<span class="ln" id="L131"><a id="IsLocal"></a><a class="no" href="#L131">131</a><span class="lk">structure</span> IsLocal (Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  one : ∃ (G : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (C : Matrix (Fin 2) (Fin 2) ℂ),</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    (∀ᶠ ζ <span class="lk">in</span> 𝓝 1, DifferentiableAt ℂ G ζ ∧ (G ζ).det ≠ 0) ∧ C.det ≠ 0 ∧</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    C * Q.M₁ = expDiag Q.θ₁ (2 * π * I) * C ∧</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    ∀ᶠ ζ <span class="lk">in</span> 𝓝 1, ζ ∈ hgDomain → Ψ ζ = G ζ * expDiag Q.θ₁ (log (ζ - 1)) * C</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  zero : ∃ (G : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (C : Matrix (Fin 2) (Fin 2) ℂ),</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    (∀ᶠ ζ <span class="lk">in</span> 𝓝 0, DifferentiableAt ℂ G ζ ∧ (G ζ).det ≠ 0) ∧ C.det ≠ 0 ∧</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    C * Q.M₀ = expDiag Q.θ₀ (2 * π * I) * C ∧</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    ∀ᶠ ζ <span class="lk">in</span> 𝓝 0, (0 &lt; ζ.im → Ψ ζ = G ζ * expDiag Q.θ₀ (log ζ) * C) ∧</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      (ζ.im &lt; 0 → Ψ ζ = G ζ * expDiag Q.θ₀ (log ζ) * (C * Q.M₁⁻¹))</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a><span class="lc">/-- **The Gauss hypergeometric model problem.** -/</span></span>
+<span class="ln" id="L143"><a id="hgRHP"></a><a class="no" href="#L143">143</a><span class="lk">noncomputable</span> <span class="lk">def</span> hgRHP : ModelRHP (Fin 2) (Fin 2) <span class="lk">where</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  ray := ![leftRay 1, leftRay 0]</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  jump k ζ := <span class="lk">if</span> k = 0 ∧ 0 &lt; ζ.re <span class="lk">then</span> Q.M₁⁻¹ <span class="lk">else</span> Q.MInf</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  localBehavior := Q.IsLocal</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  leftFactor _ := 1</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  rightFactor ζ := expDiag Q.θ (-log ζ)</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  expansion ζ := 1 + ζ⁻¹ • Q.coeffOne</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  decay := 2</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a></span>
+<span class="ln" id="L152"><a id="hgRHP_contour"></a><a class="no" href="#L152">152</a><span class="lk">theorem</span> hgRHP_contour : Q.hgRHP.contour = hgDomainᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  ext z</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">simp</span> only [JumpData.contour, mem_iUnion, Fin.exists_fin_two, hgRHP, Matrix.cons_val_zero,</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    Matrix.cons_val_one, mem_leftRay_closed, mem_compl_iff, mem_hgDomain, not_or, not_lt, not_not]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  constructor</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  · rintro (h | h)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    · <span class="lk">exact</span> h</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    · <span class="lk">exact</span> ⟨h.1.trans zero_le_one, h.2⟩</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  · <span class="lk">exact</span> Or.inl</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a></span>
+<span class="ln" id="L162"><a id="hgRHP_basePoints"></a><a class="no" href="#L162">162</a><span class="lk">theorem</span> hgRHP_basePoints : Q.hgRHP.basePoints = {0, 1} := <span class="lk">by</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  ext z</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">simp</span> only [JumpData.basePoints, mem_range, Fin.exists_fin_two, hgRHP, Matrix.cons_val_zero,</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    Matrix.cons_val_one, leftRay, ofReal_one, ofReal_zero, mem_insert_iff, mem_singleton_iff]</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">rw</span> [or_comm, eq_comm, eq_comm (a := (1 : ℂ))]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a></span>
+<span class="ln" id="L168"><a id="hgRHP_isPiecewiseLinear"></a><a class="no" href="#L168">168</a><span class="lk">theorem</span> hgRHP_isPiecewiseLinear : IsPiecewiseLinear Q.hgRHP.contour Q.hgRHP.basePoints <span class="lk">where</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  isClosed := <span class="lk">by</span> <span class="lk">rw</span> [hgRHP_contour]; <span class="lk">exact</span> isOpen_hgDomain.isClosed_compl</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  finite := finite_range _</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  subset := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">rw</span> [hgRHP_contour, hgRHP_basePoints]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    rintro z (rfl | rfl) &lt;;&gt; <span class="lk">rw</span> [mem_compl_iff, mem_hgDomain] &lt;;&gt; norm_num</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  line z hz := <span class="lk">by</span></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    <span class="lk">refine</span> ⟨1, one_ne_zero, .of_forall <span class="lk">fun</span> w hw ↦ ?_⟩</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [hgRHP_contour] at hz hw</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">have</span> h1 : z.im = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>      by_contra h; <span class="lk">exact</span> hz.1 (hgDomain_of_im h)</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    <span class="lk">have</span> h2 : w.im = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      by_contra h; <span class="lk">exact</span> hw (hgDomain_of_im h)</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    <span class="lk">simp</span> [h1, h2]</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a><span class="lc">/-- The part of the uniqueness argument at one base point. -/</span></span>
+<span class="ln" id="L184"><a id="weak_of_eventually"></a><a class="no" href="#L184">184</a><span class="lk">theorem</span> weak_of_eventually {F : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {f : ℂ → ℂ} {c : ℝ} {d : ℂ}</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    (hc : c ≤ 1)</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    {G G' : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {D : Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    (hG : ∀ᶠ ζ <span class="lk">in</span> 𝓝 (c : ℂ), DifferentiableAt ℂ G ζ ∧ (G ζ).det ≠ 0)</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    (hG' : ∀ᶠ ζ <span class="lk">in</span> 𝓝 (c : ℂ), DifferentiableAt ℂ G' ζ ∧ (G' ζ).det ≠ 0)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    (hF : ∀ᶠ ζ <span class="lk">in</span> 𝓝 (c : ℂ), ζ ∈ hgDomain → F ζ = G ζ * D * (G' ζ).adjugate)</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    (hf : ∀ᶠ ζ <span class="lk">in</span> 𝓝 (c : ℂ), ζ ∈ hgDomain → f ζ = (G ζ).det * d) :</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    HasWeakSingularity F hgDomainᶜ c ∧ HasWeakSingularity f hgDomainᶜ c := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> hmem : (c : ℂ) ∈ hgDomainᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">rw</span> [mem_compl_iff, mem_hgDomain]; <span class="lk">simpa</span> using hc</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">have</span> hne : (𝓝[hgDomainᶜᶜ] (c : ℂ)).NeBot := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">rw</span> [compl_compl]</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">exact</span> (neBot_upper c).mono (nhdsWithin_mono _ <span class="lk">fun</span> z hz ↦ hgDomain_of_im (ne_of_gt hz))</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> h1 := hG.self_of_nhds.1</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">have</span> h2 := hG'.self_of_nhds.1</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  constructor</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  · <span class="lk">refine</span> .of_isBigO_one hmem ?_</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    <span class="lk">have</span> h3 : ContinuousAt (<span class="lk">fun</span> ζ ↦ G ζ * D * (G' ζ).adjugate) c :=</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      ((h1.mul_const D).mul ((ModelRHP.differentiable_adjugate _).comp _ h2)).continuousAt</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">refine</span> ((h3.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ).congr' ?_ .rfl</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    filter_upwards [nhdsWithin_le_nhds hF, self_mem_nhdsWithin] <span class="lk">with</span> ζ h h'</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">exact</span> (h (<span class="lk">by</span> <span class="lk">simpa</span> using h')).symm</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  · <span class="lk">refine</span> .of_isBigO_one hmem ?_</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    <span class="lk">have</span> h3 : ContinuousAt (<span class="lk">fun</span> ζ ↦ (G ζ).det * d) c :=</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      (((ModelRHP.differentiable_det _).comp _ h1).mul_const _).continuousAt</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">refine</span> ((h3.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ).congr' ?_ .rfl</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    filter_upwards [nhdsWithin_le_nhds hf, self_mem_nhdsWithin] <span class="lk">with</span> ζ h h'</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    <span class="lk">exact</span> (h (<span class="lk">by</span> <span class="lk">simpa</span> using h')).symm</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a></span>
+<span class="ln" id="L213"><a id="im_ne_zero_near_zero"></a><a class="no" href="#L213">213</a><span class="lk">theorem</span> im_ne_zero_near_zero : ∀ᶠ ζ : ℂ <span class="lk">in</span> 𝓝 0, ζ ∈ hgDomain → ζ.im ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">have</span> : ∀ᶠ ζ : ℂ <span class="lk">in</span> 𝓝 0, ζ.re &lt; 1 :=</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    (isOpen_lt continuous_re continuous_const).mem_nhds (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  filter_upwards [this] <span class="lk">with</span> ζ h h'</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">exact</span> (mem_hgDomain.1 h').resolve_left (not_lt.2 h.le)</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a></span>
+<span class="ln" id="L219"><a id="pair_eq"></a><a class="no" href="#L219">219</a><span class="lk">theorem</span> pair_eq (G G' E C C' : Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    G * E * C * (G' * E * C').adjugate =</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      G * (E * (C * C'.adjugate) * E.adjugate) * G'.adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">simp</span> only [Matrix.adjugate_mul_distrib, Matrix.mul_assoc]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a></span>
+<span class="ln" id="L224"><a id="det_M₁_inv"></a><a class="no" href="#L224">224</a><span class="lk">theorem</span> det_M₁_inv : Q.M₁⁻¹.det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">rw</span> [M₁_inv, Matrix.det_adjugate, Q.det_M₁, one_pow]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a></span>
+<span class="ln" id="L227"><a id="weak_pair"></a><a class="no" href="#L227">227</a><span class="lk">theorem</span> weak_pair {Ψ Ψ' : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (h : Q.IsLocal Ψ) (h' : Q.IsLocal Ψ') :</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    ∀ s ∈ Q.hgRHP.basePoints,</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      HasWeakSingularity (<span class="lk">fun</span> z ↦ Ψ z * (Ψ' z).adjugate) Q.hgRHP.contour s ∧</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>      HasWeakSingularity (<span class="lk">fun</span> z ↦ (Ψ z).det) Q.hgRHP.contour s := <span class="lk">by</span></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">rw</span> [hgRHP_basePoints, hgRHP_contour]</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> hM := Q.det_M₁</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hM' := Q.det_M₁_inv</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> hM₀ : Q.M₀.det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">rw</span> [M₀, Matrix.det_mul, hM', MInf, expDiag_inv, det_expDiag, one_mul]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  rintro s (rfl | rfl)</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  · <span class="lk">obtain</span> ⟨G, C, hG, hC, hCM, hΨ⟩ := h.zero</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">obtain</span> ⟨G', C', hG', hC', hCM', hΨ'⟩ := h'.zero</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">have</span> key := conj_expDiag Q.two_θ₀ hM₀ hCM hCM'</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">have</span> e1 : C * Q.M₁⁻¹ * (C' * Q.M₁⁻¹).adjugate = C * C'.adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      <span class="lk">rw</span> [Matrix.adjugate_mul_distrib, Matrix.mul_assoc, ← Matrix.mul_assoc Q.M₁⁻¹,</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>        Matrix.mul_adjugate, hM', one_smul, Matrix.one_mul]</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">rw</span> [← ofReal_zero] at hG hG' hΨ hΨ' ⊢</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    <span class="lk">have</span> him := im_ne_zero_near_zero</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">rw</span> [← ofReal_zero] at him</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">refine</span> weak_of_eventually (d := C.det) (D := C * C'.adjugate) zero_le_one hG hG' ?_ ?_</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    · filter_upwards [hΨ, hΨ', him] <span class="lk">with</span> ζ h1 h2 h3 hd</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      rcases (h3 hd).lt_or_gt <span class="lk">with</span> hi | hi</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      · <span class="lk">rw</span> [h1.2 hi, h2.2 hi, pair_eq, e1, key]</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      · <span class="lk">rw</span> [h1.1 hi, h2.1 hi, pair_eq, key]</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    · filter_upwards [hΨ, him] <span class="lk">with</span> ζ h1 h3 hd</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>      rcases (h3 hd).lt_or_gt <span class="lk">with</span> hi | hi</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>      · <span class="lk">rw</span> [h1.2 hi, Matrix.det_mul, Matrix.det_mul, Matrix.det_mul, det_expDiag, hM', mul_one,</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>          mul_one]</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      · <span class="lk">rw</span> [h1.1 hi, Matrix.det_mul, Matrix.det_mul, det_expDiag, mul_one]</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  · <span class="lk">obtain</span> ⟨G, C, hG, hC, hCM, hΨ⟩ := h.one</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">obtain</span> ⟨G', C', hG', hC', hCM', hΨ'⟩ := h'.one</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">have</span> key := conj_expDiag Q.two_θ₁ hM hCM hCM'</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">rw</span> [← ofReal_one] at hG hG' hΨ hΨ' ⊢</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">refine</span> weak_of_eventually (d := C.det) (D := C * C'.adjugate) le_rfl hG hG' ?_ ?_</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    · filter_upwards [hΨ, hΨ'] <span class="lk">with</span> ζ h1 h2 hd</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      <span class="lk">rw</span> [h1 hd, h2 hd, pair_eq, key]</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    · filter_upwards [hΨ] <span class="lk">with</span> ζ h1 hd</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      <span class="lk">rw</span> [h1 hd, Matrix.det_mul, Matrix.det_mul, det_expDiag, mul_one]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a><span class="lc">/-- **The model problem determines its solution**, with determinant one. -/</span></span>
+<span class="ln" id="L267"><a id="hgRHP_regular"></a><a class="no" href="#L267">267</a><span class="lk">theorem</span> hgRHP_regular : Q.hgRHP.Regular <span class="lk">where</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  isPiecewiseLinear := Q.hgRHP_isPiecewiseLinear</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  det_jump k z _ _ := <span class="lk">by</span></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    change (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.M₁⁻¹ <span class="lk">else</span> Q.MInf).det = 1</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    split_ifs</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    · <span class="lk">exact</span> Q.det_M₁_inv</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    · <span class="lk">exact</span> det_expDiag _ _</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  det_factor := .of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    change (1 : Matrix (Fin 2) (Fin 2) ℂ).det * (expDiag Q.θ (-log z)).det = 1</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    <span class="lk">rw</span> [Matrix.det_one, det_expDiag, one_mul]</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  tendsto_expansion := <span class="lk">by</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ z⁻¹) Q.hgRHP.atInfinity (𝓝 0) :=</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      tendsto_inv₀_cobounded.mono_left inf_le_left</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    <span class="lk">have</span> h2 := (h1.smul_const Q.coeffOne).const_add 1</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    <span class="lk">rw</span> [zero_smul, add_zero] at h2</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">exact</span> h2</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  decay_pos := two_pos</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  isLittleO_leftFactor := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">have</span> hl : Q.hgRHP.atInfinity ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">have</span> h1 := isLittleO_norm_rpow (<span class="lk">show</span> (0 : ℝ) &lt; 2 <span class="lk">by</span> norm_num) hl</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">simp</span> only [Real.rpow_zero] at h1</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">refine</span> IsBigO.trans_isLittleO ?_ h1</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">exact</span> isBigO_const_const (‖(1 : Matrix (Fin 2) (Fin 2) ℂ)‖ *</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      ‖(1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹‖) one_ne_zero _</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  weak_det Ψ h s hs := (Q.weak_pair h h s hs).2</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  weak_mul_adjugate Ψ Ψ' h h' s hs := (Q.weak_pair h h' s hs).1</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a><span class="lc">/-! ### The explicit solution -/</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a><span class="lc">/-- Taylor's formula of order two at the origin. -/</span></span>
+<span class="ln" id="L297"><a id="taylor_two"></a><a class="no" href="#L297">297</a><span class="lk">theorem</span> taylor_two {f : ℂ → ℂ} {b : ℂ} (hf : AnalyticAt ℂ f 0) (hb : HasDerivAt f b 0) :</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    (<span class="lk">fun</span> w ↦ f w - (f 0 + w * b)) =O[𝓝 0] <span class="lk">fun</span> w ↦ ‖w‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">obtain</span> ⟨p, hp⟩ := hf</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> h1 := hp.isBigO_sub_partialSum_pow 2</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> h2 : p.coeff 1 = b := hp.deriv.symm.trans hb.deriv</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">have</span> h3 : p.coeff 0 = f 0 := hp.coeff_zero _</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">refine</span> h1.congr_left <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">rw</span> [zero_add, FormalMultilinearSeries.partialSum, Finset.sum_range_succ, Finset.sum_range_one,</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    p.apply_eq_pow_smul_coeff, p.apply_eq_pow_smul_coeff, h2, h3]</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">simp</span></span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a></span>
+<span class="ln" id="L308"><a id="hasDerivAt_diagFun_zero"></a><a class="no" href="#L308">308</a><span class="lk">theorem</span> hasDerivAt_diagFun_zero (P : HGData) : HasDerivAt P.diagFun (-P.a₁) 0 := <span class="lk">by</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">refine</span> (P.hasDerivAt_diagFun (<span class="lk">by</span> <span class="lk">simp</span>)).congr_deriv ?_</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">simp</span> [HGData.diagFun, HGData.offFun]</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a></span>
+<span class="ln" id="L312"><a id="hasDerivAt_offFun_zero"></a><a class="no" href="#L312">312</a><span class="lk">theorem</span> hasDerivAt_offFun_zero (P : HGData) : HasDerivAt P.offFun 1 0 := <span class="lk">by</span></span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">have</span> h1 : (0 : ℂ) = 0 := rfl</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> hc := GaussHypergeometric.succ_ne (GaussHypergeometric.succ_ne P.two_θ_ne)</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">rw</span> [<span class="lk">show</span> 2 * P.θ + 1 + 1 = 2 * P.θ + 2 <span class="lk">by</span> ring] at hc</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">refine</span> ((HGData.hasDerivAt_one_sub_cpow (w := 0) (<span class="lk">by</span> <span class="lk">simp</span>) P.θ₁).mul</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    ((hasDerivAt_id' (0 : ℂ)).fun_mul</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    (GaussHypergeometric.analyticAt_gauss (a := P.θ + P.θ₁ + P.θ₀ + 1)</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      (b := P.θ + P.θ₁ - P.θ₀ + 1) hc (x := 0)</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      (<span class="lk">by</span> <span class="lk">simp</span>)).differentiableAt.hasDerivAt)).congr_deriv ?_</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  <span class="lk">simp</span></span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a><span class="lc">/-- The expansion of the matrix of hypergeometric functions at `w = 0`. -/</span></span>
+<span class="ln" id="L324"><a id="hgMat_taylor"></a><a class="no" href="#L324">324</a><span class="lk">theorem</span> hgMat_taylor : (<span class="lk">fun</span> w ↦ Q.toData.hgMat w - (1 + w • Q.coeffOne)) =O[𝓝 0]</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    <span class="lk">fun</span> w ↦ ‖w‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">have</span> an : ∀ {f : ℂ → ℂ}, (∀ w : ℂ, ‖w‖ &lt; 1 → DifferentiableAt ℂ f w) → AnalyticAt ℂ f 0 :=</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    <span class="lk">fun</span> h ↦ DifferentiableOn.analyticAt (s := ball 0 1)</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      (<span class="lk">fun</span> w hw ↦ (h w (mem_ball_zero_iff.1 hw)).differentiableWithinAt)</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      (isOpen_ball.mem_nhds (mem_ball_self one_pos))</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  <span class="lk">have</span> ha : Q.toData.swap.a₁ = -Q.toData.a₁ := <span class="lk">by</span></span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>    <span class="lk">have</span> := Q.toData.θ_ne_zero</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">simp</span> only [HGData.a₁, HGData.swap]; field_simp</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  <span class="lk">have</span> h1 := taylor_two (an <span class="lk">fun</span> w ↦ Q.toData.differentiableAt_diagFun)</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    (hasDerivAt_diagFun_zero Q.toData)</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">have</span> h2 := (taylor_two (an <span class="lk">fun</span> w ↦ Q.toData.swap.differentiableAt_offFun)</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    (hasDerivAt_offFun_zero Q.toData.swap)).const_mul_left Q.toData.p</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> h3 := (taylor_two (an <span class="lk">fun</span> w ↦ Q.toData.differentiableAt_offFun)</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    (hasDerivAt_offFun_zero Q.toData)).const_mul_left Q.toData.q</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> h4 := taylor_two (an <span class="lk">fun</span> w ↦ Q.toData.swap.differentiableAt_diagFun)</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    (hasDerivAt_diagFun_zero Q.toData.swap)</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">have</span> o1 : ∀ P : HGData, P.diagFun 0 = 1 := <span class="lk">fun</span> P ↦ <span class="lk">by</span> <span class="lk">simp</span> [HGData.diagFun]</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">have</span> o2 : ∀ P : HGData, P.offFun 0 = 0 := <span class="lk">fun</span> P ↦ <span class="lk">by</span> <span class="lk">simp</span> [HGData.offFun]</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  fin_cases i &lt;;&gt; fin_cases j</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  · <span class="lk">refine</span> h1.congr_left <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">rw</span> [o1]; <span class="lk">simp</span> [HGData.hgMat, coeffOne]</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  · <span class="lk">refine</span> h2.congr_left <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">rw</span> [o2]; <span class="lk">simp</span> [HGData.hgMat, coeffOne, <span class="lk">show</span> Q.toData.p = pCoeff Q.θ₀ Q.θ₁ Q.θ <span class="lk">from</span> rfl]; ring</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  · <span class="lk">refine</span> h3.congr_left <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    <span class="lk">rw</span> [o2]; <span class="lk">simp</span> [HGData.hgMat, coeffOne, <span class="lk">show</span> Q.toData.q = pCoeff Q.θ₀ Q.θ₁ (-Q.θ) <span class="lk">from</span> rfl]; ring</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  · <span class="lk">refine</span> h4.congr_left <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    <span class="lk">rw</span> [o1, ha]; <span class="lk">simp</span> [HGData.hgMat, coeffOne]</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a><span class="lc">/-- **The explicit formula of the chapter**, where the series of `₂F₁ (1 / ζ)` converges. Elsewhere</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a><span class="lc">`hgSol` is its analytic continuation. -/</span></span>
+<span class="ln" id="L356"><a id="hgSol_apply"></a><a class="no" href="#L356">356</a><span class="lk">theorem</span> hgSol_apply {ζ : ℂ} (hs : ζ ∈ slitPlane) (h1 : 1 &lt; ‖ζ‖) :</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    Q.toData.hgSol ζ = (1 - ζ⁻¹) ^ Q.θ₁ •</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      (!![₂F₁ (Q.θ + Q.θ₁ + Q.θ₀) (Q.θ + Q.θ₁ - Q.θ₀) (2 * Q.θ) ζ⁻¹,</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>        pCoeff Q.θ₀ Q.θ₁ Q.θ * (ζ⁻¹ *</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>          ₂F₁ (1 - Q.θ + Q.θ₁ + Q.θ₀) (1 - Q.θ + Q.θ₁ - Q.θ₀) (2 - 2 * Q.θ) ζ⁻¹);</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>        pCoeff Q.θ₀ Q.θ₁ (-Q.θ) * (ζ⁻¹ *</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>          ₂F₁ (1 + Q.θ + Q.θ₁ + Q.θ₀) (1 + Q.θ + Q.θ₁ - Q.θ₀) (2 + 2 * Q.θ) ζ⁻¹),</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>        ₂F₁ (-Q.θ + Q.θ₁ + Q.θ₀) (-Q.θ + Q.θ₁ - Q.θ₀) (-(2 * Q.θ)) ζ⁻¹] *</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      !![ζ ^ (-Q.θ), 0; 0, ζ ^ Q.θ]) := <span class="lk">by</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">rw</span> [Q.toData.hgSol_eq hs h1, HGData.hgExplicit]</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  change _ * expDiag Q.θ (-log ζ) = _</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">rw</span> [expDiag_neg_log _ (slitPlane_ne_zero hs), ← Matrix.smul_mul]</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  congr 1</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">have</span> a1 : 1 - Q.θ + Q.θ₁ + Q.θ₀ = -Q.θ + Q.θ₁ + Q.θ₀ + 1 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">have</span> a2 : 1 - Q.θ + Q.θ₁ - Q.θ₀ = -Q.θ + Q.θ₁ - Q.θ₀ + 1 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> a3 : 2 - 2 * Q.θ = 2 * -Q.θ + 2 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> a4 : 1 + Q.θ + Q.θ₁ + Q.θ₀ = Q.θ + Q.θ₁ + Q.θ₀ + 1 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> a5 : 1 + Q.θ + Q.θ₁ - Q.θ₀ = Q.θ + Q.θ₁ - Q.θ₀ + 1 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">have</span> a6 : 2 + 2 * Q.θ = 2 * Q.θ + 2 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">have</span> a7 : -(2 * Q.θ) = 2 * -Q.θ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">rw</span> [a1, a2, a3, a4, a5, a6, a7]</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  ext i j</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  fin_cases i &lt;;&gt; fin_cases j</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  · rfl</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  · <span class="lk">exact</span> mul_left_comm _ _ _</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  · <span class="lk">exact</span> mul_left_comm _ _ _</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  · rfl</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a></span>
+<span class="ln" id="L384"><a id="hgSol_isLocal"></a><a class="no" href="#L384">384</a><span class="lk">theorem</span> hgSol_isLocal : Q.IsLocal Q.toData.hgSol := <span class="lk">by</span></span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">obtain</span> ⟨G₁, G₀, C, C₁, C₂, h⟩ := Q.toData.exists_connection Q.two_θ₀ Q.two_θ₁</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">have</span> hm := h.monodromy_eq</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">have</span> hs : C₂ = C₁ * Q.M₁⁻¹ := <span class="lk">by</span> <span class="lk">rw</span> [Q.M₁_inv, ← hm]; <span class="lk">exact</span> h.relation_segment</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  constructor</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  · <span class="lk">refine</span> ⟨G₁, C, ?_, h.det_C, ?_, ?_⟩</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    · filter_upwards [isOpen_ball.mem_nhds (mem_ball_self one_pos)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>      <span class="lk">exact</span> h.left_one ζ hζ</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    · <span class="lk">have</span> h1 : C * Q.M₁.adjugate = expDiag Q.θ₁ (-(2 * π * I)) * C := <span class="lk">by</span></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>        <span class="lk">rw</span> [← hm, ← Matrix.mul_assoc, ← Matrix.mul_assoc, Matrix.mul_nonsing_inv _ h.det_C.isUnit,</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>          Matrix.one_mul]</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      calc C * Q.M₁ = expDiag Q.θ₁ (2 * π * I) * (expDiag Q.θ₁ (-(2 * π * I)) * C) * Q.M₁ := <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>            <span class="lk">rw</span> [← Matrix.mul_assoc, expDiag_mul_neg, Matrix.one_mul]</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>        _ = expDiag Q.θ₁ (2 * π * I) * C * (Q.M₁.adjugate * Q.M₁) := <span class="lk">by</span></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>            <span class="lk">rw</span> [← h1]; <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>        _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [Matrix.adjugate_mul, Q.det_M₁, one_smul, Matrix.mul_one]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    · filter_upwards [isOpen_ball.mem_nhds (mem_ball_self one_pos)] <span class="lk">with</span> ζ hζ hd</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      <span class="lk">exact</span> h.form_one ζ hζ hd</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  · <span class="lk">refine</span> ⟨G₀, C₁, ?_, h.det_C₁, ?_, ?_⟩</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    · filter_upwards [isOpen_ball.mem_nhds (mem_ball_self one_pos)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>      <span class="lk">exact</span> h.left_zero ζ hζ</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    · <span class="lk">rw</span> [M₀, ← Matrix.mul_assoc, ← hs, h.relation_negative, MInf, expDiag_inv, Matrix.mul_assoc]</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      change _ * (expDiag Q.θ _ * _) = _</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>      <span class="lk">rw</span> [expDiag_mul_neg, Matrix.mul_one]</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>      rfl</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>    · filter_upwards [isOpen_ball.mem_nhds (mem_ball_self one_pos)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>      <span class="lk">refine</span> ⟨h.form_zero_pos ζ hζ, <span class="lk">fun</span> hi ↦ ?_⟩</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>      <span class="lk">rw</span> [← hs]; <span class="lk">exact</span> h.form_zero_neg ζ hζ hi</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a></span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a><span class="lc">/-- **The solution of the Gauss hypergeometric model problem.** -/</span></span>
+<span class="ln" id="L414"><a id="hgSol_isSolution"></a><a class="no" href="#L414">414</a><span class="lk">theorem</span> hgSol_isSolution : Q.hgRHP.IsSolution Q.toData.hgSol <span class="lk">where</span></span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  differentiableOn z hz := <span class="lk">by</span></span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    <span class="lk">rw</span> [hgRHP_contour, compl_compl] at hz</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    <span class="lk">exact</span> (Q.toData.hasDerivAt_hgSol hz).differentiableAt.differentiableWithinAt</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  hasJump k z hz hb := <span class="lk">by</span></span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    <span class="lk">obtain</span> ⟨G₁, G₀, C, C₁, C₂, h⟩ := Q.toData.exists_connection Q.two_θ₀ Q.two_θ₁</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    <span class="lk">rw</span> [hgRHP_basePoints] at hb</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    <span class="lk">simp</span> only [mem_insert_iff, mem_singleton_iff, not_or] at hb</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    <span class="lk">have</span> hz' : z.re &lt; 1 ∧ z.im = 0 ∧ (k = 1 → z.re &lt; 0) := <span class="lk">by</span></span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>      fin_cases k</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>      · <span class="lk">exact</span> ⟨(mem_leftRay.1 hz).1, (mem_leftRay.1 hz).2, <span class="lk">by</span> <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>      · <span class="lk">exact</span> ⟨(mem_leftRay.1 hz).1.trans one_pos, (mem_leftRay.1 hz).2,</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>          <span class="lk">fun</span> _ ↦ (mem_leftRay.1 hz).1⟩</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">have</span> hx : z = (z.re : ℂ) := Complex.ext (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span> [hz'.2.1])</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    <span class="lk">have</span> hr : (Q.hgRHP.ray k).right = {z | 0 &lt; z.im} := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>      fin_cases k &lt;;&gt; <span class="lk">exact</span> leftRay_right _</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    <span class="lk">have</span> hl : (Q.hgRHP.ray k).left = {z | z.im &lt; 0} := <span class="lk">by</span></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>      fin_cases k &lt;;&gt; <span class="lk">exact</span> leftRay_left _</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    <span class="lk">rw</span> [hr, hl]</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    change ∃ A, _ ∧ HasBoundaryValue _ _ _ (A * <span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.M₁⁻¹ <span class="lk">else</span> Q.MInf)</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    rcases lt_or_gt_of_ne (<span class="lk">show</span> z.re ≠ 0 <span class="lk">from</span> <span class="lk">fun</span> h0 ↦ hb.1 (<span class="lk">by</span> <span class="lk">rw</span> [hx, h0, ofReal_zero]))</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>      <span class="lk">with</span> hn | hp</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    · <span class="lk">obtain</span> ⟨A, hA, hA'⟩ := h.negative z.re hn</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>      <span class="lk">rw</span> [ite_eq_right <span class="lk">fun</span> h ↦ absurd h.2 hn.not_gt]</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>      <span class="lk">rw</span> [← hx] at hA hA'</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>      <span class="lk">exact</span> ⟨A, hA, hA'⟩</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    · <span class="lk">obtain</span> ⟨A, hA, hA'⟩ := h.segment z.re hp hz'.1</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>      <span class="lk">have</span> hk : k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>        fin_cases k</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>        · rfl</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>        · <span class="lk">exact</span> absurd (hz'.2.2 rfl) hp.not_gt</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>      <span class="lk">rw</span> [ite_eq_left ⟨hk, hp⟩, Q.M₁_inv, ← h.monodromy_eq]</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      <span class="lk">rw</span> [← hx] at hA hA'</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      <span class="lk">exact</span> ⟨A, hA, hA'⟩</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  localBehavior := Q.hgSol_isLocal</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  isBigO := <span class="lk">by</span></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ z⁻¹) Q.hgRHP.atInfinity (𝓝 0) :=</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      tendsto_inv₀_cobounded.mono_left inf_le_left</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>    <span class="lk">have</span> h2 := Q.hgMat_taylor.comp_tendsto h1</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    <span class="lk">refine</span> h2.congr' ?_ ?_</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>    · <span class="lk">have</span> h3 : ∀ᶠ z : ℂ <span class="lk">in</span> Q.hgRHP.atInfinity, 1 &lt; ‖z‖ :=</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>        (tendsto_norm_cobounded_atTop.eventually_gt_atTop 1).filter_mono inf_le_left</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>      filter_upwards [h3, mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz hd</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>      <span class="lk">rw</span> [hgRHP_contour, compl_compl, mem_hgDomain] at hd</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      <span class="lk">have</span> hs : z ∈ slitPlane := mem_slitPlane_iff.2 (hd.imp_left <span class="lk">fun</span> h ↦ one_pos.trans h)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      change _ = (1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ * _ * (expDiag Q.θ (-log z))⁻¹ -</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>        (1 + z⁻¹ • Q.coeffOne)</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>      <span class="lk">rw</span> [Q.toData.hgSol_eq hs hz, HGData.hgExplicit, inv_one, Matrix.one_mul, expDiag_inv,</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>        Matrix.mul_assoc]</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>      change _ = _ * (expDiag Q.θ _ * _) - _</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>      <span class="lk">rw</span> [expDiag_mul_neg, Matrix.mul_one]</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      rfl</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    · <span class="lk">refine</span> .of_forall <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      change ‖z⁻¹‖ ^ 2 = ‖z‖ ^ (-(2 : ℝ))</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>      <span class="lk">rw</span> [norm_inv, inv_pow, Real.rpow_neg (norm_nonneg z)]</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>      norm_cast</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a></span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a><span class="lc">/-- **Uniqueness**: every solution of the model problem is the one of the chapter. -/</span></span>
+<span class="ln" id="L472"><a id="hgRHP_unique"></a><a class="no" href="#L472">472</a><span class="lk">theorem</span> hgRHP_unique {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (h : Q.hgRHP.IsSolution Ψ) :</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    ∀ ζ ∈ hgDomain, Ψ ζ = Q.toData.hgSol ζ := <span class="lk">fun</span> ζ hζ ↦</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  Q.hgRHP_regular.unique h Q.hgSol_isSolution ζ (<span class="lk">by</span> rwa [hgRHP_contour, compl_compl])</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a></span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a><span class="lc">/-- The residue `A₁` in terms of the first coefficient at infinity. -/</span></span>
+<span class="ln" id="L477"><a id="A₁_eq"></a><a class="no" href="#L477">477</a><span class="lk">theorem</span> A₁_eq : Q.toData.A₁ = -Q.coeffOne +</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    Q.θ • (diagPM 1 * Q.coeffOne - Q.coeffOne * diagPM 1) := <span class="lk">by</span></span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>  ext i j</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    <span class="lk">simp</span> [HGData.A₁, coeffOne, diagPM,</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>      <span class="lk">show</span> Q.toData.p = pCoeff Q.θ₀ Q.θ₁ Q.θ <span class="lk">from</span> rfl,</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>      <span class="lk">show</span> Q.toData.q = pCoeff Q.θ₀ Q.θ₁ (-Q.θ) <span class="lk">from</span> rfl, <span class="lk">show</span> Q.toData.θ = Q.θ <span class="lk">from</span> rfl] &lt;;&gt; ring</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a></span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a><span class="lk">end</span> HGParam</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a></span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

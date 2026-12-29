@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/TacnodeEquation.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/TacnodeEquation.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/TacnodeEquation.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.TacnodeAlgebra</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.TacnodeTrace</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The tacnode problem and Painlevé II</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Let `Ψ₁` be the first coefficient of the solution at infinity, and let `c, c', d, d'` be `-i` times</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">its entries `(1, 3)`, `(2, 4)`, `(1, 4)`, `(2, 3)`. The parameters move along a curve</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`t ↦ (s₁, s₂, τ)`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `IsTacFamily.coeff_one_eq`: `Ψ₁` in terms of `c, c', d, d'` and two more functions `X`, `Y`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsTacFamily.U_eq`: the matrix of the equation in `ζ` is the one of the literature.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsTacFamily.hasDerivAt_d`, `IsTacFamily.hasDerivAt_X`: a closed system for `d, d', X, Y`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsTacFamily.mul_c`: `r₁ c = s₁² - H` and `r₂ c' = s₂² - H`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### The functions in the first coefficient -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- `c = -i (Ψ₁)₁₃`. -/</span></span>
+<span class="ln" id="L29"><a id="tacc"></a><a class="no" href="#L29">29</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacc (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ := -I * C 1 t 0 2</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-- `c' = -i (Ψ₁)₂₄`. -/</span></span>
+<span class="ln" id="L32"><a id="tacc&#x27;"></a><a class="no" href="#L32">32</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacc' (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ := -I * C 1 t 1 3</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- `d = -i (Ψ₁)₁₄`. -/</span></span>
+<span class="ln" id="L35"><a id="tacd"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacd (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ := -I * C 1 t 0 3</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- `d' = -i (Ψ₁)₂₃`. -/</span></span>
+<span class="ln" id="L38"><a id="tacd&#x27;"></a><a class="no" href="#L38">38</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacd' (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ := -I * C 1 t 1 2</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a><span class="lc">/-- `X = (c - r₁ τ) d - (Ψ₁)₃₄`. -/</span></span>
+<span class="ln" id="L41"><a id="tacX"></a><a class="no" href="#L41">41</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacX (r₁ : ℝ) (τ : ℂ → ℂ) (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  (tacc C t - r₁ * τ t) * tacd C t - C 1 t 2 3</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a><span class="lc">/-- `Y = (c' - r₂ τ) d' + (Ψ₁)₄₃`. -/</span></span>
+<span class="ln" id="L45"><a id="tacY"></a><a class="no" href="#L45">45</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacY (r₂ : ℝ) (τ : ℂ → ℂ) (C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  (tacc' C t - r₂ * τ t) * tacd' C t + C 1 t 3 2</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lk">variable</span> {φ₁ φ₂ r₁ r₂ : ℝ} {s₁ s₂ τ g₁ g₂ g₃ : ℂ → ℂ} {t : ℂ} {U : Set ℂ} {N : ℕ}</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  {Ψ : ℂ → ℂ → Matrix (Fin 4) (Fin 4) ℂ} {C : ℕ → ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- `ring`, using `I² = -1`. -/</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>local macro "ring_I" : tactic =&gt; `(tactic| first</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  | ring1</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  | (ring_nf; <span class="lk">simp</span> only [I_sq, I_pow_three, I_pow_four]; ring1))</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="neg_I_mul"></a><a class="no" href="#L56">56</a><span class="lk">private</span> <span class="lk">theorem</span> neg_I_mul (x : ℂ) : x = I * (-I * x) := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">rw</span> [← mul_assoc, mul_neg, I_mul_I, neg_neg, one_mul]</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lk">namespace</span> IsTacFamily</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a><span class="lc">/-- **The first coefficient**, and the relation `r₁ X d' = r₂ Y d`. -/</span></span>
+<span class="ln" id="L62"><a id="coeff_one_eq"></a><a class="no" href="#L62">62</a><span class="lk">theorem</span> coeff_one_eq (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    C 1 t = tacMmat r₁ r₂ (s₁ t) (s₂ t) (τ t) (tacc C t) (tacc' C t) (tacd C t) (tacd' C t)</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      (tacX r₁ τ C t) (tacY r₂ τ C t) (C 1 t 0 0) (C 1 t 1 1) (C 1 t 2 0) (C 1 t 3 1) ∧</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    r₁ * (tacX r₁ τ C t * tacd' C t) = r₂ * (tacY r₂ τ C t * tacd C t) :=</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  tac_algebra hD.pos₁.ne' hD.pos₂.ne' (K := C 2 t) rfl rfl (coeff_two h hD ht) (neg_I_mul _)</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    (neg_I_mul _) (neg_I_mul _) (neg_I_mul _) (<span class="lk">by</span> <span class="lk">rw</span> [tacX]; ring) (<span class="lk">by</span> <span class="lk">rw</span> [tacY]; ring)</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lc">/-- **The matrix of the equation in `ζ`**, written with the entries of `Ψ₁`. -/</span></span>
+<span class="ln" id="L71"><a id="U_eq"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> U_eq (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    tacU₀ r₁ r₂ s₁ s₂ τ C t = tacUmat r₁ r₂ (s₁ t) (s₂ t) (τ t) (tacc C t) (tacc' C t) (tacd C t)</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>      (tacd' C t) (tacX r₁ τ C t) (tacY r₂ τ C t) := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">rw</span> [tacU₀, (coeff_one_eq h hD ht).1]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">exact</span> tacUmat_eq hD.pos₁.ne' hD.pos₂.ne' _ _ _ _</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a><span class="lc">/-- The derivative of the matrix in the equation in `ζ`. -/</span></span>
+<span class="ln" id="L79"><a id="hasDerivAt_Umat"></a><a class="no" href="#L79">79</a><span class="lk">theorem</span> hasDerivAt_Umat (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    HasDerivAt (<span class="lk">fun</span> t ↦ tacUmat r₁ r₂ (s₁ t) (s₂ t) (τ t) (tacc C t) (tacc' C t) (tacd C t)</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>      (tacd' C t) (tacX r₁ τ C t) (tacY r₂ τ C t)) (tacZ r₁ r₂ (g₁ t) (g₂ t) (g₃ t)</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>        (tacMmat r₁ r₂ (s₁ t) (s₂ t) (τ t) (tacc C t) (tacc' C t) (tacd C t) (tacd' C t)</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>          (tacX r₁ τ C t) (tacY r₂ τ C t) (C 1 t 0 0) (C 1 t 1 1) (C 1 t 2 0) (C 1 t 3 1))</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>        (tacUmat r₁ r₂ (s₁ t) (s₂ t) (τ t) (tacc C t) (tacc' C t) (tacd C t)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>          (tacd' C t) (tacX r₁ τ C t) (tacY r₂ τ C t))) t := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> h1 := hasDerivAt_U (N := N + 1) h hD ht</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [tacV₀, U_eq h hD ht, (coeff_one_eq h hD ht).1] at h1</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">refine</span> h1.congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  filter_upwards [hD.isOpen.mem_nhds ht] <span class="lk">with</span> t ht using (U_eq h hD ht).symm</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a><span class="lc">/-- **The derivatives of `d` and `d'`.** -/</span></span>
+<span class="ln" id="L93"><a id="hasDerivAt_d"></a><a class="no" href="#L93">93</a><span class="lk">theorem</span> hasDerivAt_d (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    HasDerivAt (tacd C) (-tacδ r₁ r₂ (s₁ t) (s₂ t) (τ t) (g₁ t) (g₂ t) (g₃ t) * tacd C t +</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>      r₁ * tacS' r₁ r₂ (τ t) (g₁ t) (g₂ t) (g₃ t) * tacX r₁ τ C t) t ∧</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    HasDerivAt (tacd' C) (tacδ r₁ r₂ (s₁ t) (s₂ t) (τ t) (g₁ t) (g₂ t) (g₃ t) * tacd' C t +</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      r₂ * tacS' r₁ r₂ (τ t) (g₁ t) (g₂ t) (g₃ t) * tacY r₂ τ C t) t := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 hD.pos₁.ne'</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 hD.pos₂.ne'</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> h1 := hasDerivAt_Umat h hD ht</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">obtain</span> ⟨z1, z2⟩ := tacZ_entries hD.pos₁.ne' hD.pos₂.ne' (g₁ t) (g₂ t) (g₃ t) rfl</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    (s₁ := s₁ t) (s₂ := s₂ t) (τ := τ t) (c := tacc C t) (c' := tacc' C t) (d := tacd C t)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    (d' := tacd' C t) (X := tacX r₁ τ C t) (Y := tacY r₂ τ C t) (a := C 1 t 0 0) (b := C 1 t 1 1)</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    (e := C 1 t 2 0) (f := C 1 t 3 1)</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h2 := hasDerivAt_entry h1 0 1</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> h3 := hasDerivAt_entry h1 1 0</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">rw</span> [z1] at h2</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">rw</span> [z2] at h3</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  constructor</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  · <span class="lk">refine</span> ((h2.const_mul (r₂ : ℂ)⁻¹).congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    · change _ = (r₂ : ℂ)⁻¹ * (r₂ * tacd C t)</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>      <span class="lk">rw</span> [inv_mul_cancel_left₀ k₂]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    · <span class="lk">rw</span> [inv_mul_cancel_left₀ k₂]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  · <span class="lk">refine</span> ((h3.const_mul (-(r₁ : ℂ)⁻¹)).congr_of_eventuallyEq</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>      (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    · change _ = -(r₁ : ℂ)⁻¹ * -(r₁ * tacd' C t)</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      <span class="lk">rw</span> [neg_mul_neg, inv_mul_cancel_left₀ k₁]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    · <span class="lk">rw</span> [neg_mul_neg, inv_mul_cancel_left₀ k₁]</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lc">/-- **The diagonal entries**: `(r₁ c)' = 2 g₁ s₁ + r₁ r₂ S' d d'`. -/</span></span>
+<span class="ln" id="L122"><a id="hasDerivAt_c"></a><a class="no" href="#L122">122</a><span class="lk">theorem</span> hasDerivAt_c (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    HasDerivAt (<span class="lk">fun</span> t ↦ r₁ * tacc C t) (2 * g₁ t * s₁ t +</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      r₁ * r₂ * tacS' r₁ r₂ (τ t) (g₁ t) (g₂ t) (g₃ t) * (tacd C t * tacd' C t)) t ∧</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    HasDerivAt (<span class="lk">fun</span> t ↦ r₂ * tacc' C t) (2 * g₂ t * s₂ t +</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      r₁ * r₂ * tacS' r₁ r₂ (τ t) (g₁ t) (g₂ t) (g₃ t) * (tacd C t * tacd' C t)) t := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> h1 := hasDerivAt_Umat h hD ht</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">obtain</span> ⟨z1, z2⟩ := tacZ_diag hD.pos₁.ne' hD.pos₂.ne' (g₁ := g₁ t) (g₂ := g₂ t) (g₃ := g₃ t)</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    (s₁ := s₁ t) (s₂ := s₂ t) (τ := τ t) (c := tacc C t) (c' := tacc' C t) (d := tacd C t)</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    (d' := tacd' C t) (X := tacX r₁ τ C t) (Y := tacY r₂ τ C t) (a := C 1 t 0 0) (b := C 1 t 1 1)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    (e := C 1 t 2 0) (f := C 1 t 3 1) (coeff_one_eq h hD ht).2 rfl</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> h0 := (hD.hasDerivAt₃ t).const_mul (((r₁ : ℂ) ^ 2 + r₂ ^ 2) / 2)</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> h2 := h0.sub (hasDerivAt_entry h1 0 0)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> h3 := (hasDerivAt_entry h1 1 1).add h0</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">rw</span> [z1] at h2</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">rw</span> [z2] at h3</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  constructor</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  · <span class="lk">refine</span> (h2.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">simp</span> [tacUmat]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  · <span class="lk">refine</span> (h3.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">simp</span> [tacUmat]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a><span class="lc">/-- **The derivatives of `X` and `Y`.** -/</span></span>
+<span class="ln" id="L146"><a id="hasDerivAt_X"></a><a class="no" href="#L146">146</a><span class="lk">theorem</span> hasDerivAt_X (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    HasDerivAt (tacX r₁ τ C) (-tacδ r₁ r₂ (s₁ t) (s₂ t) (τ t) (g₁ t) (g₂ t) (g₃ t) * tacX r₁ τ C t +</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      tacS' r₁ r₂ (τ t) (g₁ t) (g₂ t) (g₃ t) *</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>        (r₁ * r₂ ^ 2 * tacS r₁ r₂ (s₁ t) (s₂ t) (τ t) / (r₁ ^ 2 + r₂ ^ 2) * tacd C t +</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>          2 * r₂ * tacd C t ^ 2 * tacd' C t)) t ∧</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    HasDerivAt (tacY r₂ τ C) (tacδ r₁ r₂ (s₁ t) (s₂ t) (τ t) (g₁ t) (g₂ t) (g₃ t) * tacY r₂ τ C t +</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      tacS' r₁ r₂ (τ t) (g₁ t) (g₂ t) (g₃ t) *</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>        (r₁ ^ 2 * r₂ * tacS r₁ r₂ (s₁ t) (s₂ t) (τ t) / (r₁ ^ 2 + r₂ ^ 2) * tacd' C t +</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>          2 * r₁ * tacd C t * tacd' C t ^ 2)) t := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 hD.pos₁.ne'</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 hD.pos₂.ne'</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> k₃ : (r₁ : ℂ) ^ 2 + r₂ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">have</span> : 0 &lt; r₁ ^ 2 + r₂ ^ 2 := <span class="lk">by</span> <span class="lk">have</span> := hD.pos₁; positivity</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    exact_mod_cast this.ne'</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">have</span> h1 := hasDerivAt_Umat h hD ht</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">obtain</span> ⟨z1, z2⟩ := tacZ_lower hD.pos₁.ne' hD.pos₂.ne' (g₁ := g₁ t) (g₂ := g₂ t) (g₃ := g₃ t)</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    (s₁ := s₁ t) (s₂ := s₂ t) (τ := τ t) (c := tacc C t) (c' := tacc' C t) (d := tacd C t)</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    (d' := tacd' C t) (X := tacX r₁ τ C t) (Y := tacY r₂ τ C t) (a := C 1 t 0 0) (b := C 1 t 1 1)</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    (e := C 1 t 2 0) (f := C 1 t 3 1) rfl</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> h0 := (hD.hasDerivAt₃ t).const_mul (((r₁ : ℂ) ^ 2 + r₂ ^ 2) / 2)</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">have</span> u00 := (h0.sub (hasDerivAt_entry h1 0 0)).const_mul ((r₁ : ℂ)⁻¹)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">have</span> u11 := ((hasDerivAt_entry h1 1 1).add h0).const_mul ((r₂ : ℂ)⁻¹)</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> u01 := (hasDerivAt_entry h1 0 1).const_mul ((r₂ : ℂ)⁻¹)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> u10 := (hasDerivAt_entry h1 1 0).const_mul (-(r₁ : ℂ)⁻¹)</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> u21 := hasDerivAt_entry h1 2 1</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> u30 := hasDerivAt_entry h1 3 0</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> hm := (u11.const_mul (r₁ : ℂ)).add (u00.const_mul (r₂ : ℂ))</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  constructor</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  · <span class="lk">refine</span> ((((hm.mul u01).sub (u21.const_mul I)).const_mul</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      ((r₂ : ℂ) / (r₁ ^ 2 + r₂ ^ 2))).congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    · <span class="lk">simp</span> [tacUmat]</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>      field_simp</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      ring_I</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    · <span class="lk">refine</span> mul_left_cancel₀ (mul_ne_zero (mul_ne_zero k₁ k₂) k₃) ?_</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      <span class="lk">rw</span> [z1]</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      <span class="lk">simp</span> [tacUmat]</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>      field_simp</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  · <span class="lk">refine</span> ((((hm.mul u10).sub (u30.const_mul I)).const_mul</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      ((r₁ : ℂ) / (r₁ ^ 2 + r₂ ^ 2))).congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    · <span class="lk">simp</span> [tacUmat]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>      field_simp</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      ring_I</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    · <span class="lk">refine</span> mul_left_cancel₀ (mul_ne_zero (mul_ne_zero k₁ k₂) k₃) ?_</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      <span class="lk">rw</span> [z2]</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      <span class="lk">simp</span> [tacUmat]</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      field_simp</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      ring</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a><span class="lc">/-- **The entries `c` and `c'`**: `r₁ c = s₁² - H` and `r₂ c' = s₂² - H`, with</span></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a><span class="lc">`H = (r₁² + r₂²) X Y - r₁ r₂ S d d' - (r₁² + r₂²) d² d'²`. -/</span></span>
+<span class="ln" id="L197"><a id="mul_c"></a><a class="no" href="#L197">197</a><span class="lk">theorem</span> mul_c (h : IsTacFamily φ₁ φ₂ r₁ r₂ s₁ s₂ τ U (N + 3) Ψ C)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    (hD : IsTacCurve φ₁ φ₂ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ U) (ht : t ∈ U) :</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    r₁ * tacc C t - r₂ * tacc' C t = s₁ t ^ 2 - s₂ t ^ 2 ∧</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    r₁ * tacc C t = s₁ t ^ 2 - ((r₁ ^ 2 + r₂ ^ 2) * tacX r₁ τ C t * tacY r₂ τ C t -</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      r₁ * r₂ * tacS r₁ r₂ (s₁ t) (s₂ t) (τ t) * tacd C t * tacd' C t -</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      (r₁ ^ 2 + r₂ ^ 2) * tacd C t ^ 2 * tacd' C t ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := coeff_one_eq h hD ht</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">exact</span> tac_trace_algebra hD.pos₁.ne' hD.pos₂.ne' h1 rfl (U_eq h hD ht) rfl rfl h2</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    (trace_two h hD ht) (trace_four h hD ht rfl rfl rfl rfl)</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a><span class="lk">end</span> IsTacFamily</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

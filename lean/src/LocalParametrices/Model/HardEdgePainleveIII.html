@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HardEdgePainleveIII.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HardEdgePainleveIII.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HardEdgePainleveIII.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIIISymmetry</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The hard-edge Painlevé III (D₇) parametrix in the form of the text</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">In `Model/PainleveIII.lean` the local form at the origin is `exp (-s/(2ζ) σ₃) ζ ^ (β/2 σ₃) E k`, for</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">any `β` and any consistent matrices `E k`. This file states the problem of Chapter 18 itself, with</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`Ψ = (Q + O(ζ)) exp (s/(2ζ) σ₃) ζ ^ (α/2 σ₃) E k` and the matrices `E = 1, J₁, J₃⁻¹` in</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`Ω₁, Ω₂, Ω₃`, and its results with the signs of the text.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `hardEdgePIIIRHP α s`: the model problem.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `hardEdgePIIIForm_one`, `hardEdgePIIIForm_two`, `hardEdgePIIIForm_three`: the local form in the</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  three sectors.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `isEssForm_hardEdgePIIIConn`: the matrices `E k` are consistent with the jumps for `re s &gt; 0`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `hardEdgePIII_isSolution_iff`: the solutions are those of `piiiRHP` for `β = -α`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `hardEdgePIII_unique`, `hardEdgePIII_det_eq_one`, `hardEdgePIII_schwarz`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `IsHardEdgePIIIFamily`: a holomorphic family of solutions. Its existence is a hypothesis.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `IsHardEdgePIIIFamily.lax_zeta`, `lax_s`: the Lax pair.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `IsHardEdgePIIIFamily.det_A₂`, `trace_A₁_mul_A₂`: `det A₂ = -s² / 4` and `tr (A₁ A₂) = -α s / 2`.</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">* `IsHardEdgePIIIFamily.painleveIII`:</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">  `y'' = y'² / y - y' / s + 2 y² / s + α / s² - 1 / (s² y)`.</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">* `IsHardEdgePIIIFamily.painleveIII_canonical`: `w(t) = t y(t²)` satisfies</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">  `w'' = w'² / w - w' / t + (8 w² + 4 α) / t - 4 / w`.</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">-/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a><span class="lk">variable</span> {α s : ℂ}</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-! ### The local form -/</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lc">/-- The connection matrices `J₃⁻¹, 1, J₁` in the sectors `Ω₃, Ω₁, Ω₂`. -/</span></span>
+<span class="ln" id="L40"><a id="hardEdgePIIIConn"></a><a class="no" href="#L40">40</a><span class="lk">noncomputable</span> <span class="lk">def</span> hardEdgePIIIConn (α : ℂ) : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  ![!![1, 0; exp (-(I * π * α)), 1], 1, !![1, 0; -exp (I * π * α), 1]]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">/-- `E₃ = J₃⁻¹`. -/</span></span>
+<span class="ln" id="L44"><a id="hardEdgePIIIConn_zero"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> hardEdgePIIIConn_zero (α : ℂ) : hardEdgePIIIConn α 0 = (piiiJump α 0)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  change _ = (!![1, 0; -exp (-(I * π * α)), 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">rw</span> [lower_inv, neg_neg]; rfl</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lc">/-- `E₂ = J₁`. -/</span></span>
+<span class="ln" id="L49"><a id="hardEdgePIIIConn_two"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> hardEdgePIIIConn_two (α : ℂ) : hardEdgePIIIConn α 2 = piiiJump α 1 := rfl</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a id="det_hardEdgePIIIConn"></a><a class="no" href="#L51">51</a><span class="lk">theorem</span> det_hardEdgePIIIConn (α : ℂ) (k : Fin 3) : (hardEdgePIIIConn α k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [hardEdgePIIIConn, Matrix.det_fin_two]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a><span class="lc">/-- The local form `exp (s/(2ζ) σ₃) ζ ^ (α/2 σ₃) E k`. -/</span></span>
+<span class="ln" id="L55"><a id="hardEdgePIIIForm"></a><a class="no" href="#L55">55</a><span class="lk">noncomputable</span> <span class="lk">def</span> hardEdgePIIIForm (α s : ℂ) : ℂ → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  essForm piiiAngle (hardEdgePIIIConn α) ![α / 2, -(α / 2)] ![s / 2, -(s / 2)]</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a id="hardEdgePIIIForm_eq"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> hardEdgePIIIForm_eq {ζ : ℂ} (h0 : ζ ≠ 0) {k : Fin 3}</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    (hk : arg ζ ∈ Ioo (sectorLo piiiAngle k) (piiiAngle k)) :</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    hardEdgePIIIForm α s ζ = !![exp (s / (2 * ζ)), 0; 0, exp (-(s / (2 * ζ)))] *</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      !![ζ ^ (α / 2), 0; 0, ζ ^ (-(α / 2))] * hardEdgePIIIConn α k := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">rw</span> [hardEdgePIIIForm, essForm, sectorMat_eq piiiAngle_sector hk]</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  congr 1</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  ext i j</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [essGauge, cpow_def_of_ne_zero h0, ← exp_add] &lt;;&gt;</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    ring_nf</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a><span class="lc">/-- The local form in `Ω₁`, where `E₁ = 1`. -/</span></span>
+<span class="ln" id="L69"><a id="hardEdgePIIIForm_one"></a><a class="no" href="#L69">69</a><span class="lk">theorem</span> hardEdgePIIIForm_one {ζ : ℂ} (h0 : ζ ≠ 0) (h : |arg ζ| &lt; 2 * π / 3) :</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    hardEdgePIIIForm α s ζ = !![exp (s / (2 * ζ)), 0; 0, exp (-(s / (2 * ζ)))] *</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>      !![ζ ^ (α / 2), 0; 0, ζ ^ (-(α / 2))] := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">rw</span> [hardEdgePIIIForm_eq (k := 1) h0 (abs_lt.1 h)]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">exact</span> Matrix.mul_one _</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a><span class="lc">/-- The local form in `Ω₂`, where `E₂ = J₁`. -/</span></span>
+<span class="ln" id="L76"><a id="hardEdgePIIIForm_two"></a><a class="no" href="#L76">76</a><span class="lk">theorem</span> hardEdgePIIIForm_two {ζ : ℂ} (h1 : 2 * π / 3 &lt; arg ζ) (h2 : arg ζ &lt; π) :</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    hardEdgePIIIForm α s ζ = !![exp (s / (2 * ζ)), 0; 0, exp (-(s / (2 * ζ)))] *</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      !![ζ ^ (α / 2), 0; 0, ζ ^ (-(α / 2))] * !![1, 0; -exp (I * π * α), 1] := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">have</span> h0 : ζ ≠ 0 := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">rw</span> [h, arg_zero] at h1; linarith [Real.pi_pos]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">exact</span> hardEdgePIIIForm_eq (k := 2) h0 ⟨h1, h2⟩</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lc">/-- The local form in `Ω₃`, where `E₃ = J₃⁻¹`. -/</span></span>
+<span class="ln" id="L84"><a id="hardEdgePIIIForm_three"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> hardEdgePIIIForm_three {ζ : ℂ} (h : arg ζ &lt; -(2 * π / 3)) :</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    hardEdgePIIIForm α s ζ = !![exp (s / (2 * ζ)), 0; 0, exp (-(s / (2 * ζ)))] *</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>      !![ζ ^ (α / 2), 0; 0, ζ ^ (-(α / 2))] * !![1, 0; exp (-(I * π * α)), 1] := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> h0 : ζ ≠ 0 := <span class="lk">fun</span> h' ↦ <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">rw</span> [h', arg_zero] at h; linarith [Real.pi_pos]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">exact</span> hardEdgePIIIForm_eq (k := 0) h0 ⟨neg_pi_lt_arg ζ, h⟩</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lc">/-- The matrix which exchanges the two exponentials. -/</span></span>
+<span class="ln" id="L92"><a id="swap_mul_essGauge"></a><a class="no" href="#L92">92</a><span class="lk">theorem</span> swap_mul_essGauge (a c z : ℂ) :</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    !![0, 1; -1, 0] * essGauge ![a, -a] ![c, -c] z =</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      essGauge ![-a, a] ![-c, c] z * !![0, 1; -1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  ext i j</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [essGauge]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a id="piiiConn_eq_swap_mul"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> piiiConn_eq_swap_mul (α : ℂ) (k : Fin 3) :</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    piiiConn α !![0, 1; -1, 0] k = !![0, 1; -1, 0] * hardEdgePIIIConn α k := <span class="lk">by</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  fin_cases k</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  · change _ * (piiiJump α 0)⁻¹ = _ * hardEdgePIIIConn α 0</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">rw</span> [hardEdgePIIIConn_zero]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  · <span class="lk">exact</span> (Matrix.mul_one _).symm</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  · rfl</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a><span class="lc">/-- The relation to the local form in `Model/PainleveIII.lean`, for `β = -α`. -/</span></span>
+<span class="ln" id="L107"><a id="piiiForm_eq_swap_mul"></a><a class="no" href="#L107">107</a><span class="lk">theorem</span> piiiForm_eq_swap_mul {ζ : ℂ} (hζ : ζ ∈ (piiiJumpData α).contourᶜ) :</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    piiiForm (-α) (piiiConn α !![0, 1; -1, 0]) s ζ =</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      !![0, 1; -1, 0] * hardEdgePIIIForm α s ζ := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">obtain</span> ⟨-, k, hk⟩ := piiiAngle_sector.exists_sector (<span class="lk">fun</span> _ ↦ rfl) hζ</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">rw</span> [piiiForm, hardEdgePIIIForm, essForm, essForm, sectorMat_eq piiiAngle_sector hk,</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    sectorMat_eq piiiAngle_sector hk, piiiConn_eq_swap_mul, ← Matrix.mul_assoc,</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    ← Matrix.mul_assoc, swap_mul_essGauge, neg_div, neg_neg]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a id="det_hardEdgePIIIForm"></a><a class="no" href="#L115">115</a><span class="lk">theorem</span> det_hardEdgePIIIForm (α s ζ : ℂ) : (hardEdgePIIIForm α s ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  classical</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">rw</span> [hardEdgePIIIForm, essForm, Matrix.det_mul, det_essGauge (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span>), one_mul,</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    sectorMat]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  split_ifs</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  exacts [det_hardEdgePIIIConn _ _, Matrix.det_one]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a><span class="lc">/-- **The connection matrices are consistent with the jumps** for `re s &gt; 0`: exactly on `Σ₁` and</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a><span class="lc">`Σ₃`, and up to an exponentially small term on `Σ₂`. -/</span></span>
+<span class="ln" id="L124"><a id="isEssForm_hardEdgePIIIConn"></a><a class="no" href="#L124">124</a><span class="lk">theorem</span> isEssForm_hardEdgePIIIConn (α : ℂ) (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    IsEssForm piiiAngle (piiiJump α) (hardEdgePIIIConn α) ![α / 2, -(α / 2)]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>      ![s / 2, -(s / 2)] := <span class="lk">by</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">set</span> q := exp (I * π * α) <span class="lk">with</span> hq</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> hq' : exp (-(I * π * α)) = q⁻¹ := exp_neg _</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> hq0 : q ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> hΔ : (Matrix.diagonal <span class="lk">fun</span> i ↦ exp (-(2 * π * I * (![α / 2, -(α / 2)] : Fin 2 → ℂ) i))) =</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      !![q⁻¹, 0; 0, q] := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">rw</span> [← hq', hq]</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    ext i j</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring_nf</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> <span class="lk">simp</span>, <span class="lk">by</span> <span class="lk">simp</span>, det_hardEdgePIIIConn α, ![1, 1, !![1, -q⁻¹; 0, 1]],</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    ![1, 1, !![1, -q; 0, 1]], <span class="lk">fun</span> j ↦ ?_, <span class="lk">fun</span> j ↦ ?_, ?_, ?_, <span class="lk">fun</span> k i j hij ↦ ?_⟩</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  · fin_cases j</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    · change hardEdgePIIIConn α 0 * piiiJump α 0 = 1 * 1</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      <span class="lk">rw</span> [hardEdgePIIIConn_zero, Matrix.nonsing_inv_mul _ (<span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>        <span class="lk">rw</span> [det_piiiJump]; <span class="lk">exact</span> isUnit_one), Matrix.mul_one]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    · rfl</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  · fin_cases j &lt;;&gt; rfl</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  · <span class="lk">rw</span> [hΔ]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    change (!![1, 0; -q, 1] : Matrix (Fin 2) (Fin 2) ℂ) * !![0, -1; 1, 0] =</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      !![1, -q⁻¹; 0, 1] * !![q⁻¹, 0; 0, q] * !![1, 0; exp (-(I * π * α)), 1]</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">rw</span> [hq']</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    ext i j</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hq0]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  · <span class="lk">rw</span> [hΔ]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    ext i j</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hq0]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  · fin_cases k</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    · <span class="lk">simp</span> at hij</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    · <span class="lk">simp</span> at hij</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    · <span class="lk">have</span> h3 : i = 0 ∧ j = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>        <span class="lk">have</span> e : (!![1, -q; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ = !![1, q; 0, 1] := <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>          <span class="lk">refine</span> Matrix.inv_eq_right_inv ?_</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>          ext i j</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>          fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>        change ((!![1, -q⁻¹; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>          ((!![1, -q; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ - 1) i j ≠ 0 at hij</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>        <span class="lk">rw</span> [e] at hij</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>        fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>      <span class="lk">obtain</span> ⟨rfl, rfl⟩ := h3</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>      change (conj (s / 2 - -(s / 2)) * exp ((π : ℝ) * I)).re &lt; 0</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      <span class="lk">rw</span> [sub_neg_eq_add, add_halves, exp_pi_mul_I, mul_neg_one, neg_re, conj_re]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      linarith</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a><span class="lc">/-! ### The problem -/</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a><span class="lc">/-- **The hard-edge Painlevé III model problem of the text.** The jumps on `Σ₁, Σ₂, Σ₃` are</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a><span class="lc">`J₁, J₂, J₃`, `Ψ = (1 + O(1/ζ)) ζ ^ (-σ₃/4) M₀ exp (2 ζ ^ (1/2) σ₃)` at infinity, and</span></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a><span class="lc">`Ψ = (Q + O(ζ)) exp (s/(2ζ) σ₃) ζ ^ (α/2 σ₃) E k` with `det Q = 1` at the origin. -/</span></span>
+<span class="ln" id="L174"><a id="hardEdgePIIIRHP"></a><a class="no" href="#L174">174</a><span class="lk">noncomputable</span> <span class="lk">def</span> hardEdgePIIIRHP (α s : ℂ) : ModelRHP (Fin 2) (Fin 3) <span class="lk">where</span></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  toJumpData := piiiJumpData α</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  localBehavior Ψ := ∃ Q : Matrix (Fin 2) (Fin 2) ℂ, Q.det = 1 ∧</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    (<span class="lk">fun</span> ζ ↦ Ψ ζ * (hardEdgePIIIForm α s ζ)⁻¹ - Q) =O[𝓝[(piiiJumpData α).contourᶜ] 0]</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>      <span class="lk">fun</span> ζ ↦ ‖ζ‖</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  leftFactor _ := 1</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  rightFactor := sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  expansion _ := 1</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  decay := 1</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a><span class="lc">/-- The right factor at infinity is `ζ ^ (-σ₃/4) M₀ exp (2 ζ ^ (1/2) σ₃)`. -/</span></span>
+<span class="ln" id="L185"><a id="hardEdgePIIIRHP_rightFactor"></a><a class="no" href="#L185">185</a><span class="lk">theorem</span> hardEdgePIIIRHP_rightFactor (α s ζ : ℂ) : (hardEdgePIIIRHP α s).rightFactor ζ =</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    !![ζ ^ (-1 / 4 : ℂ), 0; 0, ζ ^ (1 / 4 : ℂ)] * ((Real.sqrt 2 : ℂ)⁻¹ • !![1, I; I, 1]) *</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>      !![exp (2 * ζ ^ (1 / 2 : ℂ)), 0; 0, exp (-(2 * ζ ^ (1 / 2 : ℂ)))] := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  change sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 ζ = _</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">rw</span> [sqrtGauge, airyLeft, sqrtPhase, mul_neg, neg_neg, mul_comm (ζ ^ (1 / 2 : ℂ))]</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a></span>
+<span class="ln" id="L191"><a id="swap_mul_self_neg"></a><a class="no" href="#L191">191</a><span class="lk">theorem</span> swap_mul_self_neg :</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    (!![0, 1; -1, 0] : Matrix (Fin 2) (Fin 2) ℂ) * !![0, -1; 1, 0] = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  ext i j</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a><span class="lc">/-- The two local forms lead to the same quotient, up to the constant matrix. -/</span></span>
+<span class="ln" id="L197"><a id="mul_inv_hardEdgePIIIForm"></a><a class="no" href="#L197">197</a><span class="lk">theorem</span> mul_inv_hardEdgePIIIForm {ζ : ℂ} (hζ : ζ ∈ (piiiJumpData α).contourᶜ)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    (X : Matrix (Fin 2) (Fin 2) ℂ) : X * (piiiForm (-α) (piiiConn α !![0, 1; -1, 0]) s ζ)⁻¹ =</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      X * (hardEdgePIIIForm α s ζ)⁻¹ * !![0, -1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">rw</span> [piiiForm_eq_swap_mul hζ, Matrix.mul_inv_rev, Matrix.inv_eq_right_inv swap_mul_self_neg,</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    Matrix.mul_assoc]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a><span class="lc">/-- **The same problem.** The solutions are those of `piiiRHP` for `β = -α` and the matrices</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a><span class="lc">`[[0, 1], [-1, 0]] E k`. -/</span></span>
+<span class="ln" id="L205"><a id="hardEdgePIII_isSolution_iff"></a><a class="no" href="#L205">205</a><span class="lk">theorem</span> hardEdgePIII_isSolution_iff {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} :</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    (hardEdgePIIIRHP α s).IsSolution Ψ ↔</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      (piiiRHP α (-α) (piiiConn α !![0, 1; -1, 0]) s).IsSolution Ψ := <span class="lk">by</span></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">have</span> hc : ∀ X : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>      (<span class="lk">fun</span> _ : ℂ ↦ X) =O[𝓝[(piiiJumpData α).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">fun</span> X ↦</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    isBigO_const_const _ one_ne_zero _</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> hm : ∀ X : Matrix (Fin 2) (Fin 2) ℂ, X * !![0, -1; 1, 0] * !![0, 1; -1, 0] = X := <span class="lk">fun</span> X ↦ <span class="lk">by</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    <span class="lk">rw</span> [Matrix.mul_assoc, mul_eq_one_comm.1 swap_mul_self_neg, Matrix.mul_one]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  constructor</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  · rintro ⟨h1, h2, ⟨Q, hQ, h3⟩, h4⟩</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">refine</span> ⟨h1, h2, ⟨Q * !![0, -1; 1, 0], <span class="lk">by</span> <span class="lk">simp</span> [hQ, Matrix.det_fin_two_of], ?_⟩, h4⟩</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">refine</span> (h3.mul (hc !![0, -1; 1, 0])).congr' ?_ (.of_forall <span class="lk">fun</span> ζ ↦ mul_one _)</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">rw</span> [mul_inv_hardEdgePIIIForm hζ, Matrix.sub_mul]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  · rintro ⟨h1, h2, ⟨Q, hQ, h3⟩, h4⟩</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    <span class="lk">refine</span> ⟨h1, h2, ⟨Q * !![0, 1; -1, 0], <span class="lk">by</span> <span class="lk">simp</span> [hQ, Matrix.det_fin_two_of], ?_⟩, h4⟩</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    <span class="lk">refine</span> (h3.mul (hc !![0, 1; -1, 0])).congr' ?_ (.of_forall <span class="lk">fun</span> ζ ↦ mul_one _)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    <span class="lk">rw</span> [mul_inv_hardEdgePIIIForm hζ, Matrix.sub_mul, hm]</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a></span>
+<span class="ln" id="L225"><a id="det_piiiConn_swap"></a><a class="no" href="#L225">225</a><span class="lk">theorem</span> det_piiiConn_swap (α : ℂ) (k : Fin 3) : (piiiConn α !![0, 1; -1, 0] k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">rw</span> [piiiConn_eq_swap_mul, Matrix.det_mul, det_hardEdgePIIIConn]</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">simp</span> [Matrix.det_fin_two_of]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a><span class="lc">/-- **Uniqueness.** -/</span></span>
+<span class="ln" id="L230"><a id="hardEdgePIII_unique"></a><a class="no" href="#L230">230</a><span class="lk">theorem</span> hardEdgePIII_unique {Ψ Ψ' : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    (h : (hardEdgePIIIRHP α s).IsSolution Ψ) (h' : (hardEdgePIIIRHP α s).IsSolution Ψ') :</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    ∀ ζ ∈ (piiiJumpData α).contourᶜ, Ψ ζ = Ψ' ζ :=</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  piii_unique (det_piiiConn_swap α) (hardEdgePIII_isSolution_iff.1 h)</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    (hardEdgePIII_isSolution_iff.1 h')</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a><span class="lc">/-- **Determinant one.** -/</span></span>
+<span class="ln" id="L237"><a id="hardEdgePIII_det_eq_one"></a><a class="no" href="#L237">237</a><span class="lk">theorem</span> hardEdgePIII_det_eq_one {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    (h : (hardEdgePIIIRHP α s).IsSolution Ψ) :</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    ∀ ζ ∈ (piiiJumpData α).contourᶜ, (Ψ ζ).det = 1 :=</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  piii_det_eq_one (det_piiiConn_swap α) (hardEdgePIII_isSolution_iff.1 h)</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a><span class="lc">/-- **Schwarz symmetry**: `Ψ (conj ζ) = σ₃ conj (Ψ ζ) σ₃` for real `α` and `s`. -/</span></span>
+<span class="ln" id="L243"><a id="hardEdgePIII_schwarz"></a><a class="no" href="#L243">243</a><span class="lk">theorem</span> hardEdgePIII_schwarz {α s : ℝ} {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    (h : (hardEdgePIIIRHP α s).IsSolution Ψ) {ζ : ℂ} (hζ : ζ ∈ (piiiJumpData α).contourᶜ) :</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    Ψ (conj ζ) = pauli₃ * (Ψ ζ).map conj * pauli₃ := <span class="lk">by</span></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> h1 := piii_schwarz (det_piiiConn_swap α) (conj_ofReal α)</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    (<span class="lk">by</span> <span class="lk">rw</span> [map_neg, conj_ofReal]) (conj_ofReal s) (isPIIIReflection_neg (conj_ofReal α))</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    (hardEdgePIII_isSolution_iff.1 h) (piii_conj_mem (conj_ofReal α) hζ)</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">rw</span> [conj_conj] at h1</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">exact</span> h1.symm</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a></span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a><span class="lc">/-! ### The Lax pair and the Painlevé equation -/</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a><span class="lc">/-- A holomorphic family of solutions of the model problem of the text, `s ∈ U`, whose expansions at</span></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a><span class="lc">infinity and at the origin are locally uniform in `s`. -/</span></span>
+<span class="ln" id="L256"><a id="IsHardEdgePIIIFamily"></a><a class="no" href="#L256">256</a><span class="lk">structure</span> IsHardEdgePIIIFamily (α : ℂ) (U : Set ℂ) (N : ℕ)</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    (Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    (Q : ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  isOpen : IsOpen U</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  re_pos : ∀ s ∈ U, 0 &lt; s.re</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  family : IsSolutionFamily (hardEdgePIIIRHP α) (piiiJumpData α) U (N + 2) Ψ C</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  origin : ∀ s ∈ U, HasEssExpansion (piiiJumpData α) (hardEdgePIIIForm α) Ψ Q s</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a><span class="lk">namespace</span> IsHardEdgePIIIFamily</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a><span class="lk">variable</span> {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} {Q : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a></span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a><span class="lc">/-- Such a family is one of `Model/PainleveIIILax.lean`, for `β = -α`. -/</span></span>
+<span class="ln" id="L270"><a id="isPIIIFamily"></a><a class="no" href="#L270">270</a><span class="lk">theorem</span> isPIIIFamily (h : IsHardEdgePIIIFamily α U N Ψ C Q) :</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    IsPIIIFamily α (-α) (piiiConn α !![0, 1; -1, 0]) U N Ψ C <span class="lk">fun</span> s ↦ Q s * !![0, -1; 1, 0] <span class="lk">where</span></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  isOpen := h.isOpen</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  ne_zero s hs := <span class="lk">fun</span> h0 ↦ <span class="lk">by</span> <span class="lk">simpa</span> [h0] using h.re_pos s hs</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  isData s hs := isPIIIData_neg α (h.re_pos s hs)</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  family := ⟨<span class="lk">fun</span> s hs ↦ hardEdgePIII_isSolution_iff.1 (h.family.isSolution s hs),</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    h.family.differentiableAt, h.family.expansion⟩</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  origin s hs := <span class="lk">by</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">refine</span> ((h.origin s hs).mul (isBigO_const_const</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      (!![0, -1; 1, 0] : Matrix (Fin 2) (Fin 2) ℂ) (one_ne_zero (α := ℝ)) _)).congr' ?_</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      (.of_forall <span class="lk">fun</span> p ↦ mul_one _)</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    filter_upwards [tendsto_snd.eventually self_mem_nhdsWithin] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">rw</span> [mul_inv_hardEdgePIIIForm hp, Matrix.sub_mul]</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a></span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a><span class="lc">/-- For real `α`, `y` is real on the real axis. -/</span></span>
+<span class="ln" id="L285"><a id="conj_y"></a><a class="no" href="#L285">285</a><span class="lk">theorem</span> conj_y {α : ℝ} (h : IsHardEdgePIIIFamily α U N Ψ C Q) {x : ℝ} (hx : (x : ℂ) ∈ U) :</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    conj (piiiY C x) = piiiY C x :=</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  piii_real h.isPIIIFamily (conj_ofReal α) (<span class="lk">by</span> <span class="lk">rw</span> [map_neg, conj_ofReal])</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    (isPIIIReflection_neg (conj_ofReal α)) hx</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a><span class="lk">section</span></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a><span class="lk">variable</span> (h : IsHardEdgePIIIFamily α U N Ψ C Q)</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>include h</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a><span class="lc">/-- **The equation in `ζ`**: `∂_ζ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L296"><a id="lax_zeta"></a><a class="no" href="#L296">296</a><span class="lk">theorem</span> lax_zeta (hs : s ∈ U) : ∀ ζ ∈ (piiiJumpData α).contourᶜ,</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    HasDerivAt (Ψ s) (piiiA C s ζ * Ψ s ζ) ζ := h.isPIIIFamily.lax_zeta hs</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a><span class="lc">/-- **The equation in `s`**: `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L300"><a id="lax_s"></a><a class="no" href="#L300">300</a><span class="lk">theorem</span> lax_s (hs : s ∈ U) : ∀ ζ ∈ (piiiJumpData α).contourᶜ,</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s ζ) (piiiB C s ζ * Ψ s ζ) s := h.isPIIIFamily.lax_s hs</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a></span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a><span class="lc">/-- **The first invariant.** -/</span></span>
+<span class="ln" id="L304"><a id="det_A₂"></a><a class="no" href="#L304">304</a><span class="lk">theorem</span> det_A₂ (hs : s ∈ U) : (piiiA₂ C s).det = -s ^ 2 / 4 := h.isPIIIFamily.det_A₂ hs</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a></span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a><span class="lc">/-- **The second invariant.** -/</span></span>
+<span class="ln" id="L307"><a id="trace_A₁_mul_A₂"></a><a class="no" href="#L307">307</a><span class="lk">theorem</span> trace_A₁_mul_A₂ (hs : s ∈ U) : (piiiA₁ C s * piiiA₂ C s).trace = -(α * s / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">rw</span> [h.isPIIIFamily.trace_A₁_mul_A₂ hs]; ring</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a><span class="lk">end</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a><span class="lk">variable</span> (h : IsHardEdgePIIIFamily α U (N + 1) Ψ C Q)</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>include h</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a><span class="lc">/-- `a₁' = y`, where `a₁` is the upper left entry of `A₁`. -/</span></span>
+<span class="ln" id="L316"><a id="hasDerivAt_a₁"></a><a class="no" href="#L316">316</a><span class="lk">theorem</span> hasDerivAt_a₁ (hs : s ∈ U) : HasDerivAt (<span class="lk">fun</span> s ↦ piiiA₁ C s 0 0) (piiiY C s) s :=</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  h.isPIIIFamily.hasDerivAt_a₁ hs</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a><span class="lc">/-- **The Painlevé III (D₇) equation**, with the sign `+α / s²` of the text. -/</span></span>
+<span class="ln" id="L320"><a id="painleveIII"></a><a class="no" href="#L320">320</a><span class="lk">theorem</span> painleveIII (hs : s ∈ U) (hy : piiiY C s ≠ 0) : HasDerivAt (deriv (piiiY C))</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    (deriv (piiiY C) s ^ 2 / piiiY C s - deriv (piiiY C) s / s + 2 * piiiY C s ^ 2 / s +</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>      α / s ^ 2 - 1 / (s ^ 2 * piiiY C s)) s :=</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  (h.isPIIIFamily.painleveIII hs hy).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a></span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a><span class="lc">/-- **The canonical form.** `w(t) = t y(t²)` satisfies the Painlevé III equation with the parameters</span></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a><span class="lc">`(8, 4α, 0, -4)`. -/</span></span>
+<span class="ln" id="L327"><a id="painleveIII_canonical"></a><a class="no" href="#L327">327</a><span class="lk">theorem</span> painleveIII_canonical {t : ℂ} (ht : t ^ 2 ∈ U) (hy : piiiY C (t ^ 2) ≠ 0) :</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    HasDerivAt (deriv <span class="lk">fun</span> t ↦ t * piiiY C (t ^ 2))</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      (deriv (<span class="lk">fun</span> t ↦ t * piiiY C (t ^ 2)) t ^ 2 / (t * piiiY C (t ^ 2)) -</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>        deriv (<span class="lk">fun</span> t ↦ t * piiiY C (t ^ 2)) t / t +</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>        (8 * (t * piiiY C (t ^ 2)) ^ 2 + 4 * α) / t - 4 / (t * piiiY C (t ^ 2))) t :=</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  (h.isPIIIFamily.painleveIII_canonical ht hy).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a><span class="lk">end</span> IsHardEdgePIIIFamily</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

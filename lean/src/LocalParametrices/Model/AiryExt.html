@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/AiryExt.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/AiryExt.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/AiryExt.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.Airy</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Gauge</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.RealAxis</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># Chapter 1 (extensions): ODE, symmetries, gauge freedom, and `u_k` product formula</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">Additional results for the Airy local parametrix (`Model/Airy.lean`):</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `hasDerivAt_airyPsi`: the traceless matrix ODE `Ψ'(ζ) = !![0, i; -iζ, 0] * Ψ(ζ)` (eq. 1.3.4).</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `airyJump_cyclic`: the cyclic compatibility relation `J₁ J₂ J₃ J₄ = 1` (Remark 1.2(ii)).</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `airyPsi_conj`: the Schwarz reflection symmetry `Ψ(ζ) = σ₃ conj(Ψ(conj ζ)) σ₃`</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  (Remark 1.2(iii)).</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `airyLeftGauge_existsUnique`: left-gauge freedom `L * Ψ` for any invertible constant `L`,</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  together with the DKMVZ, column-swap, and left-pushed expansion identities (Remark 1.2(iv)).</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `airyU_succ` and `airyU_eq_prod`: recurrence and DLMF (9.7.2) product formula for `u_k`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">-/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real ComplexConjugate</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-! ### Matrix differential equation (1.3.4) -/</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- The traceless coefficient matrix `A(ζ) = !![0, i; -iζ, 0]` of the Airy ODE (1.3.4). -/</span></span>
+<span class="ln" id="L31"><a id="airyA"></a><a class="no" href="#L31">31</a><span class="lk">def</span> airyA (ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![0, I; -I * ζ, 0]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a id="trace_airyA"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> trace_airyA (ζ : ℂ) : (airyA ζ).trace = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">simp</span> [airyA, Matrix.trace_fin_two]</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="hasDerivAt_airyMat"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> hasDerivAt_airyMat (a : ℂ) (j : ℕ) (b : ℂ) (k : ℕ) (ζ : ℂ) :</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    HasDerivAt (airyMat a j b k) (airyA ζ * airyMat a j b k ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> r c ↦ ?_</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">match</span> r, c <span class="lk">with</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    <span class="lk">refine</span> (((hasDerivAt_airyY j ζ).const_mul a).const_mul</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>      (Real.sqrt (2 * π) : ℂ)).congr_deriv ?_</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    <span class="lk">simp</span> only [airyA, airyMat, Matrix.mul_apply, Fin.sum_univ_two, Fin.isValue, Matrix.of_apply,</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>      zero_mul, zero_add]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    linear_combination ((Real.sqrt (2 * π) : ℂ) * (a * airyY' j ζ)) * I_sq</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    <span class="lk">refine</span> (((hasDerivAt_airyY k ζ).const_mul b).const_mul</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      (Real.sqrt (2 * π) : ℂ)).congr_deriv ?_</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    <span class="lk">simp</span> only [airyA, airyMat, Matrix.mul_apply, Fin.sum_univ_two, Fin.isValue, Matrix.of_apply,</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      zero_mul, zero_add]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    linear_combination ((Real.sqrt (2 * π) : ℂ) * (b * airyY' k ζ)) * I_sq</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    <span class="lk">refine</span> ((((hasDerivAt_airyY' j ζ).const_mul a).const_mul (-I)).const_mul</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      (Real.sqrt (2 * π) : ℂ)).congr_deriv ?_</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    <span class="lk">simp</span> only [airyA, airyMat, Matrix.mul_apply, Fin.sum_univ_two, Fin.isValue, Matrix.of_apply,</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>      zero_mul, add_zero]</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    ring</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">refine</span> ((((hasDerivAt_airyY' k ζ).const_mul b).const_mul (-I)).const_mul</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      (Real.sqrt (2 * π) : ℂ)).congr_deriv ?_</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">simp</span> only [airyA, airyMat, Matrix.mul_apply, Fin.sum_univ_two, Fin.isValue, Matrix.of_apply,</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>      zero_mul, add_zero]</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    ring</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a><span class="lc">/-- **Matrix ODE (1.3.4).** Off the contour, `airyPsi` satisfies</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lc">`Ψ'(ζ) = !![0, i; -iζ, 0] * Ψ(ζ)`. -/</span></span>
+<span class="ln" id="L71"><a id="hasDerivAt_airyPsi"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> hasDerivAt_airyPsi {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    HasDerivAt airyPsi (airyA ζ * airyPsi ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">obtain</span> ⟨h0, h1, h2, h3, h4⟩ := notMem_airy_contour.1 hζ</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">have</span> h5 := neg_pi_lt_arg ζ</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">have</span> h6 : arg ζ &lt; π := lt_of_le_of_ne (arg_le_pi ζ) h3</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> key : ∀ (a b : ℝ) (c₁ : ℂ) (j : ℕ) (c₂ : ℂ) (k : ℕ), b ≤ π →</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      arg ζ ∈ Ioo a b →</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>      (∀ w, arg w ∈ Ioo a b → airyPsi w = airyMat c₁ j c₂ k w) →</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>      HasDerivAt airyPsi (airyA ζ * airyPsi ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    intro a b c₁ j c₂ k hb hab he</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    <span class="lk">rw</span> [he ζ hab]</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    <span class="lk">refine</span> (hasDerivAt_airyMat c₁ j c₂ k ζ).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    filter_upwards [eventually_arg_mem hb h0 hab] <span class="lk">with</span> w hw using he w hw.2</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  rcases lt_or_gt_of_ne h1 <span class="lk">with</span> h | h</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  · rcases lt_or_gt_of_ne h4 <span class="lk">with</span> h' | h'</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    · <span class="lk">exact</span> key (-π) (-(2 * π / 3)) (-1) 2 1 1 (<span class="lk">by</span> linarith) ⟨h5, h'⟩</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>        <span class="lk">fun</span> w hw ↦ airyPsi_three hw.2</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    · <span class="lk">exact</span> key (-(2 * π / 3)) 0 1 0 1 1 (<span class="lk">by</span> linarith) ⟨h', h⟩ <span class="lk">fun</span> w hw ↦ airyPsi_four hw</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  · rcases lt_or_gt_of_ne h2 <span class="lk">with</span> h' | h'</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    · <span class="lk">exact</span> key 0 (2 * π / 3) 1 0 (-1) 2 (<span class="lk">by</span> linarith) ⟨h, h'⟩ <span class="lk">fun</span> w hw ↦ airyPsi_one hw</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    · <span class="lk">exact</span> key (2 * π / 3) π (-1) 1 (-1) 2 le_rfl ⟨h', h6⟩ <span class="lk">fun</span> w hw ↦ airyPsi_two hw.1</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a><span class="lc">/-! ### Cyclic compatibility (Remark 1.2(ii)) -/</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a><span class="lc">/-- **Cyclic relation (Remark 1.2(ii)).** `J₁ J₂ J₃ J₄ = I`. -/</span></span>
+<span class="ln" id="L97"><a id="airyJump_cyclic"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> airyJump_cyclic : airyJump 0 * airyJump 1 * airyJump 2 * airyJump 3 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  ext i j</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [airyJump, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a><span class="lc">/-! ### Schwarz reflection symmetry (Remark 1.2(iii)) -/</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a id="airyRefl"></a><a class="no" href="#L103">103</a><span class="lk">private</span> <span class="lk">def</span> airyRefl : Fin 4 → Fin 4 := ![0, 3, 2, 1]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a id="airyRefl_surjective"></a><a class="no" href="#L105">105</a><span class="lk">private</span> <span class="lk">theorem</span> airyRefl_surjective : Function.Surjective airyRefl := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  intro k</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  fin_cases k</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  · <span class="lk">exact</span> ⟨0, rfl⟩</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  · <span class="lk">exact</span> ⟨3, rfl⟩</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  · <span class="lk">exact</span> ⟨2, rfl⟩</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  · <span class="lk">exact</span> ⟨1, rfl⟩</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a id="airy_conj_mem"></a><a class="no" href="#L113">113</a><span class="lk">private</span> <span class="lk">theorem</span> airy_conj_mem {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    conj ζ ∈ airyRHP.contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">obtain</span> ⟨h0, h1, h2, h3, h4⟩ := notMem_airy_contour.1 hζ</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">have</span> h0' : conj ζ ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using h0</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">have</span> harg : arg (conj ζ) = -arg ζ := <span class="lk">by</span> <span class="lk">rw</span> [arg_conj, ite_eq_right h3]</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">refine</span> notMem_airy_contour.2 ⟨h0', ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  · <span class="lk">rw</span> [harg]; <span class="lk">exact</span> neg_ne_zero.2 h1</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  · <span class="lk">rw</span> [harg]; intro h; <span class="lk">exact</span> h4 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  · <span class="lk">rw</span> [harg]; linarith [neg_pi_lt_arg ζ]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  · <span class="lk">rw</span> [harg]; intro h; <span class="lk">exact</span> h2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a id="airy_sigma3_sq"></a><a class="no" href="#L124">124</a><span class="lk">private</span> <span class="lk">theorem</span> airy_sigma3_sq :</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    (!![1, 0; 0, -1] : Matrix (Fin 2) (Fin 2) ℂ) * !![1, 0; 0, -1] = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a id="airy_conj_cpow_real"></a><a class="no" href="#L128">128</a><span class="lk">private</span> <span class="lk">theorem</span> airy_conj_cpow_real {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) (a : ℝ) :</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    conj ((conj ζ) ^ (a : ℂ)) = ζ ^ (a : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">obtain</span> ⟨-, -, -, h3, -⟩ := notMem_airy_contour.1 hζ</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> h1 := cpow_conj ζ (a : ℂ) h3</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">rw</span> [conj_ofReal] at h1</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">exact</span> h1.symm</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a></span>
+<span class="ln" id="L135"><a id="airyLeft_conj"></a><a class="no" href="#L135">135</a><span class="lk">private</span> <span class="lk">theorem</span> airyLeft_conj {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    !![1, 0; 0, -1] * (airyLeft (conj ζ)).map conj * !![1, 0; 0, -1] = airyLeft ζ := <span class="lk">by</span></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">have</span> hm : conj ((conj ζ) ^ (-1 / 4 : ℂ)) = ζ ^ (-1 / 4 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">simpa</span> using airy_conj_cpow_real hζ (-1 / 4)</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> hp : conj ((conj ζ) ^ (1 / 4 : ℂ)) = ζ ^ (1 / 4 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">simpa</span> using airy_conj_cpow_real hζ (1 / 4)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  <span class="lk">rw</span> [Matrix.eta_fin_two (Matrix.map _ _)]</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  ext i j</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [airyLeft_eq]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  · <span class="lk">exact</span> hm</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  · <span class="lk">exact</span> hm</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  · <span class="lk">simpa</span> [one_div] using hp</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  · <span class="lk">simpa</span> [one_div] using hp</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a></span>
+<span class="ln" id="L149"><a id="airyRight_conj"></a><a class="no" href="#L149">149</a><span class="lk">private</span> <span class="lk">theorem</span> airyRight_conj {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    !![1, 0; 0, -1] * (airyRight (conj ζ)).map conj * !![1, 0; 0, -1] = airyRight ζ := <span class="lk">by</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> h32 : conj ((conj ζ) ^ (3 / 2 : ℂ)) = ζ ^ (3 / 2 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">simpa</span> using airy_conj_cpow_real hζ (3 / 2)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">rw</span> [Matrix.eta_fin_two (Matrix.map _ _)]</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  ext i j</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [airyRight, ← exp_conj, map_ofNat, h32]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a><span class="lc">/-- **Schwarz reflection symmetry (Remark 1.2(iii)).**</span></span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a><span class="lc">`Ψ(ζ) = σ₃ conj(Ψ(conj ζ)) σ₃` for all `ζ ∈ ℂ \ Σ̄`. -/</span></span>
+<span class="ln" id="L159"><a id="airyPsi_conj"></a><a class="no" href="#L159">159</a><span class="lk">theorem</span> airyPsi_conj {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    airyPsi ζ = !![1, 0; 0, -1] * (airyPsi (conj ζ)).map conj * !![1, 0; 0, -1] := <span class="lk">by</span></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">set</span> S : Matrix (Fin 2) (Fin 2) ℂ := !![1, 0; 0, -1]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">have</span> hS : S * S = 1 := airy_sigma3_sq</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> hopen : IsOpen airyRHP.contourᶜ :=</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    (airyJumpData.isPiecewiseLinear airy_disjoint).isClosed.isOpen_compl</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> hsol : airyRHP.IsSolution <span class="lk">fun</span> z ↦ S * (airyPsi (conj z)).map conj * S := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    · <span class="lk">refine</span> (DifferentiableOn.const_mul (<span class="lk">fun</span> z hz ↦ ?_) S).mul_const S</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      <span class="lk">refine</span> ModelRHP.differentiableWithinAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      <span class="lk">have</span> h1 : DifferentiableAt ℂ (<span class="lk">fun</span> w ↦ airyPsi w i j) (conj z) :=</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>        ((LinearMap.toContinuousLinearMap</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>          (Matrix.entryLinearMap ℂ ℂ i j)).differentiable _).comp _</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>            (airyPsi_isSolution.differentiableOn.differentiableAt</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>              (hopen.mem_nhds (airy_conj_mem hz)))</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      <span class="lk">have</span> h2 := h1.conj_conj</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      <span class="lk">rw</span> [conj_conj] at h2</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      <span class="lk">exact</span> h2.differentiableWithinAt</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    · <span class="lk">refine</span> airyPsi_isSolution.hasJump.comp_conj airyRefl airyRefl_surjective</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>        (<span class="lk">fun</span> k ↦ <span class="lk">by</span> <span class="lk">simp</span> [airyRHP, airyJumpData]) (<span class="lk">fun</span> k ↦ ?_) hS (<span class="lk">fun</span> k z ↦ ?_)</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      · fin_cases k &lt;;&gt; <span class="lk">simp</span> [airyRHP, airyJumpData, Ray.dir_ofAngle, airyRefl, airyAngle,</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>          ← exp_conj, exp_pi_mul_I, map_ofNat]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      · <span class="lk">rw</span> [Matrix.eta_fin_two (Matrix.map _ _)]</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>        ext i j</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        fin_cases k &lt;;&gt; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>          <span class="lk">simp</span> [airyRHP, airyJumpData, airyRefl, airyJump, S]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    · <span class="lk">have</span> hconj : Tendsto (<span class="lk">fun</span> z : ℂ ↦ conj z)</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>          (𝓝[airyJumpData.contourᶜ] 0) (𝓝[airyJumpData.contourᶜ] 0) :=</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>        tendsto_nhdsWithin_iff.2</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>          ⟨<span class="lk">by</span> <span class="lk">simpa</span> using (continuous_conj.tendsto 0).mono_left nhdsWithin_le_nhds, <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>            filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw using airy_conj_mem hw⟩</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      <span class="lk">have</span> h1 : (<span class="lk">fun</span> z ↦ (airyPsi (conj z)).map conj) =O[𝓝[airyJumpData.contourᶜ] 0]</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>          <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>        <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>        <span class="lk">have</span> h2 := (isBigO_entry (g := <span class="lk">fun</span> _ ↦ (1 : ℝ))</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>          (airyPsi_isSolution.localBehavior.comp_tendsto hconj) i j).norm_left</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>        <span class="lk">exact</span> (h2.congr_left <span class="lk">fun</span> z ↦ (norm_conj _).symm).of_norm_left</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      <span class="lk">exact</span> isBigO_const_mul_right (L := S) (R := S) h1</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    · <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> z : ℂ ↦ conj z) airyRHP.atInfinity airyRHP.atInfinity :=</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>        tendsto_conj_cobounded.inf</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>          (tendsto_principal_principal.2 <span class="lk">fun</span> _ h ↦ airy_conj_mem h)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      <span class="lk">have</span> h0 := airyPsi_isSolution.isBigO.comp_tendsto ht</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      <span class="lk">have</span> h0' : (<span class="lk">fun</span> z ↦ ((airyLeft (conj z))⁻¹ * airyPsi (conj z) *</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>          (airyRight (conj z))⁻¹ - (1 : Matrix (Fin 2) (Fin 2) ℂ)).map conj)</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>            =O[airyRHP.atInfinity] <span class="lk">fun</span> z ↦ ‖z‖ ^ (-airyRHP.decay) := <span class="lk">by</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>        <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>        <span class="lk">have</span> h1 := (isBigO_entry (g := <span class="lk">fun</span> z ↦ ‖z‖ ^ (-airyRHP.decay))</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>          (h0.congr_right <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>) i j).norm_left</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>        <span class="lk">exact</span> (h1.congr_left <span class="lk">fun</span> z ↦ (norm_conj _).symm).of_norm_left</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      <span class="lk">refine</span> (isBigO_const_mul_right (L := S) (R := S) h0').congr' ?_ .rfl</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>      filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      <span class="lk">have</span> hL := airyLeft_conj hz</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      <span class="lk">have</span> hR := airyRight_conj hz</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      <span class="lk">have</span> hinvS : S⁻¹ = S := Matrix.inv_eq_right_inv hS</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      <span class="lk">have</span> hLinv : (airyLeft z)⁻¹ = S * ((airyLeft (conj z))⁻¹).map conj * S := <span class="lk">by</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>        <span class="lk">rw</span> [← hL, Matrix.mul_inv_rev, Matrix.mul_inv_rev, hinvS, map_conj_inv, Matrix.mul_assoc]</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>      <span class="lk">have</span> hRinv : (airyRight z)⁻¹ = S * ((airyRight (conj z))⁻¹).map conj * S := <span class="lk">by</span></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>        <span class="lk">rw</span> [← hR, Matrix.mul_inv_rev, Matrix.mul_inv_rev, hinvS, map_conj_inv, Matrix.mul_assoc]</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      symm</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      change (airyLeft z)⁻¹ * (S * (airyPsi (conj z)).map conj * S) * (airyRight z)⁻¹ - 1 = _</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>      <span class="lk">rw</span> [hLinv, hRinv, Matrix.map_sub _ (map_sub _), map_conj_mul, map_conj_mul]</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>      <span class="lk">have</span> h1map : ((1 : Matrix (Fin 2) (Fin 2) ℂ).map conj) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>        ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>      <span class="lk">rw</span> [h1map, Matrix.mul_sub, Matrix.sub_mul]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>      <span class="lk">rw</span> [← Matrix.mul_assoc S S, hS, Matrix.one_mul, ← Matrix.mul_assoc S S, hS,</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>        Matrix.one_mul, Matrix.one_mul, hS]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">exact</span> airy_unique airyPsi_isSolution hsol ζ hζ</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a><span class="lc">/-- Equivalent form of Schwarz reflection: `Ψ(conj ζ) = σ₃ conj(Ψ(ζ)) σ₃`. -/</span></span>
+<span class="ln" id="L229"><a id="airyPsi_conj&#x27;"></a><a class="no" href="#L229">229</a><span class="lk">theorem</span> airyPsi_conj' {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    airyPsi (conj ζ) = !![1, 0; 0, -1] * (airyPsi ζ).map conj * !![1, 0; 0, -1] := <span class="lk">by</span></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">simpa</span> using airyPsi_conj (airy_conj_mem hζ)</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a><span class="lc">/-! ### Left-gauge freedom and alternative normalizations (Remark 1.2(iv)) -/</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a><span class="lc">/-- The Airy model RHP with left factor multiplied on the left by a constant matrix `L`. -/</span></span>
+<span class="ln" id="L236"><a id="airyLeftGaugeRHP"></a><a class="no" href="#L236">236</a><span class="lk">noncomputable</span> <span class="lk">def</span> airyLeftGaugeRHP (L : Matrix (Fin 2) (Fin 2) ℂ) : ModelRHP (Fin 2) (Fin 4) <span class="lk">where</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  toJumpData := airyJumpData</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  localBehavior Ψ := Ψ =O[𝓝[airyJumpData.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  leftFactor ζ := L * airyLeft ζ</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  rightFactor := airyRight</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  expansion _ := 1</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  decay := 3 / 2</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a><span class="lc">/-- **Left-gauge normalization (Remark 1.2(iv)).** Multiplying `airyPsi` on the left by any</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lc">invertible constant matrix `L` gives the unique solution with `leftFactor ζ = L * airyLeft ζ`. -/</span></span>
+<span class="ln" id="L246"><a id="airyLeftGauge_existsUnique"></a><a class="no" href="#L246">246</a><span class="lk">theorem</span> airyLeftGauge_existsUnique {L L' : Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    (hLL' : L' * L = 1) (hLL'' : L * L' = 1) :</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    (airyLeftGaugeRHP L).IsSolution (<span class="lk">fun</span> ζ ↦ L * airyPsi ζ) ∧</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    ∀ Ψ, (airyLeftGaugeRHP L).IsSolution Ψ →</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      ∀ ζ ∈ airyRHP.contourᶜ, Ψ ζ = L * airyPsi ζ := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> hlocL : (airyLeftGaugeRHP L).localBehavior (<span class="lk">fun</span> z ↦ L * airyPsi z * 1) :=</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    isBigO_const_mul_right (L := L) (R := 1) airyPsi_isSolution.localBehavior</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> hsol : (airyLeftGaugeRHP L).IsSolution (<span class="lk">fun</span> ζ ↦ L * airyPsi ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">have</span> h := airyPsi_isSolution.const_gauge (M' := airyLeftGaugeRHP L) rfl L L' 1 1 hLL' hLL''</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      (Matrix.mul_one 1) (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> <span class="lk">simp</span> [airyLeftGaugeRHP, airyRHP])</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>      (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> _ ↦ <span class="lk">by</span> <span class="lk">simp</span> [airyLeftGaugeRHP, airyRHP]) (<span class="lk">fun</span> _ ↦ rfl) rfl hlocL</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">simpa</span> [Matrix.mul_one] using h</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">refine</span> ⟨hsol, <span class="lk">fun</span> Ψ hΨ ζ hζ ↦ ?_⟩</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">have</span> hlocL' : airyRHP.localBehavior (<span class="lk">fun</span> z ↦ L' * Ψ z * 1) :=</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    isBigO_const_mul_right (L := L') (R := 1) hΨ.localBehavior</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  <span class="lk">have</span> hback : airyRHP.IsSolution (<span class="lk">fun</span> z ↦ L' * Ψ z) := <span class="lk">by</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    <span class="lk">have</span> h := hΨ.const_gauge (M' := airyRHP) rfl L' L 1 1 hLL'' hLL' (Matrix.mul_one 1)</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> <span class="lk">simp</span> [airyLeftGaugeRHP, airyRHP])</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      (<span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span> [airyLeftGaugeRHP, airyRHP, ← Matrix.mul_assoc, hLL'])</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>      (<span class="lk">fun</span> _ ↦ <span class="lk">by</span> <span class="lk">simp</span> [airyLeftGaugeRHP, airyRHP]) (<span class="lk">fun</span> _ ↦ rfl) rfl hlocL'</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">simpa</span> [Matrix.mul_one] using h</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">have</span> hu := airy_unique hback airyPsi_isSolution ζ hζ</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  calc Ψ ζ = (L * L') * Ψ ζ := <span class="lk">by</span> <span class="lk">rw</span> [hLL'', Matrix.one_mul]</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    _ = L * (L' * Ψ ζ) := Matrix.mul_assoc L L' (Ψ ζ)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    _ = L * airyPsi ζ := <span class="lk">by</span> <span class="lk">rw</span> [hu]</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a></span>
+<span class="ln" id="L272"><a id="airyLeftGauge_det"></a><a class="no" href="#L272">272</a><span class="lk">theorem</span> airyLeftGauge_det (L : Matrix (Fin 2) (Fin 2) ℂ) {ζ : ℂ}</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    (hζ : ζ ∈ airyRHP.contourᶜ) : (L * airyPsi ζ).det = L.det := <span class="lk">by</span></span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">rw</span> [Matrix.det_mul, airy_det_eq_one airyPsi_isSolution ζ hζ, mul_one]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a><span class="lc">/-- The constant left-gauge matrix `e^(-iπ/4) diag(1, i)` recovering the DKMVZ normalization</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a><span class="lc">(Remark 1.2(iv)). -/</span></span>
+<span class="ln" id="L278"><a id="airyDKMVZLeft"></a><a class="no" href="#L278">278</a><span class="lk">noncomputable</span> <span class="lk">def</span> airyDKMVZLeft : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  exp (-(π / 4 : ℂ) * I) • !![1, 0; 0, I]</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a></span>
+<span class="ln" id="L281"><a id="det_airyDKMVZLeft"></a><a class="no" href="#L281">281</a><span class="lk">theorem</span> det_airyDKMVZLeft : airyDKMVZLeft.det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">rw</span> [airyDKMVZLeft, Matrix.det_smul, Fintype.card_fin, Matrix.det_fin_two_of]</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">simp</span> only [mul_zero, sub_zero, one_mul]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">rw</span> [sq, ← exp_add,</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">show</span> -(π / 4 : ℂ) * I + -(π / 4 : ℂ) * I = -(π / 2 * I) <span class="lk">by</span> ring, exp_neg,</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    exp_pi_div_two_mul_I, inv_I]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  linear_combination -I_sq</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a><span class="lc">/-- `airyDKMVZLeft * airyLeft ζ` equals the DKMVZ prefactor</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a><span class="lc">`ζ^(-σ₃/4) (1/√2) !![1, 1; -1, 1] e^(-iπ σ₃ / 4)` (Remark 1.2(iv)). -/</span></span>
+<span class="ln" id="L291"><a id="airyDKMVZLeft_mul_airyLeft"></a><a class="no" href="#L291">291</a><span class="lk">theorem</span> airyDKMVZLeft_mul_airyLeft (ζ : ℂ) :</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    airyDKMVZLeft * airyLeft ζ =</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>      !![ζ ^ (-1 / 4 : ℂ), 0; 0, ζ ^ (1 / 4 : ℂ)] *</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>        ((Real.sqrt 2 : ℂ)⁻¹ • !![1, 1; -1, 1]) *</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        !![exp (-(π / 4 : ℂ) * I), 0; 0, exp ((π / 4 : ℂ) * I)] := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> hI : exp (-(π / 4 : ℂ) * I) * I = exp ((π / 4 : ℂ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    nth_rw 2 [← exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    <span class="lk">rw</span> [← exp_add]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    congr 1; ring</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> hneg : -(π / 4 : ℂ) * I = -(π / 4 * I) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> h14 : (-1 / 4 : ℂ) = -4⁻¹ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  ext i j</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    <span class="lk">simp</span> [airyDKMVZLeft, airyLeft_eq, Matrix.mul_apply, Fin.sum_univ_two, hneg, h14, one_div]</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  · ring</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  · <span class="lk">rw</span> [← hneg]; linear_combination ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (-4⁻¹ : ℂ)) * hI</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  · linear_combination</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>      ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (4⁻¹ : ℂ) * exp (-(π / 4 * I))) * I_sq</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  · <span class="lk">rw</span> [← hneg]; linear_combination ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (4⁻¹ : ℂ)) * hI</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a><span class="lc">/-- Pushing the `k = 1, 2` expansion terms to the left of `airyLeft ζ` (Remark 1.2(iv)). -/</span></span>
+<span class="ln" id="L312"><a id="airyLeft_mul_expansion_two"></a><a class="no" href="#L312">312</a><span class="lk">theorem</span> airyLeft_mul_expansion_two {ζ : ℂ} (hζ : ζ ≠ 0) :</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    airyLeft ζ * (1 + (ζ ^ (3 / 2 : ℂ))⁻¹ • airyPsiCoeff 1 +</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>        ((ζ ^ (3 / 2 : ℂ)) ^ 2)⁻¹ • airyPsiCoeff 2) =</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>      !![1 + 385 / 4608 * (ζ ^ 3)⁻¹, 5 * I / 48 * (ζ ^ 2)⁻¹;</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>        7 * I / 48 * ζ⁻¹, 1 - 455 / 4608 * (ζ ^ 3)⁻¹] * airyLeft ζ := <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">have</span> h1 : (ζ ^ (3 / 2 : ℂ)) ^ 2 = ζ ^ 3 := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_nat_mul]; norm_num</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">have</span> h2 : (ζ ^ 2)⁻¹ * ζ ^ (1 / 4 : ℂ) =</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      ζ ^ (-1 / 4 : ℂ) * (ζ ^ (3 / 2 : ℂ))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    <span class="lk">rw</span> [← cpow_neg, ← cpow_add _ _ hζ, ← cpow_natCast ζ 2, ← cpow_neg,</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      ← cpow_add _ _ hζ]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    congr 1; norm_num</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  <span class="lk">have</span> h3 : ζ⁻¹ * ζ ^ (-1 / 4 : ℂ) = ζ ^ (1 / 4 : ℂ) * (ζ ^ (3 / 2 : ℂ))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">rw</span> [← cpow_neg, ← cpow_add _ _ hζ, ← cpow_neg_one, ← cpow_add _ _ hζ]</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    congr 1; norm_num</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">rw</span> [airyPsiCoeff_one, airyPsiCoeff_two, h1]</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  ext i j</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    <span class="lk">simp</span> only [airyLeft_eq, Matrix.mul_apply, Fin.sum_univ_two, Fin.isValue, Matrix.add_apply,</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      Matrix.smul_apply, smul_eq_mul, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      Matrix.one_apply, Fin.zero_eta, Fin.mk_one, ↓reduceIte, zero_ne_one, one_ne_zero]</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  · <span class="lk">rw</span> [<span class="lk">show</span> 5 * I / 48 * (ζ ^ 2)⁻¹ * ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (1 / 4 : ℂ) * I) =</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      5 * I ^ 2 / 48 * (Real.sqrt 2 : ℂ)⁻¹ * ((ζ ^ 2)⁻¹ * ζ ^ (1 / 4 : ℂ)) <span class="lk">by</span> ring, h2]</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    ring_nf; <span class="lk">simp</span> only [I_sq]; ring</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  · <span class="lk">rw</span> [<span class="lk">show</span> 5 * I / 48 * (ζ ^ 2)⁻¹ * ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (1 / 4 : ℂ)) =</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      5 * I / 48 * (Real.sqrt 2 : ℂ)⁻¹ * ((ζ ^ 2)⁻¹ * ζ ^ (1 / 4 : ℂ)) <span class="lk">by</span> ring, h2]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    ring</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  · <span class="lk">rw</span> [<span class="lk">show</span> 7 * I / 48 * ζ⁻¹ * ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (-1 / 4 : ℂ)) =</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>      7 * I / 48 * (Real.sqrt 2 : ℂ)⁻¹ * (ζ⁻¹ * ζ ^ (-1 / 4 : ℂ)) <span class="lk">by</span> ring, h3]</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    ring</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  · <span class="lk">rw</span> [<span class="lk">show</span> 7 * I / 48 * ζ⁻¹ * ((Real.sqrt 2 : ℂ)⁻¹ * ζ ^ (-1 / 4 : ℂ) * I) =</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>      7 * I ^ 2 / 48 * (Real.sqrt 2 : ℂ)⁻¹ * (ζ⁻¹ * ζ ^ (-1 / 4 : ℂ)) <span class="lk">by</span> ring, h3]</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    ring_nf; <span class="lk">simp</span> only [I_sq]; ring</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a></span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a><span class="lc">/-- Swapping columns `Ψ(ζ) σ₁` flips the determinant to `-1` (Remark 1.2(iv)). -/</span></span>
+<span class="ln" id="L347"><a id="airyPsi_mul_sigma1_det"></a><a class="no" href="#L347">347</a><span class="lk">theorem</span> airyPsi_mul_sigma1_det {ζ : ℂ} (hζ : ζ ∈ airyRHP.contourᶜ) :</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    (airyPsi ζ * !![0, 1; 1, 0]).det = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">rw</span> [Matrix.det_mul, airy_det_eq_one airyPsi_isSolution ζ hζ, Matrix.det_fin_two_of]</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  norm_num</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a></span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a><span class="lc">/-- Conjugating `airyRight ζ` by `σ₁` inverts it (Remark 1.2(iv)). -/</span></span>
+<span class="ln" id="L353"><a id="sigma1_mul_airyRight_mul_sigma1"></a><a class="no" href="#L353">353</a><span class="lk">theorem</span> sigma1_mul_airyRight_mul_sigma1 (ζ : ℂ) :</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    !![0, 1; 1, 0] * airyRight ζ * !![0, 1; 1, 0] = (airyRight ζ)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  <span class="lk">rw</span> [airyRight_inv]</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  ext i j</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [airyRight, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a><span class="lc">/-! ### Product formula for `u_k` (DLMF 9.7.2) -/</span></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a></span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a><span class="lc">/-- Recurrence relation for the Airy asymptotic coefficients `u_k`. -/</span></span>
+<span class="ln" id="L362"><a id="airyU_succ"></a><a class="no" href="#L362">362</a><span class="lk">theorem</span> airyU_succ (k : ℕ) :</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    airyU (k + 1) = (6 * (k : ℝ) + 1) * (6 * k + 5) / (72 * (k + 1)) * airyU k := <span class="lk">by</span></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>  <span class="lk">have</span> hG1 : Real.Gamma (3 * ((k + 1 : ℕ) : ℝ) + 1 / 2) =</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      (3 * (k : ℝ) + 5 / 2) * (3 * k + 3 / 2) * (3 * k + 1 / 2) * Real.Gamma (3 * k + 1 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">have</span> e1 := Real.Gamma_add_one (s := 3 * (k : ℝ) + 5 / 2) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    <span class="lk">have</span> e2 := Real.Gamma_add_one (s := 3 * (k : ℝ) + 3 / 2) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    <span class="lk">have</span> e3 := Real.Gamma_add_one (s := 3 * (k : ℝ) + 1 / 2) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">rw</span> [<span class="lk">show</span> 3 * ((k + 1 : ℕ) : ℝ) + 1 / 2 = (3 * (k : ℝ) + 5 / 2) + 1 <span class="lk">by</span> push_cast; ring, e1,</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      <span class="lk">show</span> 3 * (k : ℝ) + 5 / 2 = (3 * k + 3 / 2) + 1 <span class="lk">by</span> ring, e2,</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>      <span class="lk">show</span> 3 * (k : ℝ) + 3 / 2 = (3 * k + 1 / 2) + 1 <span class="lk">by</span> ring, e3]</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    ring</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> hG2 : Real.Gamma (((k + 1 : ℕ) : ℝ) + 1 / 2) = (k + 1 / 2) * Real.Gamma (k + 1 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">rw</span> [<span class="lk">show</span> ((k + 1 : ℕ) : ℝ) + 1 / 2 = (k + 1 / 2) + 1 <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>      Real.Gamma_add_one (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> hG0 : Real.Gamma ((k : ℝ) + 1 / 2) ≠ 0 := (Gamma_half_pos k).ne'</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> hk1 : (k : ℝ) + 1 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">have</span> hk2 : 2 * (k : ℝ) + 1 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">have</span> hkf : (k.factorial : ℝ) ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  <span class="lk">rw</span> [airyU, airyU, hG1, hG2, pow_succ, Nat.factorial_succ]</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  push_cast</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  field_simp</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  ring</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a></span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a><span class="lc">/-- **Product formula [DLMF 9.7.2].**</span></span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a><span class="lc">`u_k = ((2k + 1)(2k + 3)⋯(6k - 1)) / (216^k * k!)` for every `k : ℕ`. -/</span></span>
+<span class="ln" id="L387"><a id="airyU_eq_prod"></a><a class="no" href="#L387">387</a><span class="lk">theorem</span> airyU_eq_prod (k : ℕ) :</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    airyU k = (∏ j ∈ Finset.range (2 * k), (2 * ((k + j : ℕ) : ℝ) + 1)) /</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      (216 ^ k * (k.factorial : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  induction k <span class="lk">with</span></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  | succ k ih =&gt;</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>    <span class="lk">have</span> hprod : (2 * (k : ℝ) + 1) *</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>        (∏ j ∈ Finset.range (2 * (k + 1)), (2 * ((k + 1 + j : ℕ) : ℝ) + 1)) =</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>        (∏ j ∈ Finset.range (2 * k), (2 * ((k + j : ℕ) : ℝ) + 1)) *</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>          ((6 * (k : ℝ) + 1) * (6 * k + 3) * (6 * k + 5)) := <span class="lk">by</span></span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>      <span class="lk">have</span> h1 : ∏ j ∈ Finset.range (2 * (k + 1)), (2 * ((k + 1 + j : ℕ) : ℝ) + 1) =</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>          (∏ j ∈ Finset.range (2 * k - 1), (2 * ((k + 1 + j : ℕ) : ℝ) + 1)) *</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>            ((6 * (k : ℝ) + 1) * (6 * k + 3) * (6 * k + 5)) := <span class="lk">by</span></span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>        cases k <span class="lk">with</span></span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>        | zero =&gt;</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>          <span class="lk">simp</span> [Finset.prod_range_succ]</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>          norm_num</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>        | succ m =&gt;</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>          <span class="lk">have</span> e : 2 * (m + 1 + 1) = (2 * (m + 1) - 1) + 3 := <span class="lk">by</span> omega</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>          <span class="lk">rw</span> [e, Finset.prod_range_succ, Finset.prod_range_succ, Finset.prod_range_succ]</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>          <span class="lk">have</span> a1 : (m + 1 + 1 + (2 * (m + 1) - 1) : ℕ) = 3 * m + 3 := <span class="lk">by</span> omega</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>          <span class="lk">have</span> a2 : (m + 1 + 1 + (2 * (m + 1) - 1 + 1) : ℕ) = 3 * m + 4 := <span class="lk">by</span> omega</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>          <span class="lk">have</span> a3 : (m + 1 + 1 + (2 * (m + 1) - 1 + 2) : ℕ) = 3 * m + 5 := <span class="lk">by</span> omega</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>          <span class="lk">rw</span> [a1, a2, a3]</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>          push_cast</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>          ring</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>      <span class="lk">have</span> h2 : (2 * (k : ℝ) + 1) *</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>          (∏ j ∈ Finset.range (2 * k - 1), (2 * ((k + 1 + j : ℕ) : ℝ) + 1)) =</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>          ∏ j ∈ Finset.range (2 * k), (2 * ((k + j : ℕ) : ℝ) + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>        cases k <span class="lk">with</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>        | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>        | succ m =&gt;</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>          <span class="lk">have</span> e : 2 * (m + 1) = (2 * (m + 1) - 1) + 1 := <span class="lk">by</span> omega</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>          <span class="lk">rw</span> [e, Finset.prod_range_succ', mul_comm]</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>          congr 1</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>          <span class="lk">refine</span> Finset.prod_congr rfl <span class="lk">fun</span> j _ ↦ ?_</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>          <span class="lk">have</span> : m + 1 + (j + 1) = m + 1 + 1 + j := <span class="lk">by</span> omega</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>          <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>      <span class="lk">rw</span> [h1, ← mul_assoc, h2]</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>    <span class="lk">have</span> hkf : (k.factorial : ℝ) ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">have</span> hk1 : (k : ℝ) + 1 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    <span class="lk">have</span> hk2 : 2 * (k : ℝ) + 1 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    <span class="lk">have</span> hprod' : ∏ j ∈ Finset.range (2 * (k + 1)), (2 * ((k + 1 + j : ℕ) : ℝ) + 1) =</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>        3 * (6 * (k : ℝ) + 1) * (6 * k + 5) *</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>          ∏ j ∈ Finset.range (2 * k), (2 * ((k + j : ℕ) : ℝ) + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>      <span class="lk">refine</span> mul_left_cancel₀ hk2 ?_</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>      <span class="lk">rw</span> [hprod]; ring</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    <span class="lk">rw</span> [airyU_succ, ih, hprod', pow_succ, Nat.factorial_succ]</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    push_cast</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    field_simp</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    ring</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

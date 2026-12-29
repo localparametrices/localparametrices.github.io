@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HypergeometricEquation.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HypergeometricEquation.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HypergeometricEquation.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.GaussHypergeometric</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.StarEquation</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Fuchsian</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The Fuchsian equation with three singular points (chapter 21)</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">The equation `Ψ' = (A₀ / ζ + A₁ / (ζ - 1)) Ψ` with `A₀ + A₁ = - θ σ₃` and its explicit solution near</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">infinity in terms of Gauss hypergeometric functions, in the variable `w = 1 / ζ`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `hgA₀`, `hgA₁`: the residues, with eigenvalues `± θ₀` and `± θ₁`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `hgMat`: the matrix of `₂F₁` functions; `hasDerivAt_hgMat` is its equation.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">-/</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> Complex Filter Topology Set</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">/-- The parameters of the hypergeometric model problem: `θ₀`, `θ₁`, `θ = θ_∞` and the two</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">off-diagonal coefficients `p₁₂`, `p₂₁`, whose product is fixed. -/</span></span>
+<span class="ln" id="L26"><a id="HGData"></a><a class="no" href="#L26">26</a><span class="lk">structure</span> HGData <span class="lk">where</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  <span class="lc">/-- The exponent at the origin. -/</span></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  θ₀ : ℂ</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  <span class="lc">/-- The exponent at one. -/</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  θ₁ : ℂ</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  <span class="lc">/-- The exponent at infinity. -/</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  θ : ℂ</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>  <span class="lc">/-- The upper right coefficient. -/</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  p : ℂ</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lc">/-- The lower left coefficient. -/</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  q : ℂ</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lc">/-- The exponent at infinity is not a half-integer. -/</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  two_θ : ∀ k : ℤ, 2 * θ ≠ k</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lc">/-- The product of the off-diagonal coefficients. -/</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  prod_eq : 4 * θ ^ 2 * (4 * θ ^ 2 - 1) * (p * q) =</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    (θ₀ ^ 2 - θ₁ ^ 2 - θ ^ 2) ^ 2 - 4 * θ ^ 2 * θ₁ ^ 2</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lk">namespace</span> HGData</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lk">variable</span> (P : HGData)</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lc">/-- The upper left entry of `A₁`. -/</span></span>
+<span class="ln" id="L48"><a id="a₁"></a><a class="no" href="#L48">48</a><span class="lk">noncomputable</span> <span class="lk">def</span> a₁ : ℂ := (P.θ₀ ^ 2 - P.θ₁ ^ 2 - P.θ ^ 2) / (2 * P.θ)</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lc">/-- The residue at `1`. -/</span></span>
+<span class="ln" id="L51"><a id="A₁"></a><a class="no" href="#L51">51</a><span class="lk">noncomputable</span> <span class="lk">def</span> A₁ : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  !![P.a₁, (2 * P.θ - 1) * P.p; -((2 * P.θ + 1) * P.q), -P.a₁]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a><span class="lc">/-- The residue at `0`. -/</span></span>
+<span class="ln" id="L55"><a id="A₀"></a><a class="no" href="#L55">55</a><span class="lk">noncomputable</span> <span class="lk">def</span> A₀ : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  !![-P.θ - P.a₁, -((2 * P.θ - 1) * P.p); (2 * P.θ + 1) * P.q, P.θ + P.a₁]</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a id="θ_ne_zero"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> θ_ne_zero : P.θ ≠ 0 := <span class="lk">fun</span> h ↦ P.two_θ 0 (<span class="lk">by</span> <span class="lk">simp</span> [h])</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a id="A₀_add_A₁"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> A₀_add_A₁ : P.A₀ + P.A₁ = !![-P.θ, 0; 0, P.θ] := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [A₀, A₁]</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a id="det_A₁"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> det_A₁ : P.A₁.det = -P.θ₁ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">have</span> h := P.θ_ne_zero</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> h1 := P.prod_eq</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">rw</span> [A₁, Matrix.det_fin_two_of, a₁]</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  field_simp</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  linear_combination h1</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a id="det_A₀"></a><a class="no" href="#L70">70</a><span class="lk">theorem</span> det_A₀ : P.A₀.det = -P.θ₀ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> h := P.θ_ne_zero</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">have</span> h1 := P.prod_eq</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">rw</span> [A₀, Matrix.det_fin_two_of, a₁]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  field_simp</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  linear_combination h1</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lc">/-- The symmetry `θ ↦ -θ`, which exchanges the two columns. -/</span></span>
+<span class="ln" id="L78"><a id="swap"></a><a class="no" href="#L78">78</a><span class="lk">def</span> swap : HGData <span class="lk">where</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  θ₀ := P.θ₀</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  θ₁ := P.θ₁</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  θ := -P.θ</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  p := P.q</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  q := P.p</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  two_θ k h := P.two_θ (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  prod_eq := <span class="lk">by</span> linear_combination P.prod_eq</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a><span class="lc">/-- The function on the diagonal. -/</span></span>
+<span class="ln" id="L88"><a id="diagFun"></a><a class="no" href="#L88">88</a><span class="lk">noncomputable</span> <span class="lk">def</span> diagFun (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  (1 - w) ^ P.θ₁ * ₂F₁ (P.θ + P.θ₁ + P.θ₀) (P.θ + P.θ₁ - P.θ₀) (2 * P.θ) w</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lc">/-- The function off the diagonal, without its coefficient. -/</span></span>
+<span class="ln" id="L92"><a id="offFun"></a><a class="no" href="#L92">92</a><span class="lk">noncomputable</span> <span class="lk">def</span> offFun (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  (1 - w) ^ P.θ₁ * (w * ₂F₁ (P.θ + P.θ₁ + P.θ₀ + 1) (P.θ + P.θ₁ - P.θ₀ + 1) (2 * P.θ + 2) w)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a></span>
+<span class="ln" id="L95"><a id="two_θ_ne"></a><a class="no" href="#L95">95</a><span class="lk">theorem</span> two_θ_ne (k : ℕ) : 2 * P.θ ≠ -k := <span class="lk">by</span> <span class="lk">simpa</span> using P.two_θ (-k)</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a></span>
+<span class="ln" id="L97"><a id="one_sub_mem"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> one_sub_mem {w : ℂ} (hw : ‖w‖ &lt; 1) : 1 - w ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">refine</span> mem_slitPlane_iff.2 (Or.inl ?_)</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> := (abs_re_le_norm w).trans_lt hw</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">rw</span> [sub_re, one_re]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  linarith [le_abs_self w.re]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a id="hasDerivAt_one_sub_cpow"></a><a class="no" href="#L103">103</a><span class="lk">theorem</span> hasDerivAt_one_sub_cpow {w : ℂ} (hw : ‖w‖ &lt; 1) (s : ℂ) :</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    HasDerivAt (<span class="lk">fun</span> w : ℂ ↦ (1 - w) ^ s) (-(s * (1 - w) ^ s / (1 - w))) w := <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">have</span> h := one_sub_mem hw</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">refine</span> (((hasDerivAt_id w).const_sub 1).cpow_const h).congr_deriv ?_</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">simp</span> only [id]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">rw</span> [cpow_sub _ _ (slitPlane_ne_zero h), cpow_one]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  ring</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a id="hasDerivAt_diagFun"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> hasDerivAt_diagFun {w : ℂ} (hw : ‖w‖ &lt; 1) :</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    HasDerivAt P.diagFun ((w - 1)⁻¹ * (P.a₁ * P.diagFun w +</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>      (2 * P.θ - 1) * (P.p * P.q) * P.offFun w)) w := <span class="lk">by</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">have</span> hc := P.two_θ_ne</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">have</span> h0 := P.θ_ne_zero</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">have</span> h1 : (2 * P.θ + 1) ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using GaussHypergeometric.add_nat_ne_zero hc 1</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">have</span> h2 := slitPlane_ne_zero (one_sub_mem hw)</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> h3 : w - 1 ≠ 0 := <span class="lk">fun</span> h ↦ h2 (<span class="lk">by</span> linear_combination -h)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">refine</span> ((hasDerivAt_one_sub_cpow hw P.θ₁).mul</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    (GaussHypergeometric.hasDerivAt_gauss (a := P.θ + P.θ₁ + P.θ₀) (b := P.θ + P.θ₁ - P.θ₀)</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>      hc hw)).congr_deriv ?_</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> h4 := GaussHypergeometric.gauss_contiguous (a := P.θ + P.θ₁ + P.θ₀)</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    (b := P.θ + P.θ₁ - P.θ₀) hc hw</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">have</span> h5 := P.prod_eq</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">simp</span> only [diagFun, offFun, a₁]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">set</span> F := ₂F₁ (P.θ + P.θ₁ + P.θ₀) (P.θ + P.θ₁ - P.θ₀) (2 * P.θ) w</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">set</span> U := ₂F₁ (P.θ + P.θ₁ + P.θ₀ + 1) (P.θ + P.θ₁ - P.θ₀ + 1) (2 * P.θ + 1) w</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">set</span> G := ₂F₁ (P.θ + P.θ₁ + P.θ₀ + 1) (P.θ + P.θ₁ - P.θ₀ + 1) (2 * P.θ + 2) w</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">set</span> X := (1 - w) ^ P.θ₁</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> h6 : (1 - w) * U = F - (2 * P.θ - (P.θ + P.θ₁ + P.θ₀)) * (2 * P.θ - (P.θ + P.θ₁ - P.θ₀)) /</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      (2 * P.θ * (2 * P.θ + 1)) * (w * G) := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    field_simp</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    field_simp at h4</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    linear_combination h4</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> h7 : U = (F - (2 * P.θ - (P.θ + P.θ₁ + P.θ₀)) * (2 * P.θ - (P.θ + P.θ₁ - P.θ₀)) /</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      (2 * P.θ * (2 * P.θ + 1)) * (w * G)) / (1 - w) := <span class="lk">by</span> <span class="lk">rw</span> [← h6]; field_simp</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">have</span> h8 : (2 * P.θ - 1) * (P.p * P.q) = ((P.θ₀ ^ 2 - P.θ₁ ^ 2 - P.θ ^ 2) ^ 2 -</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      4 * P.θ ^ 2 * P.θ₁ ^ 2) / (4 * P.θ ^ 2 * (2 * P.θ + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">rw</span> [← h5]; field_simp; ring</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">rw</span> [h7, h8, ← neg_sub 1 w, inv_neg]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  field_simp</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  ring</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a></span>
+<span class="ln" id="L144"><a id="hasDerivAt_offFun"></a><a class="no" href="#L144">144</a><span class="lk">theorem</span> hasDerivAt_offFun {w : ℂ} (hw : ‖w‖ &lt; 1) (hw0 : w ≠ 0) :</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    HasDerivAt P.offFun (-(2 * P.θ * P.offFun w / w) +</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      (w - 1)⁻¹ * (-(2 * P.θ + 1) * P.diagFun w - P.a₁ * P.offFun w)) w := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> hc := P.two_θ_ne</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> h0 := P.θ_ne_zero</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> h1 : (2 * P.θ + 1) ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using GaussHypergeometric.add_nat_ne_zero hc 1</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> h2 := slitPlane_ne_zero (one_sub_mem hw)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> e2 : 2 * P.θ + 2 = 2 * P.θ + 1 + 1 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> hc2 := GaussHypergeometric.succ_ne hc</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">refine</span> ((hasDerivAt_one_sub_cpow hw P.θ₁).mul ((hasDerivAt_id' w).fun_mul</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (e2 ▸ GaussHypergeometric.hasDerivAt_gauss (a := P.θ + P.θ₁ + P.θ₀ + 1)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      (b := P.θ + P.θ₁ - P.θ₀ + 1) (GaussHypergeometric.succ_ne hc2) hw))).congr_deriv ?_</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> h4 := GaussHypergeometric.gauss_contiguous (a := P.θ + P.θ₁ + P.θ₀)</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    (b := P.θ + P.θ₁ - P.θ₀) hc hw</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> h5 := GaussHypergeometric.gauss_lower (a := P.θ + P.θ₁ + P.θ₀ + 1)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    (b := P.θ + P.θ₁ - P.θ₀ + 1) hc2 hw</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">simp</span> only [diagFun, offFun, a₁]</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">rw</span> [e2] at h4 ⊢</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">set</span> F := ₂F₁ (P.θ + P.θ₁ + P.θ₀) (P.θ + P.θ₁ - P.θ₀) (2 * P.θ) w</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">set</span> U := ₂F₁ (P.θ + P.θ₁ + P.θ₀ + 1) (P.θ + P.θ₁ - P.θ₀ + 1) (2 * P.θ + 1) w</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">set</span> G := ₂F₁ (P.θ + P.θ₁ + P.θ₀ + 1) (P.θ + P.θ₁ - P.θ₀ + 1) (2 * P.θ + 1 + 1) w</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">set</span> V := w * ((P.θ + P.θ₁ + P.θ₀ + 1) * (P.θ + P.θ₁ - P.θ₀ + 1) / (2 * P.θ + 1 + 1) *</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    ₂F₁ (P.θ + P.θ₁ + P.θ₀ + 1 + 1) (P.θ + P.θ₁ - P.θ₀ + 1 + 1) (2 * P.θ + 1 + 1 + 1) w)</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">set</span> X := (1 - w) ^ P.θ₁</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">have</span> h6 : V = (2 * P.θ + 1) * U - (2 * P.θ + 1) * G := <span class="lk">by</span> linear_combination h5</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> h7 : U = (F - (2 * P.θ - (P.θ + P.θ₁ + P.θ₀)) * (2 * P.θ - (P.θ + P.θ₁ - P.θ₀)) /</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      (2 * P.θ * (2 * P.θ + 1)) * (w * G)) / (1 - w) := <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    field_simp</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    field_simp at h4</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    linear_combination h4</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">rw</span> [h6, h7, ← neg_sub 1 w, inv_neg]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  field_simp</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  ring</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a><span class="lc">/-- **The matrix of hypergeometric functions** of chapter 21, as a function of `w = 1 / ζ`. -/</span></span>
+<span class="ln" id="L179"><a id="hgMat"></a><a class="no" href="#L179">179</a><span class="lk">noncomputable</span> <span class="lk">def</span> hgMat (w : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  !![P.diagFun w, P.p * P.swap.offFun w; P.q * P.offFun w, P.swap.diagFun w]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a></span>
+<span class="ln" id="L182"><a id="hgMat_zero"></a><a class="no" href="#L182">182</a><span class="lk">theorem</span> hgMat_zero : P.hgMat 0 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">simp</span> [hgMat, diagFun, offFun, Matrix.one_fin_two]</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a><span class="lc">/-- **The equation in the variable `w = 1 / ζ`**, after removing the power at infinity. -/</span></span>
+<span class="ln" id="L186"><a id="hasDerivAt_hgMat"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> hasDerivAt_hgMat {w : ℂ} (hw : ‖w‖ &lt; 1) (hw0 : w ≠ 0) :</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    HasDerivAt P.hgMat (w⁻¹ • (!![P.θ, 0; 0, -P.θ] * P.hgMat w - P.hgMat w * !![P.θ, 0; 0, -P.θ]) +</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      (w - 1)⁻¹ • (P.A₁ * P.hgMat w)) w := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">have</span> ha : P.swap.a₁ = -P.a₁ := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">have</span> := P.θ_ne_zero</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    <span class="lk">simp</span> only [a₁, swap]; field_simp</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  fin_cases i &lt;;&gt; fin_cases j</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  · <span class="lk">refine</span> (P.hasDerivAt_diagFun hw).congr_deriv ?_</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">simp</span> [hgMat, A₁]; ring</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  · <span class="lk">refine</span> ((P.swap.hasDerivAt_offFun hw hw0).const_mul P.p).congr_deriv ?_</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">rw</span> [ha]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">simp</span> [hgMat, A₁, <span class="lk">show</span> P.swap.θ = -P.θ <span class="lk">from</span> rfl]; ring</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  · <span class="lk">refine</span> ((P.hasDerivAt_offFun hw hw0).const_mul P.q).congr_deriv ?_</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">simp</span> [hgMat, A₁]; ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  · <span class="lk">refine</span> (P.swap.hasDerivAt_diagFun hw).congr_deriv ?_</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">rw</span> [ha]</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">simp</span> [hgMat, A₁, <span class="lk">show</span> P.swap.θ = -P.θ <span class="lk">from</span> rfl, <span class="lk">show</span> P.swap.p = P.q <span class="lk">from</span> rfl,</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      <span class="lk">show</span> P.swap.q = P.p <span class="lk">from</span> rfl]; ring</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a><span class="lk">end</span> HGData</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

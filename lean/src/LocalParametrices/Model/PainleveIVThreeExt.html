@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIVThreeExt.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIVThreeExt.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIVThreeExt.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIVThreeLax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Gauge</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Extensions for the three by three Painlevé IV model problem</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `p43_quad_coeff_re`, `p43_phase_diff_re_on_ray`, `p43_norm_exp_phase_diff_on_ray`,</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">  `p43_conj_jump_entry_bound`, `p43_damped_quad_ray`, `p43_damped_quad`: exact quadratic decay rate</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">  `-(81/8) * ‖ζ‖²` of the conjugated jump entries along the six rays `Σ_k` (Remarks 21.2(i)),</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  upgrading `p43_damped`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `p43_isSolution_pi_rotation`, `p43_pi_rotation`, `p43_cyclic_pi_rotation`: the `π`-rotation</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  symmetry `Ψ(-ζ; -y; s₁, s₂, s₃, s₄) = Ψ(ζ; y; s₄, s₃, s₂, s₁)` and</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  Boussinesq scaling identities (Remark 21.5).</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `p43_compat_of_system`: converse of Proposition 21.3, showing that the ODE system</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  for `(φ₁, φ₂)` implies the zero-curvature compatibility equation</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">  `∂_y U - ∂_ζ V + [U, V] = 0`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">-/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">variable</span> {s₁ s₂ s₃ s₄ y ζ : ℂ} {Ψ Ψ' : ℂ → Matrix (Fin 3) (Fin 3) ℂ}</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### Exact quadratic decay along the six rays (Remarks 21.2(i)) -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- Exact real part of `(Λᵢ² - Λⱼ²) d_k²` on each active jump entry: it equals `-3/2`</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">on all six rays. -/</span></span>
+<span class="ln" id="L34"><a id="p43_dir_sq_diff_re"></a><a class="no" href="#L34">34</a><span class="lk">theorem</span> p43_dir_sq_diff_re {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    ((p43Lam i ^ 2 - p43Lam j ^ 2) * (Ray.ofAngle (piiAngle k)).dir ^ 2).re = -(3 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">have</span> c := p43w_cube</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">have</span> r1 : p43w.re = -1 / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">rw</span> [p43w_eq, <span class="lk">show</span> (-1 / 2 : ℂ) = ((-1 / 2 : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring, add_re, ofReal_re,</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>      re_ofReal_mul, I_re, mul_zero, add_zero]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">have</span> r2 : (p43w ^ 2).re = -1 / 2 := <span class="lk">by</span> <span class="lk">rw</span> [← conj_p43w, conj_re, r1]</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> key : ∀ x : ℂ, x = p43w - 1 ∨ x = p43w ^ 2 - 1 → x.re = -(3 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    rintro x (rfl | rfl)</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    · <span class="lk">rw</span> [sub_re, r1, one_re]; norm_num</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    · <span class="lk">rw</span> [sub_re, r2, one_re]; norm_num</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">refine</span> key _ ?_</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">rw</span> [p43_dir_sq]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  rcases p43Jump_support h <span class="lk">with</span> ⟨rfl | rfl, rfl, rfl | rfl⟩ | ⟨rfl | rfl, rfl, rfl | rfl⟩ |</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    ⟨rfl | rfl, rfl, rfl | rfl⟩ &lt;;&gt; <span class="lk">simp</span> only [p43Lam] &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  · left; linear_combination (p43w - p43w ^ 3 - 1) * c</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  · right; linear_combination (-p43w ^ 3 - 1) * c</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  · left; linear_combination (p43w - p43w ^ 3 - 1) * c</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  · right; linear_combination (-p43w ^ 3 - 1) * c</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  · left; linear_combination p43w * c</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  · left; linear_combination p43w * c</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  · right; linear_combination (p43w ^ 2 - 1) * c</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  · left; linear_combination -c</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  · right; linear_combination (p43w ^ 2 - 1) * c</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  · left; linear_combination -c</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lc">/-- Exact leading quadratic decay rate `-(81/8)` on each active jump entry. -/</span></span>
+<span class="ln" id="L63"><a id="p43_quad_coeff_re"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> p43_quad_coeff_re {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    ((27 / 4 : ℂ) * (p43Lam i ^ 2 - p43Lam j ^ 2) * (Ray.ofAngle (piiAngle k)).dir ^ 2).re =</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      -(81 / 8) := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> hcast : (27 / 4 : ℂ) = ((27 / 4 : ℝ) : ℂ) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">rw</span> [hcast, mul_assoc, re_ofReal_mul, p43_dir_sq_diff_re h]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  norm_num</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a><span class="lc">/-- Exact real part of `θᵢ(ζ; y) - θⱼ(ζ; y)` for `ζ` on the ray `Σ_k`. -/</span></span>
+<span class="ln" id="L73"><a id="p43_phase_diff_re_on_ray"></a><a class="no" href="#L73">73</a><span class="lk">theorem</span> p43_phase_diff_re_on_ray (y : ℂ) {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    (hζ : ζ ∈ (Ray.ofAngle (piiAngle k)).carrier) :</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    (p43Phase i y ζ - p43Phase j y ζ).re =</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      -(81 / 8) * ‖ζ‖ ^ 2 +</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>        (3 * y * (p43Lam i - p43Lam j) * (Ray.ofAngle (piiAngle k)).dir).re * ‖ζ‖ := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">obtain</span> ⟨r, hr, rfl⟩ := hζ</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">rw</span> [Ray.base_ofAngle, zero_add]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">have</span> hnorm : ‖(r : ℂ) * (Ray.ofAngle (piiAngle k)).dir‖ = r := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    <span class="lk">rw</span> [norm_mul, (Ray.ofAngle (piiAngle k)).norm_dir, mul_one, norm_real,</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>      Real.norm_of_nonneg hr.le]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">rw</span> [hnorm]</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> hsplit : p43Phase i y ((r : ℂ) * (Ray.ofAngle (piiAngle k)).dir) -</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>      p43Phase j y ((r : ℂ) * (Ray.ofAngle (piiAngle k)).dir) =</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>      ((r ^ 2 : ℝ) : ℂ) * ((27 / 4 : ℂ) * (p43Lam i ^ 2 - p43Lam j ^ 2) *</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>        (Ray.ofAngle (piiAngle k)).dir ^ 2) +</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>      (r : ℂ) * (3 * y * (p43Lam i - p43Lam j) * (Ray.ofAngle (piiAngle k)).dir) := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">simp</span> only [p43Phase]</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    push_cast</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    ring</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">rw</span> [hsplit, add_re, re_ofReal_mul, re_ofReal_mul, p43_quad_coeff_re h]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  ring</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a><span class="lc">/-- Distance between distinct cube roots of unity: `‖Λᵢ - Λⱼ‖ = √3` for `i ≠ j`. -/</span></span>
+<span class="ln" id="L98"><a id="p43_norm_lam_sub"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> p43_norm_lam_sub {i j : Fin 3} (hij : i ≠ j) : ‖p43Lam i - p43Lam j‖ = √3 := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> hw2 : p43w ^ 2 = -1 / 2 - (√3 / 2 : ℝ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    linear_combination p43w_sum - p43w_eq</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> hnorm : ∀ a b : ℝ, ‖(a : ℂ) + (b : ℂ) * I‖ = √(a ^ 2 + b ^ 2) := <span class="lk">fun</span> a b ↦ <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">rw</span> [Complex.norm_def, Complex.normSq_apply]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    <span class="lk">simp</span> [pow_two]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> hsub1 : p43w - p43w ^ 2 = (0 : ℝ) + (√3 : ℝ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    <span class="lk">rw</span> [hw2, p43w_eq]; push_cast; ring</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> hsub2 : p43w - 1 = ((-3 / 2 : ℝ) : ℂ) + ((√3 / 2 : ℝ) : ℂ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    <span class="lk">rw</span> [p43w_eq]; push_cast; ring</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">have</span> hsub3 : p43w ^ 2 - 1 = ((-3 / 2 : ℝ) : ℂ) + ((-√3 / 2 : ℝ) : ℂ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    <span class="lk">rw</span> [hw2]; push_cast; ring</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> hsq3 : (√3 : ℝ) ^ 2 = 3 := Real.sq_sqrt (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">have</span> h1 : ‖p43w - p43w ^ 2‖ = √3 := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    <span class="lk">rw</span> [hsub1, hnorm]; <span class="lk">simp</span> [hsq3]</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">have</span> h2 : ‖p43w - 1‖ = √3 := <span class="lk">by</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">rw</span> [hsub2, hnorm]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    congr 1; nlinarith [hsq3]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">have</span> h3 : ‖p43w ^ 2 - 1‖ = √3 := <span class="lk">by</span></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">rw</span> [hsub3, hnorm]</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    congr 1; nlinarith [hsq3]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [p43Lam] at * &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  · <span class="lk">exact</span> h1</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  · <span class="lk">exact</span> h2</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  · <span class="lk">rw</span> [norm_sub_rev]; <span class="lk">exact</span> h1</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  · <span class="lk">exact</span> h3</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  · <span class="lk">rw</span> [norm_sub_rev]; <span class="lk">exact</span> h2</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  · <span class="lk">rw</span> [norm_sub_rev]; <span class="lk">exact</span> h3</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a><span class="lc">/-- Exact sharp exponential bound on the ray `Σ_k`:</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a><span class="lc">`‖exp(θᵢ(ζ; y) - θⱼ(ζ; y))‖ ≤ exp(-(81/8) ‖ζ‖² + 3√3 ‖y‖ ‖ζ‖)`. -/</span></span>
+<span class="ln" id="L129"><a id="p43_norm_exp_phase_diff_on_ray"></a><a class="no" href="#L129">129</a><span class="lk">theorem</span> p43_norm_exp_phase_diff_on_ray (y : ℂ) {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    (hζ : ζ ∈ (Ray.ofAngle (piiAngle k)).carrier) :</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    ‖exp (p43Phase i y ζ - p43Phase j y ζ)‖ ≤</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>      Real.exp (-(81 / 8) * ‖ζ‖ ^ 2 + 3 * √3 * ‖y‖ * ‖ζ‖) := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> hij : i ≠ j := <span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    rcases p43Jump_support h <span class="lk">with</span> ⟨_, rfl, rfl | rfl⟩ | ⟨_, rfl, rfl | rfl⟩ |</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      ⟨_, rfl, rfl | rfl⟩ &lt;;&gt; decide</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">rw</span> [Complex.norm_exp, p43_phase_diff_re_on_ray y h hζ]</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  apply Real.exp_le_exp.2</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> hlin : (3 * y * (p43Lam i - p43Lam j) * (Ray.ofAngle (piiAngle k)).dir).re ≤</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      3 * √3 * ‖y‖ := <span class="lk">by</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    calc (3 * y * (p43Lam i - p43Lam j) * (Ray.ofAngle (piiAngle k)).dir).re</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>        ≤ ‖3 * y * (p43Lam i - p43Lam j) * (Ray.ofAngle (piiAngle k)).dir‖ :=</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>          Complex.re_le_norm _</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      _ = 3 * ‖y‖ * √3 * 1 := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>          <span class="lk">simp</span> only [norm_mul, Complex.norm_ofNat, p43_norm_lam_sub hij,</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>            (Ray.ofAngle (piiAngle k)).norm_dir]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      _ = 3 * √3 * ‖y‖ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  nlinarith [norm_nonneg ζ]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a><span class="lc">/-- Entrywise bound on the conjugated jump `e^θ J_k e^{-θ} - I` along each ray `Σ_k`</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a><span class="lc">(Remarks 21.2(i)). -/</span></span>
+<span class="ln" id="L153"><a id="p43_conj_jump_entry_bound"></a><a class="no" href="#L153">153</a><span class="lk">theorem</span> p43_conj_jump_entry_bound (y : ℂ) (k : Fin 6) (i j : Fin 3)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (hζ : ζ ∈ (Ray.ofAngle (piiAngle k)).carrier) :</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    ‖(p43Gauge y ζ * p43Jump s₁ s₂ s₃ s₄ k * (p43Gauge y ζ)⁻¹ - 1) i j‖ ≤</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      ‖(p43Jump s₁ s₂ s₃ s₄ k - 1) i j‖ *</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>        Real.exp (-(81 / 8) * ‖ζ‖ ^ 2 + 3 * √3 * ‖y‖ * ‖ζ‖) := <span class="lk">by</span></span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> hinv : (p43Gauge y ζ)⁻¹ = Matrix.diagonal <span class="lk">fun</span> m ↦ exp (-p43Phase m y ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">refine</span> Matrix.inv_eq_right_inv ?_</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">rw</span> [p43Gauge, Matrix.diagonal_mul_diagonal]</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    ext a b</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    by_cases hab : a = b</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    · subst hab; <span class="lk">simp</span> [← exp_add]</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    · <span class="lk">simp</span> [hab]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> hentry : (p43Gauge y ζ * p43Jump s₁ s₂ s₃ s₄ k * (p43Gauge y ζ)⁻¹ - 1) i j =</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      (p43Jump s₁ s₂ s₃ s₄ k - 1) i j * exp (p43Phase i y ζ - p43Phase j y ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">rw</span> [hinv, p43Gauge, Matrix.sub_apply, Matrix.mul_diagonal, Matrix.diagonal_mul]</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    by_cases hij : i = j</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    · subst hij</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      <span class="lk">simp</span> only [Matrix.sub_apply, Matrix.one_apply_eq, sub_self, exp_zero, mul_one]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      <span class="lk">have</span> hce : exp (p43Phase i y ζ) * exp (-p43Phase i y ζ) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>        <span class="lk">rw</span> [← exp_add, add_neg_cancel, exp_zero]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>      linear_combination p43Jump s₁ s₂ s₃ s₄ k i i * hce</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    · <span class="lk">simp</span> only [Matrix.sub_apply, Matrix.one_apply_ne hij, sub_eq_add_neg, exp_add]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      ring</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">rw</span> [hentry, norm_mul]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  by_cases h0 : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j = 0</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  · <span class="lk">simp</span> [h0]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  · gcongr</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">exact</span> p43_norm_exp_phase_diff_on_ray y (Or.inl h0) hζ</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a><span class="lc">/-- Quadratic decay along the ray `Σ_k`: for every `c &lt; 81/8`, eventually</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a><span class="lc">`Re(θᵢ(ζ; y) - θⱼ(ζ; y)) ≤ -c ‖ζ‖²` along `Σ_k`. -/</span></span>
+<span class="ln" id="L184"><a id="p43_damped_quad_ray"></a><a class="no" href="#L184">184</a><span class="lk">theorem</span> p43_damped_quad_ray (y : ℂ) {c : ℝ} (hc : c &lt; 81 / 8) {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    ∀ᶠ ζ <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (Ray.ofAngle (piiAngle k)).carrier,</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      (p43Phase i y ζ - p43Phase j y ζ).re ≤ -c * ‖ζ‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">set</span> α := (3 * y * (p43Lam i - p43Lam j) * (Ray.ofAngle (piiAngle k)).dir).re</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> hδ : 0 &lt; 81 / 8 - c := sub_pos.2 hc</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> hM : ∀ᶠ ζ <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (Ray.ofAngle (piiAngle k)).carrier,</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      max 0 (α / (81 / 8 - c)) ≤ ‖ζ‖ :=</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    (tendsto_norm_cobounded_atTop.eventually_ge_atTop _).filter_mono inf_le_left</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  filter_upwards [hM, mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> ζ hζ_norm hζ_mem</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">rw</span> [p43_phase_diff_re_on_ray y h hζ_mem]</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">have</span> h1 : α / (81 / 8 - c) ≤ ‖ζ‖ := (le_max_right _ _).trans hζ_norm</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> h2 := (div_le_iff₀ hδ).1 h1</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  nlinarith [norm_nonneg ζ]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a><span class="lc">/-- Norm version of `p43_damped_quad_ray`: for every `c &lt; 81/8`, eventually</span></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a><span class="lc">`‖exp(θᵢ(ζ; y) - θⱼ(ζ; y))‖ ≤ exp(-c ‖ζ‖²)` along `Σ_k`. -/</span></span>
+<span class="ln" id="L202"><a id="p43_norm_exp_damped_quad_ray"></a><a class="no" href="#L202">202</a><span class="lk">theorem</span> p43_norm_exp_damped_quad_ray (y : ℂ) {c : ℝ} (hc : c &lt; 81 / 8) {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    ∀ᶠ ζ <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (Ray.ofAngle (piiAngle k)).carrier,</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      ‖exp (p43Phase i y ζ - p43Phase j y ζ)‖ ≤ Real.exp (-c * ‖ζ‖ ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  filter_upwards [p43_damped_quad_ray y hc h] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">rw</span> [Complex.norm_exp]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">exact</span> Real.exp_le_exp.2 hζ</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a><span class="lc">/-- **Upgrade of `p43_damped` to the sharp quadratic rate on the thickened ray:**</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a><span class="lc">for every `c &lt; 81/8`, eventually `Re(θᵢ(w; y) - θⱼ(w; y)) ≤ -c ‖w‖²` in</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a><span class="lc">`thickening 2 (Ray.ofAngle (piiAngle k)).carrier`. -/</span></span>
+<span class="ln" id="L214"><a id="p43_damped_quad"></a><a class="no" href="#L214">214</a><span class="lk">theorem</span> p43_damped_quad (y : ℂ) {c : ℝ} (hc : c &lt; 81 / 8) {k : Fin 6} {i j : Fin 3}</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    (h : (p43Jump s₁ s₂ s₃ s₄ k - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>      ((p43Jump s₁ s₂ s₃ s₄ k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle (piiAngle k)).carrier),</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      (p43Phase i y w - p43Phase j y w).re ≤ -c * ‖w‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">set</span> γ := Ray.ofAngle (piiAngle k)</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">set</span> A : ℂ := (27 / 4 : ℂ) * (p43Lam i ^ 2 - p43Lam j ^ 2)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">set</span> B : ℂ := 3 * y * (p43Lam i - p43Lam j)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">have</span> hAre : (A * γ.dir ^ 2).re = -(81 / 8) := p43_quad_coeff_re h</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> hδ : 0 &lt; 81 / 8 - c := sub_pos.2 hc</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">set</span> K : ℝ := 4 * ‖A‖ + ‖B‖ + 81 / 2</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">set</span> C₀ : ℝ := 12 * ‖A‖</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">have</span> hR : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) γ.carrier),</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>      max 2 ((K + C₀) / (81 / 8 - c)) ≤ ‖w‖ :=</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    (tendsto_norm_cobounded_atTop.eventually_ge_atTop _).filter_mono inf_le_left</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  filter_upwards [hR, mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> w hw_norm hw_mem</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">obtain</span> ⟨x, ⟨r, hr, rfl⟩, hx⟩ := mem_thickening_iff.1 hw_mem</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">rw</span> [Ray.base_ofAngle, zero_add, dist_eq_norm] at hx</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">set</span> δ : ℂ := w - (r : ℂ) * γ.dir</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hδ_le : ‖δ‖ ≤ 2 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> hw_eq : w = (r : ℂ) * γ.dir + δ := <span class="lk">by</span> <span class="lk">simp</span> [δ]</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">have</span> hr_diff : |r - ‖w‖| ≤ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    <span class="lk">have</span> hnorm_x : ‖(r : ℂ) * γ.dir‖ = r := <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      <span class="lk">rw</span> [norm_mul, γ.norm_dir, mul_one, norm_real, Real.norm_of_nonneg hr.le]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">have</span> h1 := abs_norm_sub_norm_le ((r : ℂ) * γ.dir) w</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">rw</span> [hnorm_x, norm_sub_rev] at h1</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">exact</span> h1.trans hδ_le</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">have</span> hr_le : r ≤ ‖w‖ + 2 := <span class="lk">by</span> linarith [(abs_le.1 hr_diff).2]</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> hnorm_le : ‖w‖ - 2 ≤ r := <span class="lk">by</span> linarith [(abs_le.1 hr_diff).1]</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">have</span> hw2 : 2 ≤ ‖w‖ := (le_max_left _ _).trans hw_norm</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">have</span> hsq_diff : -(81 / 8 : ℝ) * r ^ 2 ≤ -(81 / 8) * ‖w‖ ^ 2 + (81 / 2) * ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">have</span> h1 : (‖w‖ - 2) ^ 2 ≤ r ^ 2 := <span class="lk">by</span> nlinarith [hnorm_le, hw2]</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    nlinarith</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> hphase : p43Phase i y w - p43Phase j y w =</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      ((r ^ 2 : ℝ) : ℂ) * (A * γ.dir ^ 2) +</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>        (2 * (r : ℂ) * A * γ.dir * δ + A * δ ^ 2 + B * w) := <span class="lk">by</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    <span class="lk">rw</span> [p43Phase, p43Phase, hw_eq]</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    <span class="lk">simp</span> only [A, B]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    push_cast</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    ring</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">have</span> herr : (2 * (r : ℂ) * A * γ.dir * δ + A * δ ^ 2 + B * w).re ≤</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      4 * ‖A‖ * r + 4 * ‖A‖ + ‖B‖ * ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    calc (2 * (r : ℂ) * A * γ.dir * δ + A * δ ^ 2 + B * w).re</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>        ≤ ‖2 * (r : ℂ) * A * γ.dir * δ + A * δ ^ 2 + B * w‖ := Complex.re_le_norm _</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      _ ≤ ‖2 * (r : ℂ) * A * γ.dir * δ‖ + ‖A * δ ^ 2‖ + ‖B * w‖ :=</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>          (norm_add_le _ _).trans (<span class="lk">by</span> gcongr; <span class="lk">exact</span> norm_add_le _ _)</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>      _ = 2 * r * ‖A‖ * ‖δ‖ + ‖A‖ * ‖δ‖ ^ 2 + ‖B‖ * ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>          <span class="lk">simp</span> only [norm_mul, norm_pow, Complex.norm_ofNat, norm_real,</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>            Real.norm_of_nonneg hr.le, γ.norm_dir, mul_one]</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      _ ≤ 2 * r * ‖A‖ * 2 + ‖A‖ * 2 ^ 2 + ‖B‖ * ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>          <span class="lk">have</span> hA0 : 0 ≤ ‖A‖ := norm_nonneg A</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>          <span class="lk">have</span> hrA0 : 0 ≤ 2 * r * ‖A‖ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>          <span class="lk">have</span> hδ2 : ‖δ‖ ^ 2 ≤ 2 ^ 2 := <span class="lk">by</span> nlinarith [norm_nonneg δ, hδ_le]</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>          nlinarith</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      _ = 4 * ‖A‖ * r + 4 * ‖A‖ + ‖B‖ * ‖w‖ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">have</span> hre : (p43Phase i y w - p43Phase j y w).re ≤</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>      -(81 / 8) * ‖w‖ ^ 2 + K * ‖w‖ + C₀ := <span class="lk">by</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    <span class="lk">rw</span> [hphase, add_re, re_ofReal_mul, hAre]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    <span class="lk">have</span> hA0 : 0 ≤ ‖A‖ := norm_nonneg A</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    <span class="lk">have</span> h4r : 4 * ‖A‖ * r ≤ 4 * ‖A‖ * ‖w‖ + 8 * ‖A‖ := <span class="lk">by</span> nlinarith [hr_le]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    dsimp only [K, C₀]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    linarith [hsq_diff, herr, h4r]</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">have</span> hw_big : (K + C₀) / (81 / 8 - c) ≤ ‖w‖ := (le_max_right _ _).trans hw_norm</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> hKC := (div_le_iff₀ hδ).1 hw_big</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> hC₀_nonneg : 0 ≤ C₀ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  nlinarith [hw2, hC₀_nonneg]</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a></span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a><span class="lc">/-! ### The `π`-rotation symmetry and Boussinesq scaling (Remark 21.5) -/</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a><span class="lc">/-- The cyclic condition is invariant under `(s₁, s₂, s₃, s₄) ↦ (s₄, s₃, s₂, s₁)`. -/</span></span>
+<span class="ln" id="L284"><a id="p43_cyclic_pi_rotation"></a><a class="no" href="#L284">284</a><span class="lk">theorem</span> p43_cyclic_pi_rotation :</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    IsP43Cyclic s₁ s₂ s₃ s₄ ↔ IsP43Cyclic s₄ s₃ s₂ s₁ := <span class="lk">by</span></span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> h1 : ∀ a b c d : ℂ, IsP43Cyclic a b c d → IsP43Cyclic d c b a := <span class="lk">by</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    rintro a b c d ⟨e1, e2⟩</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">refine</span> ⟨<span class="lk">by</span> linear_combination e1, ?_⟩</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    linear_combination e2 + (d - a) * e1</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">exact</span> ⟨h1 s₁ s₂ s₃ s₄, h1 s₄ s₃ s₂ s₁⟩</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a><span class="lc">/-- Negating the contour ray `Σ_k` maps `k` to `k + 3` in `Fin 6`. -/</span></span>
+<span class="ln" id="L293"><a id="p43_dir_neg"></a><a class="no" href="#L293">293</a><span class="lk">theorem</span> p43_dir_neg (k : Fin 6) :</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    (Ray.ofAngle (piiAngle (k + 3))).dir = -(Ray.ofAngle (piiAngle k)).dir := <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> h1 : ∀ {a b : ℝ}, b = a + π → exp (b * I) = -exp (a * I) := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    rintro a b rfl; push_cast; <span class="lk">rw</span> [add_mul, exp_add, exp_pi_mul_I, mul_neg_one]</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">have</span> h2 : ∀ {a b : ℝ}, b = a - π → exp (b * I) = -exp (a * I) := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    rintro a b rfl; push_cast; <span class="lk">rw</span> [sub_mul, exp_sub, exp_pi_mul_I, div_neg, div_one]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">simp</span> only [Ray.dir_ofAngle]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  fin_cases k</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  · <span class="lk">exact</span> h1 (<span class="lk">by</span> change π / 6 = -(5 * π / 6) + π; ring)</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  · <span class="lk">exact</span> h1 (<span class="lk">by</span> change π / 2 = -(π / 2) + π; ring)</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  · <span class="lk">exact</span> h1 (<span class="lk">by</span> change 5 * π / 6 = -(π / 6) + π; ring)</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  · <span class="lk">exact</span> h2 (<span class="lk">by</span> change -(5 * π / 6) = π / 6 - π; ring)</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  · <span class="lk">exact</span> h2 (<span class="lk">by</span> change -(π / 2) = π / 2 - π; ring)</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  · <span class="lk">exact</span> h2 (<span class="lk">by</span> change -(π / 6) = 5 * π / 6 - π; ring)</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a></span>
+<span class="ln" id="L308"><a id="p43_neg_mem"></a><a class="no" href="#L308">308</a><span class="lk">theorem</span> p43_neg_mem (hζ : ζ ∈ offRays piiAngle 0) : -ζ ∈ offRays piiAngle 0 := <span class="lk">by</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">rw</span> [← p43Data_contour (s₁ := 0) (s₂ := 0) (s₃ := 0) (s₄ := 0)] at hζ ⊢</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  intro h</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">refine</span> hζ ?_</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">obtain</span> ⟨k, hk⟩ := mem_iUnion.1 h</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">refine</span> mem_iUnion.2 ⟨k + 3, ?_⟩</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> h1 := p43_dir_neg (k + 3)</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">rw</span> [<span class="lk">show</span> k + 3 + 3 = k <span class="lk">by</span> omega] at h1</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> e : (ζ - (Ray.ofAngle (piiAngle (k + 3))).base) *</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      conj (Ray.ofAngle (piiAngle (k + 3))).dir =</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>      (-ζ - (Ray.ofAngle (piiAngle k)).base) * conj (Ray.ofAngle (piiAngle k)).dir := <span class="lk">by</span></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">rw</span> [h1, map_neg, Ray.base_ofAngle, Ray.base_ofAngle]; ring</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  change 0 ≤ ((ζ - (Ray.ofAngle (piiAngle (k + 3))).base) *</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      conj (Ray.ofAngle (piiAngle (k + 3))).dir).re ∧</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    ((ζ - (Ray.ofAngle (piiAngle (k + 3))).base) *</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>      conj (Ray.ofAngle (piiAngle (k + 3))).dir).im = 0</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">rw</span> [e]; <span class="lk">exact</span> hk</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a><span class="lc">/-- The jumps under `π`-rotation swap `(s₁, s₂, s₃, s₄) ↔ (s₄, s₃, s₂, s₁)`. -/</span></span>
+<span class="ln" id="L327"><a id="p43Jump_pi_rotation"></a><a class="no" href="#L327">327</a><span class="lk">theorem</span> p43Jump_pi_rotation (k : Fin 6) :</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    p43Jump s₄ s₃ s₂ s₁ k = p43Jump s₁ s₂ s₃ s₄ (k + 3) := <span class="lk">by</span></span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  ext i j</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  fin_cases k &lt;;&gt; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [p43Jump]</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a><span class="lc">/-- The phase is invariant under simultaneous negation `(y, ζ) ↦ (-y, -ζ)`. -/</span></span>
+<span class="ln" id="L333"><a id="p43Phase_neg_neg"></a><a class="no" href="#L333">333</a><span class="lk">theorem</span> p43Phase_neg_neg (i : Fin 3) (y ζ : ℂ) :</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    p43Phase i (-y) (-ζ) = p43Phase i y ζ := <span class="lk">by</span></span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">simp</span> only [p43Phase]; ring</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a></span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a><span class="lc">/-- The gauge `exp θ` is invariant under `(y, ζ) ↦ (-y, -ζ)`. -/</span></span>
+<span class="ln" id="L338"><a id="p43Gauge_neg_neg"></a><a class="no" href="#L338">338</a><span class="lk">theorem</span> p43Gauge_neg_neg (y ζ : ℂ) : p43Gauge (-y) (-ζ) = p43Gauge y ζ := <span class="lk">by</span></span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">simp</span> only [p43Gauge, p43Phase_neg_neg]</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a></span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a><span class="lc">/-- **The `π`-rotation symmetry** (Remark 21.5): if `Ψ` solves the `3×3` Painlevé IV model RHP</span></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a><span class="lc">at `(-y; s₁, s₂, s₃, s₄)`, then `ζ ↦ Ψ(-ζ)` solves it at `(y; s₄, s₃, s₂, s₁)`. -/</span></span>
+<span class="ln" id="L343"><a id="p43_isSolution_pi_rotation"></a><a class="no" href="#L343">343</a><span class="lk">theorem</span> p43_isSolution_pi_rotation (hΨ : (p43RHP s₁ s₂ s₃ s₄ (-y)).IsSolution Ψ) :</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    (p43RHP s₄ s₃ s₂ s₁ y).IsSolution <span class="lk">fun</span> ζ ↦ Ψ (-ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">have</span> h1 : (<span class="lk">fun</span> ζ ↦ (1 : Matrix (Fin 3) (Fin 3) ℂ) * Ψ (-ζ) * 1) = <span class="lk">fun</span> ζ ↦ Ψ (-ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    ext ζ i j; <span class="lk">simp</span></span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">rw</span> [← h1]</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">refine</span> hΨ.comp_neg (R' := p43RHP s₄ s₃ s₂ s₁ y) (<span class="lk">fun</span> k ↦ k + 3)</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    (<span class="lk">fun</span> k ↦ ⟨k + 3, <span class="lk">by</span> fin_cases k &lt;;&gt; rfl⟩) (<span class="lk">fun</span> _ ↦ neg_zero.symm) p43_dir_neg</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    (<span class="lk">fun</span> z hz ↦ ?_) (Matrix.one_mul 1)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    (<span class="lk">fun</span> k _ ↦ <span class="lk">by</span> <span class="lk">simpa</span> [p43RHP, p43Data] using p43Jump_pi_rotation k)</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    (<span class="lk">fun</span> _ ↦ <span class="lk">by</span> <span class="lk">simp</span> [p43RHP]) (<span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span> [p43RHP, p43Gauge_neg_neg])</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    (<span class="lk">fun</span> _ ↦ <span class="lk">by</span> <span class="lk">simp</span> [p43RHP]) rfl ?_</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  · change z ∈ (p43Data s₄ s₃ s₂ s₁).contourᶜ at hz</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    change -z ∈ (p43Data s₁ s₂ s₃ s₄).contourᶜ</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    <span class="lk">rw</span> [p43Data_contour] at hz ⊢; <span class="lk">exact</span> p43_neg_mem hz</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  · <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (𝓝[offRays piiAngle 0] 0)</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>        (𝓝[offRays piiAngle 0] 0) := <span class="lk">by</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>      <span class="lk">refine</span> Tendsto.inf ?_ (tendsto_principal_principal.2 <span class="lk">fun</span> z hz ↦ p43_neg_mem hz)</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>      <span class="lk">simpa</span> using continuous_neg.tendsto (0 : ℂ)</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    <span class="lk">have</span> hb : Ψ =O[𝓝[offRays piiAngle 0] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := hΨ.localBehavior</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    <span class="lk">exact</span> (hb.comp_tendsto ht).congr_left <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a><span class="lc">/-- **`π`-rotation identity** (Remark 21.5):</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a><span class="lc">`Ψ(-ζ; -y; s₁, s₂, s₃, s₄) = Ψ'(ζ; y; s₄, s₃, s₂, s₁)`. -/</span></span>
+<span class="ln" id="L366"><a id="p43_pi_rotation"></a><a class="no" href="#L366">366</a><span class="lk">theorem</span> p43_pi_rotation (hΨ : (p43RHP s₁ s₂ s₃ s₄ (-y)).IsSolution Ψ)</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    (hΨ' : (p43RHP s₄ s₃ s₂ s₁ y).IsSolution Ψ') (hζ : ζ ∈ offRays piiAngle 0) :</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    Ψ (-ζ) = Ψ' ζ :=</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  p43_unique (p43_isSolution_pi_rotation hΨ) hΨ' hζ</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a><span class="lc">/-- Verification of the Boussinesq local scaling identities in Remark 21.5:</span></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a><span class="lc">for `ζ = -(2 √t / (3 √3)) k` and `y = -(√3 x / (2 √t))` (`t &gt; 0`),</span></span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a><span class="lc">`3 y ζ = k x` and `(27 / 4) ζ² = t k²`. -/</span></span>
+<span class="ln" id="L374"><a id="p43_boussinesq_scaling"></a><a class="no" href="#L374">374</a><span class="lk">theorem</span> p43_boussinesq_scaling {t : ℝ} (ht : 0 &lt; t) (x k : ℂ) :</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">let</span> ζ : ℂ := -(2 * (√t : ℝ) / (3 * (√3 : ℝ))) * k</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">let</span> y : ℂ := -((√3 : ℝ) * x / (2 * (√t : ℝ)))</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    3 * y * ζ = k * x ∧ 27 / 4 * ζ ^ 2 = (t : ℂ) * k ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">have</span> h3 : ((√3 : ℝ) : ℂ) ^ 2 = 3 := sqrt_three_sq</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">have</span> h3ne : ((√3 : ℝ) : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    intro h; <span class="lk">rw</span> [h] at h3; norm_num at h3</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  <span class="lk">have</span> ht2 : ((√t : ℝ) : ℂ) ^ 2 = (t : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    <span class="lk">rw</span> [← ofReal_pow, Real.sq_sqrt ht.le]</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">have</span> htne : ((√t : ℝ) : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 ht).ne'</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  dsimp only</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  constructor</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  · field_simp [h3ne, htne]</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  · field_simp [h3ne, htne]</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    <span class="lk">rw</span> [ht2, h3]</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    ring</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a><span class="lc">/-! ### Converse of Proposition 21.3: ODE system implies zero-curvature compatibility -/</span></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a><span class="lc">/-- The threefold-symmetric residue matrix `Ψ₁(φ₁, φ₂, φ₃)` of (21.2.1). -/</span></span>
+<span class="ln" id="L394"><a id="p43SymM1"></a><a class="no" href="#L394">394</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43SymM1 (φ₁ φ₂ φ₃ : ℂ) : Matrix (Fin 3) (Fin 3) ℂ :=</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  !![p43w ^ 2 * φ₃, p43w ^ 2 * φ₁, p43w ^ 2 * φ₂;</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    p43w * φ₂, p43w * φ₃, p43w * φ₁;</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    φ₁, φ₂, φ₃]</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a><span class="lc">/-- **Converse of Proposition 21.3**: if `(φ₁, φ₂)` satisfies the ODE system (21.2.3),</span></span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a><span class="lc">then the Lax matrices `U(ζ, y) = (27/2) ζ Λ² + 3 y Λ + (27/2) [Ψ₁, Λ²]` and</span></span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a><span class="lc">`V(ζ, y) = 3 ζ Λ + 3 [Ψ₁, Λ]` satisfy the zero-curvature compatibility equation</span></span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a><span class="lc">`∂_y U(ζ, y) - ∂_ζ V(ζ, y) + [U(ζ, y), V(ζ, y)] = 0` for all `ζ : ℂ`. -/</span></span>
+<span class="ln" id="L403"><a id="p43_compat_of_system"></a><a class="no" href="#L403">403</a><span class="lk">theorem</span> p43_compat_of_system {φ₁ φ₂ φ₃ : ℂ → ℂ} {y : ℂ}</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    (h1 : HasDerivAt φ₁ (9 * φ₂ y ^ 2 + 2 * I / (√3 : ℝ) * y * φ₁ y) y)</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    (h2 : HasDerivAt φ₂ (9 * φ₁ y ^ 2 - 2 * I / (√3 : ℝ) * y * φ₂ y) y) (ζ : ℂ) :</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>    <span class="lk">let</span> U : ℂ → ℂ → Matrix (Fin 3) (Fin 3) ℂ := <span class="lk">fun</span> y ζ ↦</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>      ζ • p43L + y • p43B₁ + (p43SymM1 (φ₁ y) (φ₂ y) (φ₃ y) * p43L -</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>        p43L * p43SymM1 (φ₁ y) (φ₂ y) (φ₃ y))</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>    <span class="lk">let</span> V : ℂ → ℂ → Matrix (Fin 3) (Fin 3) ℂ := <span class="lk">fun</span> y ζ ↦</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>      ζ • p43B₁ + (p43SymM1 (φ₁ y) (φ₂ y) (φ₃ y) * p43B₁ -</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>        p43B₁ * p43SymM1 (φ₁ y) (φ₂ y) (φ₃ y))</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    HasDerivAt (<span class="lk">fun</span> t ↦ U t ζ) (p43B₁ + (V y ζ * U y ζ - U y ζ * V y ζ)) y := <span class="lk">by</span></span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  intro U V</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lk">set</span> U₀ : ℂ → Matrix (Fin 3) (Fin 3) ℂ := <span class="lk">fun</span> t ↦</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    t • p43B₁ + (p43SymM1 (φ₁ t) (φ₂ t) (φ₃ t) * p43L -</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>      p43L * p43SymM1 (φ₁ t) (φ₂ t) (φ₃ t))</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">set</span> V₀ : ℂ → Matrix (Fin 3) (Fin 3) ℂ := <span class="lk">fun</span> t ↦</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    p43SymM1 (φ₁ t) (φ₂ t) (φ₃ t) * p43B₁ - p43B₁ * p43SymM1 (φ₁ t) (φ₂ t) (φ₃ t)</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  <span class="lk">have</span> hVU : V y ζ * U y ζ - U y ζ * V y ζ = V₀ y * U₀ y - U₀ y * V₀ y := <span class="lk">by</span></span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    <span class="lk">have</span> hUeq : U y ζ = ζ • p43L + U₀ y := <span class="lk">by</span> <span class="lk">simp</span> only [U, U₀, add_assoc]</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    <span class="lk">have</span> hVeq : V y ζ = ζ • p43B₁ + V₀ y := rfl</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    <span class="lk">have</span> e1 := p43B₁_comm_L</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    <span class="lk">have</span> e3 : p43B₁ * U₀ y - U₀ y * p43B₁ + (V₀ y * p43L - p43L * V₀ y) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>      <span class="lk">simp</span> only [U₀, V₀]</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>      generalize p43B₁ = B at *</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      generalize p43L = L at *</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>      generalize p43SymM1 (φ₁ y) (φ₂ y) (φ₃ y) = M</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>      calc _ = (M * (B * L) - M * (L * B)) + ((L * B) * M - (B * L) * M) := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>            <span class="lk">simp</span> only [Matrix.mul_add, Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul,</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>              Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_assoc]</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>            abel</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>        _ = 0 := <span class="lk">by</span> <span class="lk">rw</span> [e1]; abel</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    <span class="lk">rw</span> [hUeq, hVeq]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    generalize p43B₁ = B at *</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    generalize p43L = L at *</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    generalize U₀ y = W at *</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    generalize V₀ y = V' at *</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">have</span> e4 : (ζ • B + V') * (ζ • L + W) - (ζ • L + W) * (ζ • B + V') =</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>        ζ ^ 2 • (B * L - L * B) + ζ • (B * W - W * B + (V' * L - L * V')) +</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>          (V' * W - W * V') := <span class="lk">by</span></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>      <span class="lk">simp</span> only [Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul, smul_add,</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>        smul_sub, smul_smul, pow_two]</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>      abel</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    <span class="lk">rw</span> [e4, e1, e3, sub_self, smul_zero, smul_zero, zero_add, zero_add]</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">have</span> hU_shift : (<span class="lk">fun</span> t ↦ U t ζ) = <span class="lk">fun</span> t ↦ ζ • p43L + U₀ t := <span class="lk">by</span></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    ext t i j; <span class="lk">simp</span> only [U, U₀, add_assoc]</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  <span class="lk">rw</span> [hU_shift, hVU]</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  <span class="lk">refine</span> HasDerivAt.const_add (ζ • p43L) ?_</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  <span class="lk">have</span> h1' : HasDerivAt φ₁ (9 * φ₂ y ^ 2 + 2 / 3 * (p43w - p43w ^ 2) * y * φ₁ y) y := <span class="lk">by</span></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    rwa [IsP43Family.two_I_div] at h1</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>  <span class="lk">have</span> h2' : HasDerivAt φ₂ (9 * φ₁ y ^ 2 - 2 / 3 * (p43w - p43w ^ 2) * y * φ₂ y) y := <span class="lk">by</span></span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>    rwa [IsP43Family.two_I_div] at h2</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>  <span class="lk">have</span> hU₀_e : ∀ t i j, U₀ t i j =</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      (<span class="lk">if</span> i = j <span class="lk">then</span> 3 * t * p43Lam i <span class="lk">else</span> 0) +</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>        27 / 2 * p43SymM1 (φ₁ t) (φ₂ t) (φ₃ t) i j * (p43Lam j ^ 2 - p43Lam i ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    intro t i j</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    <span class="lk">simp</span> only [U₀, p43L, p43B₁, p43Λ, Matrix.add_apply, Matrix.sub_apply, Matrix.smul_apply,</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      Matrix.mul_smul, Matrix.smul_mul, Matrix.diagonal_pow, Matrix.mul_diagonal,</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      Matrix.diagonal_mul, Matrix.diagonal_apply, Pi.pow_apply, smul_eq_mul]</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    split_ifs &lt;;&gt; ring</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  <span class="lk">have</span> hV₀_e : ∀ t i j, V₀ t i j =</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>      3 * p43SymM1 (φ₁ t) (φ₂ t) (φ₃ t) i j * (p43Lam j - p43Lam i) := <span class="lk">by</span></span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    intro t i j</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    <span class="lk">simp</span> only [V₀, p43B₁, p43Λ, Matrix.sub_apply, Matrix.mul_smul, Matrix.smul_mul,</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      Matrix.smul_apply, Matrix.mul_diagonal, Matrix.diagonal_mul, smul_eq_mul]</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    ring</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>  <span class="lk">have</span> hw2 : p43w ^ 2 = -1 - p43w := <span class="lk">by</span> linear_combination p43w_sum</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  <span class="lk">have</span> hw3 : p43w ^ 3 = 1 := p43w_cube</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  <span class="lk">have</span> hw4 : p43w ^ 4 = p43w := <span class="lk">by</span> linear_combination p43w * hw3</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>  <span class="lk">have</span> hw5 : p43w ^ 5 = -1 - p43w := <span class="lk">by</span> linear_combination p43w ^ 2 * hw3 + hw2</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">have</span> hw6 : p43w ^ 6 = 1 := <span class="lk">by</span> linear_combination (p43w ^ 3 + 1) * hw3</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>  <span class="lk">have</span> hw7 : p43w ^ 7 = p43w := <span class="lk">by</span> linear_combination p43w * hw6</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  <span class="lk">have</span> hw8 : p43w ^ 8 = -1 - p43w := <span class="lk">by</span> linear_combination p43w ^ 2 * hw6 + hw2</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>    <span class="lk">simp</span> [hU₀_e, hV₀_e, p43SymM1, p43B₁, p43Λ, p43Lam, Matrix.mul_apply, Fin.sum_univ_three]</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>  · <span class="lk">exact</span> (((hasDerivAt_id' y).const_mul 3).mul_const p43w).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>  · <span class="lk">refine</span> (((h1'.const_mul (27 / 2 * p43w ^ 2)).mul_const</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>        ((p43w ^ 2) ^ 2 - p43w ^ 2)).congr_of_eventuallyEq</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      (.of_forall <span class="lk">fun</span> _ ↦ <span class="lk">by</span> ring)).congr_deriv ?_</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    ring_nf; <span class="lk">simp</span> only [hw3, hw4, hw5, hw6, hw7, hw8]; ring</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>  · <span class="lk">refine</span> (((h2'.const_mul (27 / 2 * p43w ^ 2)).mul_const (1 - p43w ^ 2)).congr_of_eventuallyEq</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>      (.of_forall <span class="lk">fun</span> _ ↦ <span class="lk">by</span> ring)).congr_deriv ?_</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    ring_nf; <span class="lk">simp</span> only [hw2, hw3, hw4, hw5, hw6, hw7, hw8]; ring</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>  · <span class="lk">refine</span> (((h2'.const_mul (27 / 2 * p43w)).mul_const</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>        (p43w ^ 2 - (p43w ^ 2) ^ 2)).congr_of_eventuallyEq</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>      (.of_forall <span class="lk">fun</span> _ ↦ <span class="lk">by</span> ring)).congr_deriv ?_</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>    ring_nf; <span class="lk">simp</span> only [hw2, hw3, hw4, hw5, hw6, hw7]; ring</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  · <span class="lk">exact</span> (((hasDerivAt_id' y).const_mul 3).mul_const (p43w ^ 2)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  · <span class="lk">refine</span> (((h1'.const_mul (27 / 2 * p43w)).mul_const</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>        (1 - (p43w ^ 2) ^ 2)).congr_of_eventuallyEq</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>      (.of_forall <span class="lk">fun</span> _ ↦ <span class="lk">by</span> ring)).congr_deriv ?_</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    ring_nf; <span class="lk">simp</span> only [hw2, hw3, hw4, hw5, hw6, hw7, hw8]; ring</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>  · <span class="lk">refine</span> (((h1'.const_mul (27 / 2)).mul_const (p43w ^ 2 - 1)).congr_of_eventuallyEq</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>      (.of_forall <span class="lk">fun</span> _ ↦ <span class="lk">by</span> ring)).congr_deriv ?_</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    ring_nf; <span class="lk">simp</span> only [hw2, hw3, hw4, hw5, hw6]; ring</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>  · <span class="lk">refine</span> (((h2'.const_mul (27 / 2)).mul_const ((p43w ^ 2) ^ 2 - 1)).congr_of_eventuallyEq</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>      (.of_forall <span class="lk">fun</span> _ ↦ <span class="lk">by</span> ring)).congr_deriv ?_</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    ring_nf; <span class="lk">simp</span> only [hw2, hw3, hw4, hw5, hw6, hw7]; ring</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>  · <span class="lk">exact</span> ((hasDerivAt_id' y).const_mul 3).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a></span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

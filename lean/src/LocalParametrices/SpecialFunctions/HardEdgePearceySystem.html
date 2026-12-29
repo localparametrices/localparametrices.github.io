@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/HardEdgePearceySystem.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/HardEdgePearceySystem.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/HardEdgePearceySystem.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Basic</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.HardEdgePearceySeries</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.SegmentEstimate</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The hard-edge Pearcey system at infinity</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">With `ζ = t ^ 3`, remove the factor `exp θ(t) t ^ (α - 1 - j)` from the derivative of order `j` of a</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">solution. The result is a solution of a linear system `IsHepSystem`. In the coordinates of the three</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">formal solutions the system is diagonal, up to a small perturbation.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsHepSystem.hasDerivAt_coord`: the equations in these coordinates.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">-/</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> Filter Topology Set Complex</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix Matrix.Norms.Operator Real</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">/-! ### The cube roots of unity -/</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-- The cube root of unity `ω = exp (2 π i / 3)`. -/</span></span>
+<span class="ln" id="L27"><a id="hepOmega"></a><a class="no" href="#L27">27</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepOmega : ℂ := exp (2 * π * I / 3)</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a id="hepOmega_eq"></a><a class="no" href="#L29">29</a><span class="lk">theorem</span> hepOmega_eq : hepOmega = -(1 / 2) + (√3 / 2 : ℝ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  <span class="lk">have</span> h1 : (2 * π * I / 3 : ℂ) = ((π - π / 3 : ℝ) : ℂ) * I := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  <span class="lk">rw</span> [hepOmega, h1, exp_mul_I, ← ofReal_cos, ← ofReal_sin, Real.cos_pi_sub, Real.sin_pi_sub,</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    Real.cos_pi_div_three, Real.sin_pi_div_three]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>  push_cast; ring</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a id="sqrt_three_sq"></a><a class="no" href="#L35">35</a><span class="lk">theorem</span> sqrt_three_sq : ((√3 : ℝ) : ℂ) ^ 2 = 3 := <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">rw</span> [← ofReal_pow, Real.sq_sqrt (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a id="hepOmega_sum"></a><a class="no" href="#L38">38</a><span class="lk">theorem</span> hepOmega_sum : 1 + hepOmega + hepOmega ^ 2 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">rw</span> [hepOmega_eq]; push_cast</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  linear_combination (1 / 4) * I ^ 2 * sqrt_three_sq + 3 / 4 * I_sq</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a id="hepOmega_pow_three"></a><a class="no" href="#L42">42</a><span class="lk">theorem</span> hepOmega_pow_three : hepOmega ^ 3 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  linear_combination (hepOmega - 1) * hepOmega_sum</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lc">/-- The numbers `ω ^ (2 k)`. -/</span></span>
+<span class="ln" id="L46"><a id="hepRoot"></a><a class="no" href="#L46">46</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepRoot : Fin 3 → ℂ := ![1, hepOmega ^ 2, hepOmega]</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a id="hepRoot_pow_three"></a><a class="no" href="#L48">48</a><span class="lk">theorem</span> hepRoot_pow_three (k : Fin 3) : hepRoot k ^ 3 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">have</span> h := hepOmega_pow_three</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  fin_cases k</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  · change (1 : ℂ) ^ 3 = 1; norm_num</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  · change (hepOmega ^ 2) ^ 3 = 1; linear_combination (hepOmega ^ 3 + 1) * h</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  · <span class="lk">exact</span> h</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a id="norm_hepRoot"></a><a class="no" href="#L55">55</a><span class="lk">theorem</span> norm_hepRoot (k : Fin 3) : ‖hepRoot k‖ = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">have</span> h := congrArg norm (hepRoot_pow_three k)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">rw</span> [norm_pow, norm_one] at h</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">exact</span> (pow_eq_one_iff_of_nonneg (norm_nonneg _) (<span class="lk">by</span> norm_num)).1 h</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a><span class="lc">/-! ### The formal solutions -/</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lc">/-- The normalized formal solutions, `x = 1 / t`. -/</span></span>
+<span class="ln" id="L63"><a id="hepH"></a><a class="no" href="#L63">63</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepH (σ α : ℂ) (S : Polynomial ℂ) (u : ℂ) (j : ℕ) (x : ℂ) : ℂ :=</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  u ^ j * (hepS σ α S j).eval (u * x)</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- The difference of the derivatives of the exponents `θ_k` and `θ_0`. -/</span></span>
+<span class="ln" id="L67"><a id="hepMu"></a><a class="no" href="#L67">67</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepMu (σ u t : ℂ) : ℂ := 3 * t * (1 - u) + σ * (u ^ 2 - 1)</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a><span class="lk">variable</span> {σ α : ℂ} {S : Polynomial ℂ}</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a></span>
+<span class="ln" id="L71"><a id="hasDerivAt_hepH"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> hasDerivAt_hepH {u : ℂ} (hu : u ^ 3 = 1) (j : ℕ) {t : ℂ} (ht : t ≠ 0) :</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    HasDerivAt (<span class="lk">fun</span> t ↦ hepH σ α S u j t⁻¹) (-3 * t * hepH σ α S u (j + 1) t⁻¹ +</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>      (3 * t - σ - (α - 1 - j) * t⁻¹ - hepMu σ u t) * hepH σ α S u j t⁻¹) t := <span class="lk">by</span></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">have</span> h1 := (((hepS σ α S j).hasDerivAt (u * t⁻¹)).comp t</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    ((hasDerivAt_inv ht).const_mul u)).const_mul (u ^ j)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">refine</span> h1.congr_deriv ?_</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> h2 : (-(t ^ 2)⁻¹ : ℂ) = -(t⁻¹) ^ 2 := <span class="lk">by</span> <span class="lk">rw</span> [inv_pow]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">have</span> h3 : t * t⁻¹ = 1 := mul_inv_cancel₀ ht</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">rw</span> [hepH, hepH, hepMu, h2]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">simp</span> only [hepS, hepT, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul,</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  generalize Polynomial.eval (u * t⁻¹) (Polynomial.derivative (hepS σ α S j)) = P'</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  generalize Polynomial.eval (u * t⁻¹) (hepS σ α S j) = P</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  generalize t⁻¹ = s at h3 ⊢</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  linear_combination (u ^ j * (-σ * u ^ 2 * P - (α - 1 - j) * s * P + u * s ^ 2 * P')) * h3 +</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    (u ^ j * t * s * (-(α - 1 - j) * s * P + u * s ^ 2 * P')) * hu</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a id="hepH_three"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> hepH_three {u : ℂ} (hu : u ^ 3 = 1) (x : ℂ) : hepH σ α S u 3 x =</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    hepH σ α S u 0 x - σ * x * hepH σ α S u 1 x + (2 - α) * x ^ 2 * hepH σ α S u 2 x +</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>      (hepOp σ α S).eval (u * x) := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">have</span> h1 : (hepOp σ α S).eval (u * x) = (hepS σ α S 3).eval (u * x) - (hepS σ α S 0).eval (u * x) +</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      σ * (u * x * (hepS σ α S 1).eval (u * x)) -</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>      (2 - α) * ((u * x) ^ 2 * (hepS σ α S 2).eval (u * x)) := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    <span class="lk">simp</span> only [hepOp, Polynomial.eval_add, Polynomial.eval_sub, Polynomial.eval_mul,</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>      Polynomial.eval_C, Polynomial.eval_X, Polynomial.eval_pow]</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    rfl</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">simp</span> only [hepH]</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  linear_combination (hepS σ α S 3).eval (u * x) * hu</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a><span class="lc">/-- The matrix of the formal solutions. -/</span></span>
+<span class="ln" id="L102"><a id="hepG0"></a><a class="no" href="#L102">102</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepG0 (σ α : ℂ) (S : Polynomial ℂ) (x : ℂ) : Matrix (Fin 3) (Fin 3) ℂ :=</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  .of <span class="lk">fun</span> j k ↦ hepH σ α S (hepRoot k) j x</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a id="differentiable_hepG0"></a><a class="no" href="#L105">105</a><span class="lk">theorem</span> differentiable_hepG0 : Differentiable ℂ (hepG0 σ α S) := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">refine</span> differentiable_pi.2 <span class="lk">fun</span> j ↦ differentiable_pi.2 <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> h1 : Differentiable ℂ <span class="lk">fun</span> x ↦ (hepS σ α S j).eval (hepRoot k * x) :=</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    (hepS σ α S j).differentiable.comp (differentiable_id.const_mul _)</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">exact</span> h1.const_mul _</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a id="hepS_eval_zero"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> hepS_eval_zero (j : ℕ) : (hepS σ α S j).eval 0 = S.coeff 0 := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">rw</span> [← Polynomial.coeff_zero_eq_eval_zero]</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  induction j <span class="lk">with</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  | zero =&gt; rfl</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  | succ j ih =&gt; <span class="lk">rw</span> [hepS, coeff_hepT_zero, ih]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a id="isUnit_det_hepG0"></a><a class="no" href="#L117">117</a><span class="lk">theorem</span> isUnit_det_hepG0 (h : S.coeff 0 = 1) : (hepG0 σ α S 0).det ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> h1 : hepG0 σ α S 0 = !![1, 1, 1; 1, hepOmega ^ 2, hepOmega; 1, hepOmega, hepOmega ^ 2] := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    <span class="lk">have</span> h3 := hepOmega_pow_three</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    ext j k</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">simp</span> only [hepG0, Matrix.of_apply, hepH, mul_zero, hepS_eval_zero, h, mul_one]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    fin_cases j &lt;;&gt; fin_cases k &lt;;&gt; <span class="lk">simp</span> [hepRoot]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    linear_combination hepOmega * h3</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">have</span> h3 := hepOmega_pow_three</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> h2 : (hepG0 σ α S 0).det = 3 * (hepOmega - hepOmega ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">rw</span> [h1, Matrix.det_fin_three]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    <span class="lk">simp</span> only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      Matrix.cons_val]</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    linear_combination hepOmega * h3</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  intro h4</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">rw</span> [h2] at h4</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">have</span> h5 : (3 : ℂ) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    linear_combination -(hepOmega - hepOmega ^ 2) / 3 * h4 + (hepOmega - 2) * h3 + hepOmega_sum</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  norm_num at h5</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a><span class="lc">/-! ### The system -/</span></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a><span class="lc">/-- The equations for the normalized derivatives of a solution. -/</span></span>
+<span class="ln" id="L139"><a id="IsHepSystem"></a><a class="no" href="#L139">139</a><span class="lk">structure</span> IsHepSystem (σ α : ℂ) (q : ℕ → ℂ → ℂ) (U : Set ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  hasDerivAt : ∀ t ∈ U, ∀ j, HasDerivAt (q j)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    (-3 * t * q (j + 1) t + (3 * t - σ - (α - 1 - j) * t⁻¹) * q j t) t</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  three : ∀ t ∈ U, q 3 t = q 0 t - σ * t⁻¹ * q 1 t + (2 - α) * t⁻¹ ^ 2 * q 2 t</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a><span class="lc">/-- The coordinates of a solution with respect to the formal solutions. -/</span></span>
+<span class="ln" id="L145"><a id="hepCoord"></a><a class="no" href="#L145">145</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepCoord (σ α : ℂ) (S : Polynomial ℂ) (q : ℕ → ℂ → ℂ) (t : ℂ) : Fin 3 → ℂ :=</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  (hepG0 σ α S t⁻¹)⁻¹ *ᵥ <span class="lk">fun</span> j ↦ q j t</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a><span class="lk">variable</span> {q : ℕ → ℂ → ℂ} {U : Set ℂ} {t : ℂ}</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a></span>
+<span class="ln" id="L150"><a id="hepG0_mulVec_coord"></a><a class="no" href="#L150">150</a><span class="lk">theorem</span> hepG0_mulVec_coord (h : (hepG0 σ α S t⁻¹).det ≠ 0) (j : Fin 3) :</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    ∑ k, hepH σ α S (hepRoot k) j t⁻¹ * hepCoord σ α S q t k = q j t := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h1 : hepG0 σ α S t⁻¹ *ᵥ hepCoord σ α S q t = <span class="lk">fun</span> j : Fin 3 ↦ q j t := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">rw</span> [hepCoord, Matrix.mulVec_mulVec, Matrix.mul_nonsing_inv _ (isUnit_iff_ne_zero.2 h),</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      Matrix.one_mulVec]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">exact</span> congrFun h1 j</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a id="IsHepSystem.hasDerivAt_coord"></a><a class="no" href="#L157">157</a><span class="lk">theorem</span> IsHepSystem.hasDerivAt_coord (hq : IsHepSystem σ α q U) (ht : t ∈ U) (ht0 : t ≠ 0)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    (h : (hepG0 σ α S t⁻¹).det ≠ 0) (k : Fin 3) : HasDerivAt (<span class="lk">fun</span> t ↦ hepCoord σ α S q t k)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      (hepMu σ (hepRoot k) t * hepCoord σ α S q t k + 3 * t * (hepG0 σ α S t⁻¹)⁻¹ k 2 *</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>        ∑ m, (hepOp σ α S).eval (hepRoot m * t⁻¹) * hepCoord σ α S q t m) t := <span class="lk">by</span></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">have</span> hG : DifferentiableAt ℂ (<span class="lk">fun</span> t ↦ hepG0 σ α S t⁻¹) t :=</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    (differentiable_hepG0 _).comp t (differentiableAt_inv ht0)</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> hdet : DifferentiableAt ℂ (<span class="lk">fun</span> t ↦ (hepG0 σ α S t⁻¹).det) t :=</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    (ModelRHP.differentiable_det _).comp t hG</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> hinv : DifferentiableAt ℂ (<span class="lk">fun</span> t ↦ (hepG0 σ α S t⁻¹)⁻¹) t := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">simp</span> only [Matrix.inv_def, Ring.inverse_eq_inv']</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">exact</span> (hdet.inv h).smul ((ModelRHP.differentiable_adjugate _).comp t hG)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">have</span> hX : ∀ k, DifferentiableAt ℂ (<span class="lk">fun</span> t ↦ hepCoord σ α S q t k) t := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">simp</span> only [hepCoord, Matrix.mulVec, dotProduct]</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">refine</span> DifferentiableAt.fun_sum <span class="lk">fun</span> j _ ↦ DifferentiableAt.mul ?_</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      (hq.hasDerivAt t ht j).differentiableAt</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">exact</span> differentiableAt_pi.1 (differentiableAt_pi.1 hinv k) j</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">set</span> X' : Fin 3 → ℂ := <span class="lk">fun</span> k ↦ deriv (<span class="lk">fun</span> t ↦ hepCoord σ α S q t k) t</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">set</span> Q := ∑ m, (hepOp σ α S).eval (hepRoot m * t⁻¹) * hepCoord σ α S q t m</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> hev : ∀ᶠ s <span class="lk">in</span> 𝓝 t, (hepG0 σ α S s⁻¹).det ≠ 0 := hdet.continuousAt.eventually_ne h</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">have</span> key : ∀ j : Fin 3, ∑ k, hepH σ α S (hepRoot k) j t⁻¹ *</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      (X' k - hepMu σ (hepRoot k) t * hepCoord σ α S q t k) =</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>        <span class="lk">if</span> j = 2 <span class="lk">then</span> 3 * t * Q <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    intro j</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> s ↦ ∑ k, hepH σ α S (hepRoot k) j s⁻¹ * hepCoord σ α S q s k)</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>        (∑ k, ((-3 * t * hepH σ α S (hepRoot k) (j + 1) t⁻¹ + (3 * t - σ - (α - 1 - j) * t⁻¹ -</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>          hepMu σ (hepRoot k) t) * hepH σ α S (hepRoot k) j t⁻¹) * hepCoord σ α S q t k +</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>            hepH σ α S (hepRoot k) j t⁻¹ * X' k)) t :=</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      HasDerivAt.fun_sum <span class="lk">fun</span> k _ ↦ (hasDerivAt_hepH (hepRoot_pow_three k) j ht0).mul</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>        (hX k).hasDerivAt</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">have</span> h2 : (<span class="lk">fun</span> s ↦ ∑ k, hepH σ α S (hepRoot k) j s⁻¹ * hepCoord σ α S q s k) =ᶠ[𝓝 t] q j :=</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>      hev.mono <span class="lk">fun</span> s hs ↦ hepG0_mulVec_coord hs j</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">have</span> h3 := h1.unique ((hq.hasDerivAt t ht j).congr_of_eventuallyEq h2)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">have</span> h4 := hepG0_mulVec_coord (q := q) h j</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">have</span> h5 : ∑ k, hepH σ α S (hepRoot k) (j + 1) t⁻¹ * hepCoord σ α S q t k =</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>        q (j + 1) t + <span class="lk">if</span> j = 2 <span class="lk">then</span> Q <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      fin_cases j</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      · <span class="lk">simpa</span> using hepG0_mulVec_coord (q := q) h 1</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      · <span class="lk">simpa</span> using hepG0_mulVec_coord (q := q) h 2</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>      · <span class="lk">have</span> a0 := hepG0_mulVec_coord (q := q) h 0</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>        <span class="lk">have</span> a1 := hepG0_mulVec_coord (q := q) h 1</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>        <span class="lk">have</span> a2 := hepG0_mulVec_coord (q := q) h 2</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>        <span class="lk">have</span> a3 := hq.three t ht</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>        <span class="lk">simp</span> only [Fin.sum_univ_three] at a0 a1 a2</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>        change ∑ k, hepH σ α S (hepRoot k) 3 t⁻¹ * hepCoord σ α S q t k = q 3 t + Q</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>        <span class="lk">simp</span> only [Q, Fin.sum_univ_three, hepH_three (hepRoot_pow_three _), a3]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>        change _ = q ((0 : Fin 3) : ℕ) t - σ * t⁻¹ * q ((1 : Fin 3) : ℕ) t +</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>          (2 - α) * t⁻¹ ^ 2 * q ((2 : Fin 3) : ℕ) t + _</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>        <span class="lk">rw</span> [← a0, ← a1, ← a2]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>        <span class="lk">simp</span> only [Fin.val_zero, Fin.val_one, Fin.val_two]</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>        ring</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    <span class="lk">have</span> h6 : (<span class="lk">if</span> j = 2 <span class="lk">then</span> 3 * t * Q <span class="lk">else</span> 0) = 3 * t * (<span class="lk">if</span> j = 2 <span class="lk">then</span> Q <span class="lk">else</span> 0) := <span class="lk">by</span></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      split_ifs &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">rw</span> [h6]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">simp</span> only [Fin.sum_univ_three] at h3 h4 h5 ⊢</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    linear_combination h3 + 3 * t * h5 - (3 * t - σ - (α - 1 - j) * t⁻¹) * h4</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">have</span> h7 : hepG0 σ α S t⁻¹ *ᵥ (<span class="lk">fun</span> k ↦ X' k - hepMu σ (hepRoot k) t * hepCoord σ α S q t k) =</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      Pi.single 2 (3 * t * Q) := funext <span class="lk">fun</span> j ↦ <span class="lk">by</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    <span class="lk">rw</span> [Pi.single_apply]; <span class="lk">exact</span> key j</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">have</span> h8 := congrArg ((hepG0 σ α S t⁻¹)⁻¹ *ᵥ ·) h7</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">simp</span> only [Matrix.mulVec_mulVec, Matrix.nonsing_inv_mul _ (isUnit_iff_ne_zero.2 h),</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    Matrix.one_mulVec, Matrix.mulVec_single] at h8</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> h9 := congrFun h8 k</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">refine</span> (hX k).hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">simp</span> only [Pi.smul_apply, Matrix.col_apply, MulOpposite.smul_eq_mul_unop,</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    MulOpposite.unop_op] at h9</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  linear_combination h9</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a><span class="lc">/-! ### Bounds for large `t` -/</span></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a></span>
+<span class="ln" id="L226"><a id="continuousAt_inv_hepG0"></a><a class="no" href="#L226">226</a><span class="lk">theorem</span> continuousAt_inv_hepG0 (h : S.coeff 0 = 1) :</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    ContinuousAt (<span class="lk">fun</span> x ↦ (hepG0 σ α S x)⁻¹) 0 := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> hc : Continuous (hepG0 σ α S) := differentiable_hepG0.continuous</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> hd : ContinuousAt (<span class="lk">fun</span> x ↦ (hepG0 σ α S x).det) 0 :=</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    (ModelRHP.differentiable_det.continuous.comp hc).continuousAt</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">simp</span> only [Matrix.inv_def, Ring.inverse_eq_inv']</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">exact</span> (hd.inv₀ (isUnit_det_hepG0 h)).smul</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    (ModelRHP.differentiable_adjugate.continuous.comp hc).continuousAt</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a><span class="lc">/-- The bounds which are needed in the estimates. -/</span></span>
+<span class="ln" id="L236"><a id="HepBounds"></a><a class="no" href="#L236">236</a><span class="lk">structure</span> HepBounds (σ α : ℂ) (S : Polynomial ℂ) (M : ℕ) (K : ℝ) (t : ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  det_ne : (hepG0 σ α S t⁻¹).det ≠ 0</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  norm_le : ∀ j k, ‖hepG0 σ α S t⁻¹ j k‖ ≤ K</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  norm_inv_le : ∀ j k, ‖(hepG0 σ α S t⁻¹)⁻¹ j k‖ ≤ K</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  norm_op_le : ∀ k, ‖(hepOp σ α S).eval (hepRoot k * t⁻¹)‖ ≤ K * (‖t‖⁻¹) ^ M</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a></span>
+<span class="ln" id="L242"><a id="exists_hepBounds"></a><a class="no" href="#L242">242</a><span class="lk">theorem</span> exists_hepBounds {M : ℕ} (hS : IsHepSeries σ α M S) : ∃ K T : ℝ, 0 ≤ K ∧ 1 ≤ T ∧</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    ∀ t : ℂ, T ≤ ‖t‖ → HepBounds σ α S M K t := <span class="lk">by</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">have</span> hc : Continuous (hepG0 σ α S) := differentiable_hepG0.continuous</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">have</span> hd : ContinuousAt (<span class="lk">fun</span> x ↦ (hepG0 σ α S x).det) 0 :=</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    (ModelRHP.differentiable_det.continuous.comp hc).continuousAt</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> h0 := isUnit_det_hepG0 (σ := σ) (α := α) hS.zero</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> hi := continuousAt_inv_hepG0 (σ := σ) (α := α) hS.zero</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">obtain</span> ⟨Q, hQ⟩ := hS.dvd</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">set</span> K₁ := ∑ j, ∑ k, (‖hepG0 σ α S 0 j k‖ + 1)</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">set</span> K₂ := ∑ j, ∑ k, (‖(hepG0 σ α S 0)⁻¹ j k‖ + 1)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">have</span> e1 : ∀ᶠ x <span class="lk">in</span> 𝓝 (0 : ℂ), ∀ j k, ‖hepG0 σ α S x j k‖ ≤ ‖hepG0 σ α S 0 j k‖ + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> j ↦ eventually_all.2 <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">have</span> : ContinuousAt (<span class="lk">fun</span> x ↦ ‖hepG0 σ α S x j k‖) 0 :=</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      ((continuous_apply k).comp ((continuous_apply j).comp hc)).norm.continuousAt</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    <span class="lk">exact</span> this.eventually_le_const (lt_add_one _)</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">have</span> e2 : ∀ᶠ x <span class="lk">in</span> 𝓝 (0 : ℂ), ∀ j k, ‖(hepG0 σ α S x)⁻¹ j k‖ ≤ ‖(hepG0 σ α S 0)⁻¹ j k‖ + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> j ↦ eventually_all.2 <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">have</span> : ContinuousAt (<span class="lk">fun</span> x ↦ ‖(hepG0 σ α S x)⁻¹ j k‖) 0 :=</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>      (((continuous_apply k).comp (continuous_apply j)).continuousAt.comp hi).norm</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">exact</span> this.eventually_le_const (lt_add_one _)</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">have</span> e3 : ∀ᶠ x <span class="lk">in</span> 𝓝 (0 : ℂ), ∀ k, ‖Q.eval (hepRoot k * x)‖ ≤ ‖Q.eval 0‖ + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    <span class="lk">have</span> : ContinuousAt (<span class="lk">fun</span> x ↦ ‖Q.eval (hepRoot k * x)‖) 0 :=</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>      (Q.differentiable.continuous.comp (continuous_const.mul continuous_id)).norm.continuousAt</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">refine</span> this.eventually_le_const ?_</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    <span class="lk">simp</span> only [mul_zero]; <span class="lk">exact</span> lt_add_one _</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">obtain</span> ⟨ε, hε, hball⟩ := Metric.eventually_nhds_iff.1</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    ((hd.eventually_ne h0).and (e1.and (e2.and e3)))</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">have</span> p1 : ∀ j k, ‖hepG0 σ α S 0 j k‖ + 1 ≤ K₁ := <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    (Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖hepG0 σ α S 0 j k‖ + 1) (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> positivity)</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>      (Finset.mem_univ k)).trans (Finset.single_le_sum</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>        (f := <span class="lk">fun</span> j ↦ ∑ k, (‖hepG0 σ α S 0 j k‖ + 1)) (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> positivity)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>        (Finset.mem_univ j))</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">have</span> p2 : ∀ j k, ‖(hepG0 σ α S 0)⁻¹ j k‖ + 1 ≤ K₂ := <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    (Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖(hepG0 σ α S 0)⁻¹ j k‖ + 1) (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> positivity)</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>      (Finset.mem_univ k)).trans (Finset.single_le_sum</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>        (f := <span class="lk">fun</span> j ↦ ∑ k, (‖(hepG0 σ α S 0)⁻¹ j k‖ + 1)) (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> positivity)</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>        (Finset.mem_univ j))</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> q1 : 0 ≤ K₁ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> q2 : 0 ≤ K₂ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">have</span> q3 := norm_nonneg (Q.eval 0)</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">refine</span> ⟨K₁ + K₂ + (‖Q.eval 0‖ + 1), max 1 (2 / ε), <span class="lk">by</span> positivity, le_max_left _ _,</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">fun</span> t ht ↦ ?_⟩</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> ht1 : 1 ≤ ‖t‖ := (le_max_left _ _).trans ht</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> ht2 : ‖t⁻¹‖ &lt; ε := <span class="lk">by</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">have</span> h1 : 2 / ε ≤ ‖t‖ := (le_max_right _ _).trans ht</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">rw</span> [norm_inv, inv_lt_comm₀ (<span class="lk">by</span> linarith) hε]</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">refine</span> lt_of_lt_of_le ?_ h1</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    <span class="lk">rw</span> [inv_eq_one_div]; gcongr; norm_num</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">obtain</span> ⟨a0, a1, a2, a3⟩ := hball (y := t⁻¹) (<span class="lk">by</span> <span class="lk">simpa</span> using ht2)</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">refine</span> ⟨a0, <span class="lk">fun</span> j k ↦ ?_, <span class="lk">fun</span> j k ↦ ?_, <span class="lk">fun</span> k ↦ ?_⟩</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  · linarith [a1 j k, p1 j k]</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  · linarith [a2 j k, p2 j k]</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  · <span class="lk">rw</span> [hQ, Polynomial.eval_mul, Polynomial.eval_pow, Polynomial.eval_X, norm_mul, norm_pow,</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      norm_mul, norm_hepRoot, one_mul, norm_inv, mul_comm]</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    gcongr</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    linarith [a3 k]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

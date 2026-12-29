@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HardEdge.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HardEdge.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HardEdge.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.HardEdgeJump</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The hard-edge tacnode model problem</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">A `4 × 4` problem on the ten rays of the tacnode problem, with the same behaviour at infinity. The</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">jumps contain the factors `exp (± π i ν)`, and the solution has a singularity `ζ ^ (± ν)` at the</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">origin, possibly with a logarithm.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `htacLocal`: the local form `diag (ζ^ν, ζ^ν, ζ^(-ν), ζ^(-ν)) (1 + c log ζ (E₁₃ + E₂₄)) A_k`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `htacLocal_hasJump`: the local form has the right jumps.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `htacRHP`: the model problem.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `htac_admissible`: solutions are unique, with determinant one.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `htac_isSolution_neg`: `M(-ζ; r₁, r₂, s₁, s₂) = S_J M(ζ; r₂, r₁, s₂, s₁) S_J`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### The local form -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- `diag (ζ^ν, ζ^ν, ζ^(-ν), ζ^(-ν)) (1 + c log ζ (E₁₃ + E₂₄))` in terms of `ℓ = log ζ`. -/</span></span>
+<span class="ln" id="L29"><a id="htacPow"></a><a class="no" href="#L29">29</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacPow (ν c ℓ : ℂ) : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  tacBlock (logPow ν c ℓ) (logPow ν c ℓ)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- The local form at the origin. -/</span></span>
+<span class="ln" id="L33"><a id="htacLocal"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacLocal (φ₁ φ₂ : ℝ) (ν c : ℂ) (A : Matrix (Fin 4) (Fin 4) ℂ) (z : ℂ) :</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  sectorForm (tacAngle φ₁ φ₂) (htacPow ν c) (<span class="lk">fun</span> k ↦ A * partialProd (htacJump ν) k) z</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lk">variable</span> {φ₁ φ₂ r₁ r₂ : ℝ} {ν c s₁ s₂ l : ℂ} {A : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a id="det_htacPow"></a><a class="no" href="#L39">39</a><span class="lk">theorem</span> det_htacPow (ℓ : ℂ) : (htacPow ν c ℓ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">rw</span> [htacPow, det_tacBlock, det_logPow, one_mul]</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a><span class="lc">/-- A turn by the angle `-π`. -/</span></span>
+<span class="ln" id="L43"><a id="logPow_sub_half"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> logPow_sub_half (h : c = 0 ∨ exp (2 * π * ν * I) = -1) (ℓ : ℂ) :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    logPow ν c (ℓ - π * I) = pauli₃ * logPow ν c ℓ * htacHalf ν c := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">have</span> e1 : exp (ν * (ℓ - π * I)) = exp (ν * ℓ) * exp (-(π * ν * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">have</span> e2 : exp (-(ν * (ℓ - π * I))) = exp (-(ν * ℓ)) * exp (π * ν * I) := <span class="lk">by</span></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">have</span> e3 : c * exp (-(π * ν * I)) = -(c * exp (π * ν * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    rcases h <span class="lk">with</span> rfl | h</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    · <span class="lk">have</span> e4 : exp (2 * π * ν * I) = exp (π * ν * I) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>        <span class="lk">rw</span> [← exp_natCast_mul]; congr 1; push_cast; ring</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>      <span class="lk">rw</span> [e4] at h</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      linear_combination (c * exp (-(π * ν * I))) * h -</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>        c * exp (π * ν * I) * exp_mul_exp_neg (π * ν * I)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">rw</span> [logPow, e1, e2, logPow, htacHalf, pauli₃, Matrix.mul_fin_two, Matrix.mul_fin_two]</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  ext i j</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  | 0, 0 =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">simp</span> only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    linear_combination exp (ν * ℓ) * ℓ * e3</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  | 1, 0 =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  | 1, 1 =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a id="htacPow_sub_half"></a><a class="no" href="#L68">68</a><span class="lk">theorem</span> htacPow_sub_half (h : c = 0 ∨ exp (2 * π * ν * I) = -1) (ℓ : ℂ) :</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    htacPow ν c (ℓ - π * I) =</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      tacSC * htacPow ν c ℓ * tacBlock (htacHalf ν c) (htacHalf ν c) := <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">rw</span> [htacPow, logPow_sub_half h, htacPow, tacSC, tacBlock_mul, tacBlock_mul]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a><span class="lc">/-- The jumps of the local form are those of the problem. -/</span></span>
+<span class="ln" id="L74"><a id="htacLocal_cut"></a><a class="no" href="#L74">74</a><span class="lk">theorem</span> htacLocal_cut (hA : IsHtacConn ν c A) (ℓ : ℂ) :</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    htacPow ν c (ℓ - 2 * π * I) * (A * partialProd (htacJump ν) 0) =</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>      htacPow ν c ℓ * (A * partialProd (htacJump ν) (Fin.last 9)) * htacJump ν (Fin.last 9) := <span class="lk">by</span></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> h1 := hA.partialProd_add 4</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">have</span> h2 := hA.conj'</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">have</span> hS := tacSJ_mul_self</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">rw</span> [<span class="lk">show</span> ℓ - 2 * π * I = ℓ - π * I - π * I <span class="lk">by</span> ring, htacPow_sub_half hA.log,</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    htacPow_sub_half hA.log]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  change _ * (A * 1) = _ * (A * partialProd (htacJump ν) 9) * htacJump ν 9</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  change _ * (A * partialProd (htacJump ν) 4) * tacSJ = A * partialProd (htacJump ν) 9 at h1</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">rw</span> [Matrix.mul_one, ← h1, htacJump_add ν 9]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  change _ = _ * (tacSJ * htacJump ν 4 * tacSJ)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> h3 : A * partialProd (htacJump ν) 5 = A * partialProd (htacJump ν) 4 * htacJump ν 4 := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">rw</span> [Matrix.mul_assoc]; rfl</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [h3] at h2</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  generalize tacBlock (htacHalf ν c) (htacHalf ν c) = H at *</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lc">-- the two factors `S` and the normal form</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  calc _ = tacSC * (tacSC * htacPow ν c ℓ * H) * (H * A) := <span class="lk">by</span> <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    _ = (tacSC * tacSC) * htacPow ν c ℓ * H * (H * A) := <span class="lk">by</span> <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    _ = htacPow ν c ℓ * H * (A * partialProd (htacJump ν) 4 * htacJump ν 4 * tacSJ) := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      <span class="lk">rw</span> [tacSC_mul_self, Matrix.one_mul, h2]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    _ = htacPow ν c ℓ * H * (A * partialProd (htacJump ν) 4 * (tacSJ * tacSJ) * htacJump ν 4 *</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>        tacSJ) := <span class="lk">by</span> <span class="lk">rw</span> [hS, Matrix.mul_one]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    _ = _ := <span class="lk">by</span> <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a><span class="lc">/-! ### The model problem -/</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a><span class="lc">/-- The rays with their jumps. -/</span></span>
+<span class="ln" id="L102"><a id="htacData"></a><a class="no" href="#L102">102</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacData (φ₁ φ₂ : ℝ) (ν : ℂ) : JumpData (Fin 4) (Fin 10) <span class="lk">where</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  ray k := Ray.ofAngle (tacAngle φ₁ φ₂ k)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  jump k _ := htacJump ν k</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a id="htacData_contour"></a><a class="no" href="#L106">106</a><span class="lk">theorem</span> htacData_contour : (htacData φ₁ φ₂ ν).contour = (tacData φ₁ φ₂).contour := <span class="lk">by</span></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">simp</span> only [JumpData.contour, htacData, tacData]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a><span class="lc">/-- The hard-edge tacnode model problem. -/</span></span>
+<span class="ln" id="L110"><a id="htacRHP"></a><a class="no" href="#L110">110</a><span class="lk">noncomputable</span> <span class="lk">def</span> htacRHP (φ₁ φ₂ r₁ r₂ : ℝ) (ν c : ℂ) (A : Matrix (Fin 4) (Fin 4) ℂ)</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    (s₁ s₂ l : ℂ) : ModelRHP (Fin 4) (Fin 10) <span class="lk">where</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  toJumpData := htacData φ₁ φ₂ ν</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  localBehavior Ψ := HasLocalForm (htacLocal φ₁ φ₂ ν c A) Ψ (htacData φ₁ φ₂ ν).contour 0</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  leftFactor _ := 1</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  rightFactor := tacGauge (tacP r₁ <span class="lk">fun</span> _ ↦ s₁) (tacP r₂ <span class="lk">fun</span> _ ↦ s₂) (<span class="lk">fun</span> _ ↦ l) 0</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  expansion _ := 1</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  decay := 1</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a></span>
+<span class="ln" id="L119"><a id="det_htacConn"></a><a class="no" href="#L119">119</a><span class="lk">theorem</span> det_htacConn (hA : A.det = 1) (k : Fin 10) :</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    (A * partialProd (htacJump ν) k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">rw</span> [Matrix.det_mul, hA, det_partialProd (det_htacJump ν), one_mul]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a id="det_htacLocal"></a><a class="no" href="#L123">123</a><span class="lk">theorem</span> det_htacLocal (hA : A.det = 1) (z : ℂ) : (htacLocal φ₁ φ₂ ν c A z).det = 1 :=</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  det_sectorForm det_htacPow (det_htacConn hA) z</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a id="_root_.Continuous.tacBlock"></a><a class="no" href="#L126">126</a><span class="lk">theorem</span> _root_.Continuous.tacBlock {T : Type*} [TopologicalSpace T]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    {X Y : T → Matrix (Fin 2) (Fin 2) ℂ} (hX : Continuous X) (hY : Continuous Y) :</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    Continuous <span class="lk">fun</span> t ↦ tacBlock (X t) (Y t) :=</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  continuous_matrix <span class="lk">fun</span> i j ↦ <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [RiemannHilbert.tacBlock] &lt;;&gt; first</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      | <span class="lk">exact</span> hX.matrix_elem _ _</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      | <span class="lk">exact</span> hY.matrix_elem _ _</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      | <span class="lk">exact</span> continuous_const</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a></span>
+<span class="ln" id="L135"><a id="continuous_htacPow"></a><a class="no" href="#L135">135</a><span class="lk">theorem</span> continuous_htacPow : Continuous (htacPow ν c) :=</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  continuous_logPow.tacBlock continuous_logPow</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a id="htac_mem_slitPlane"></a><a class="no" href="#L138">138</a><span class="lk">theorem</span> htac_mem_slitPlane (hφ : IsTacAngles φ₁ φ₂) {z : ℂ}</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    (hz : z ∈ (htacData φ₁ φ₂ ν).contourᶜ) : z ∈ slitPlane ∧ -z ∈ slitPlane :=</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  tac_mem_slitPlane hφ (htacData_contour (ν := ν) ▸ hz)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a></span>
+<span class="ln" id="L142"><a id="htac_neg_mem"></a><a class="no" href="#L142">142</a><span class="lk">theorem</span> htac_neg_mem {z : ℂ} (hz : z ∈ (htacData φ₁ φ₂ ν).contourᶜ) :</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    -z ∈ (htacData φ₁ φ₂ ν).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  <span class="lk">rw</span> [htacData_contour] at hz ⊢</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">exact</span> tac_neg_mem hz</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a><span class="lc">/-- **The local form has the jumps of the problem.** -/</span></span>
+<span class="ln" id="L148"><a id="htacLocal_hasJump"></a><a class="no" href="#L148">148</a><span class="lk">theorem</span> htacLocal_hasJump (hφ : IsTacAngles φ₁ φ₂) (hA : IsHtacConn ν c A) :</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    (htacData φ₁ φ₂ ν).HasJump (htacLocal φ₁ φ₂ ν c A) :=</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  sectorForm_hasJump hφ.sector (<span class="lk">fun</span> _ ↦ rfl) (J := htacJump ν) (<span class="lk">fun</span> _ _ ↦ rfl) continuous_htacPow</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    (<span class="lk">fun</span> j ↦ <span class="lk">by</span> <span class="lk">rw</span> [partialProd_succ, Matrix.mul_assoc]) (htacLocal_cut hA)</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a><span class="lc">/-- **Determinant one and uniqueness.** -/</span></span>
+<span class="ln" id="L154"><a id="htac_admissible"></a><a class="no" href="#L154">154</a><span class="lk">theorem</span> htac_admissible (hφ : IsTacAngles φ₁ φ₂) (hA : A.det = 1) (r₁ r₂ : ℝ)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    (ν c s₁ s₂ l : ℂ) : (htacRHP φ₁ φ₂ r₁ r₂ ν c A s₁ s₂ l).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">refine</span> .of_localForm hφ.sector.disjoint</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    (basePoints_of_angles (θ := tacAngle φ₁ φ₂) <span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> k _ ↦ det_htacJump ν k)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    (<span class="lk">fun</span> _ ↦ rfl) ?_ (<span class="lk">fun</span> _ ↦ rfl) one_pos (<span class="lk">fun</span> Ψ hΨ ↦ hΨ) (.of_forall <span class="lk">fun</span> z ↦ det_htacLocal hA z)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">simp</span> only [htacRHP]</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">exact</span> det_tacGauge (slitPlane_ne_zero (htac_mem_slitPlane hφ hz).1)</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a></span>
+<span class="ln" id="L163"><a id="htac_det_eq_one"></a><a class="no" href="#L163">163</a><span class="lk">theorem</span> htac_det_eq_one (hφ : IsTacAngles φ₁ φ₂) (hA : A.det = 1)</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ} (h : (htacRHP φ₁ φ₂ r₁ r₂ ν c A s₁ s₂ l).IsSolution Ψ) :</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    ∀ z ∈ (htacData φ₁ φ₂ ν).contourᶜ, (Ψ z).det = 1 :=</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  (htac_admissible hφ hA _ _ _ _ _ _ _).det_eq_one h</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a></span>
+<span class="ln" id="L168"><a id="htac_unique"></a><a class="no" href="#L168">168</a><span class="lk">theorem</span> htac_unique (hφ : IsTacAngles φ₁ φ₂) (hA : A.det = 1) {Ψ Ψ' : ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    (h : (htacRHP φ₁ φ₂ r₁ r₂ ν c A s₁ s₂ l).IsSolution Ψ)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    (h' : (htacRHP φ₁ φ₂ r₁ r₂ ν c A s₁ s₂ l).IsSolution Ψ') :</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    EqOn Ψ Ψ' (htacData φ₁ φ₂ ν).contourᶜ :=</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  (htac_admissible hφ hA _ _ _ _ _ _ _).unique h h'</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a><span class="lc">/-! ### The reflection `ζ ↦ -ζ` -/</span></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a><span class="lc">/-- Opposite sectors. -/</span></span>
+<span class="ln" id="L177"><a id="tacAngle_natAdd"></a><a class="no" href="#L177">177</a><span class="lk">theorem</span> tacAngle_natAdd (φ₁ φ₂ : ℝ) (k : Fin 5) :</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    tacAngle φ₁ φ₂ (k.natAdd 5) = tacAngle φ₁ φ₂ (k.castAdd 5) + π ∧</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      sectorLo (tacAngle φ₁ φ₂) (k.natAdd 5) = sectorLo (tacAngle φ₁ φ₂) (k.castAdd 5) + π := <span class="lk">by</span></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  fin_cases k</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  · change φ₁ = -π + φ₁ + π ∧ (0 : ℝ) = -π + π; constructor &lt;;&gt; ring</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  · change φ₂ = -π + φ₂ + π ∧ φ₁ = -π + φ₁ + π; constructor &lt;;&gt; ring</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  · change π - φ₂ = -φ₂ + π ∧ φ₂ = -π + φ₂ + π; constructor &lt;;&gt; ring</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  · change π - φ₁ = -φ₁ + π ∧ π - φ₂ = -φ₂ + π; constructor &lt;;&gt; ring</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  · change π = 0 + π ∧ π - φ₁ = -φ₁ + π; constructor &lt;;&gt; ring</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a></span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a><span class="lc">/-- The local form at opposite points. -/</span></span>
+<span class="ln" id="L188"><a id="htacLocal_neg"></a><a class="no" href="#L188">188</a><span class="lk">theorem</span> htacLocal_neg (hφ : IsTacAngles φ₁ φ₂) (hA : IsHtacConn ν c A) {z : ℂ}</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    (hz : z ∈ (htacData φ₁ φ₂ ν).contourᶜ) :</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    htacLocal φ₁ φ₂ ν c A (-z) * tacSJ = tacSC * htacLocal φ₁ φ₂ ν c A z := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> hs := hφ.sector</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lc">-- the case of the upper half plane</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">have</span> key : ∀ z ∈ (htacData φ₁ φ₂ ν).contourᶜ, 0 &lt; z.im →</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      htacLocal φ₁ φ₂ ν c A (-z) * tacSJ = tacSC * htacLocal φ₁ φ₂ ν c A z := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    intro z hz him</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">have</span> hz' := htac_neg_mem hz</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">obtain</span> ⟨h0, k, hk⟩ := hs.exists_sector (D := htacData φ₁ φ₂ ν) (<span class="lk">fun</span> _ ↦ rfl) hz'</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">have</span> e1 : arg (-z) = arg z - π := arg_neg_eq_arg_sub_pi_of_im_pos him</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    <span class="lk">have</span> e2 : log (-z) = log z - π * I := <span class="lk">by</span></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      <span class="lk">rw</span> [log, log, norm_neg, e1]; push_cast; ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    <span class="lk">have</span> h1 : arg (-z) &lt; 0 := <span class="lk">by</span> <span class="lk">rw</span> [arg_neg_iff, neg_im]; linarith</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">have</span> hk5 : (k : ℕ) &lt; 5 := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      by_contra h2</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      <span class="lk">have</span> h3 : tacAngle φ₁ φ₂ 4 ≤ sectorLo (tacAngle φ₁ φ₂) k := hs.le_sectorLo (<span class="lk">by</span></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>        <span class="lk">rw</span> [Fin.lt_def]; <span class="lk">exact</span> Nat.not_lt.1 h2)</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      <span class="lk">rw</span> [tacAngle_four] at h3</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      linarith [hk.1]</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">have</span> hk' : arg z ∈ Ioo (sectorLo (tacAngle φ₁ φ₂) (Fin.natAdd 5 ⟨k, hk5⟩))</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>        (tacAngle φ₁ φ₂ (Fin.natAdd 5 ⟨k, hk5⟩)) := <span class="lk">by</span></span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      <span class="lk">have</span> e3 : arg z = arg (-z) + π := <span class="lk">by</span> <span class="lk">rw</span> [e1]; ring</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      <span class="lk">obtain</span> ⟨h4, h5⟩ := tacAngle_natAdd φ₁ φ₂ ⟨k, hk5⟩</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      <span class="lk">rw</span> [e3, h4, h5]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      <span class="lk">exact</span> ⟨<span class="lk">by</span> linarith [<span class="lk">show</span> sectorLo (tacAngle φ₁ φ₂) (Fin.castAdd 5 ⟨k, hk5⟩) &lt; arg (-z) <span class="lk">from</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>        hk.1], <span class="lk">by</span> linarith [<span class="lk">show</span> arg (-z) &lt; tacAngle φ₁ φ₂ (Fin.castAdd 5 ⟨k, hk5⟩) <span class="lk">from</span> hk.2]⟩</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">have</span> hz0 : z ≠ 0 := neg_ne_zero.1 h0</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">rw</span> [htacLocal, htacLocal, sectorForm_isSectorial hs _ _ k (-z) h0 hk,</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      sectorForm_isSectorial hs _ _ _ z hz0 hk']</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    beta_reduce</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">rw</span> [e2, htacPow_sub_half hA.log, ← hA.partialProd_add]</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    change _ * (A * partialProd (htacJump ν) k) * tacSJ =</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      _ * (_ * (_ * (A * partialProd (htacJump ν) k) * tacSJ))</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  rcases lt_trichotomy z.im 0 <span class="lk">with</span> him | him | him</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  · <span class="lk">have</span> h1 := key (-z) (htac_neg_mem hz) (<span class="lk">by</span> <span class="lk">rw</span> [neg_im]; linarith)</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    <span class="lk">rw</span> [neg_neg] at h1</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">have</span> h2 := congrArg (<span class="lk">fun</span> X ↦ tacSC * X * tacSJ) h1</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    beta_reduce at h2</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">rw</span> [Matrix.mul_assoc _ _ tacSJ, Matrix.mul_assoc _ tacSJ tacSJ, tacSJ_mul_self, Matrix.mul_one,</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      ← Matrix.mul_assoc tacSC tacSC, tacSC_mul_self, Matrix.one_mul] at h2</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    <span class="lk">exact</span> h2.symm</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  · <span class="lk">obtain</span> ⟨h1, h2⟩ := htac_mem_slitPlane hφ hz</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">rw</span> [mem_slitPlane_iff] at h1 h2</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    <span class="lk">rw</span> [neg_re, neg_im] at h2</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    rcases h1 <span class="lk">with</span> h1 | h1</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    · rcases h2 <span class="lk">with</span> h2 | h2</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      · linarith</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      · <span class="lk">exact</span> absurd (<span class="lk">by</span> <span class="lk">rw</span> [him, neg_zero]) h2</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    · <span class="lk">exact</span> absurd him h1</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  · <span class="lk">exact</span> key z hz him</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a></span>
+<span class="ln" id="L241"><a id="tendsto_neg_htac"></a><a class="no" href="#L241">241</a><span class="lk">theorem</span> tendsto_neg_htac : Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (𝓝[(htacData φ₁ φ₂ ν).contourᶜ] 0)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    (𝓝[(htacData φ₁ φ₂ ν).contourᶜ] 0) := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">refine</span> Tendsto.inf ?_ (tendsto_principal_principal.2 <span class="lk">fun</span> z hz ↦ htac_neg_mem hz)</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">simpa</span> using continuous_neg.tendsto (0 : ℂ)</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a><span class="lc">/-- **Parity**: `M(-ζ; r₁, r₂, s₁, s₂, l) = S_J M(ζ; r₂, r₁, s₂, s₁, l) S_J`. -/</span></span>
+<span class="ln" id="L247"><a id="htac_isSolution_neg"></a><a class="no" href="#L247">247</a><span class="lk">theorem</span> htac_isSolution_neg (hφ : IsTacAngles φ₁ φ₂) (hA : IsHtacConn ν c A)</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    (h : (htacRHP φ₁ φ₂ r₁ r₂ ν c A s₁ s₂ l).IsSolution Ψ) :</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    (htacRHP φ₁ φ₂ r₂ r₁ ν c A s₂ s₁ l).IsSolution <span class="lk">fun</span> z ↦ tacSJ * Ψ (-z) * tacSJ := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> h1 : (1 : Matrix (Fin 4) (Fin 4) ℂ) = tacSJ * 1 * tacSJ := <span class="lk">by</span></span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    <span class="lk">rw</span> [Matrix.mul_one, tacSJ_mul_self]</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">refine</span> h.comp_neg (R' := htacRHP φ₁ φ₂ r₂ r₁ ν c A s₂ s₁ l) (<span class="lk">fun</span> k ↦ k + 5)</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    (<span class="lk">fun</span> k ↦ ⟨k + 5, <span class="lk">by</span> fin_cases k &lt;;&gt; rfl⟩) (<span class="lk">fun</span> k ↦ neg_zero.symm) tacRay_neg</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    (<span class="lk">fun</span> z ↦ htac_neg_mem) tacSJ_mul_self (<span class="lk">fun</span> k _ ↦ htacJump_add ν k) (<span class="lk">fun</span> _ ↦ h1) (<span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    (<span class="lk">fun</span> _ ↦ h1) rfl ?_</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  · <span class="lk">simp</span> only [htacRHP]</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">exact</span> tacGauge_neg z</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  · <span class="lk">obtain</span> ⟨H, hH, h2⟩ := h.localBehavior</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ tacSJ * H (-z) * tacSC, ?_, ?_⟩</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    · <span class="lk">have</span> h3 : ∀ᶠ z : ℂ <span class="lk">in</span> 𝓝 0, DifferentiableAt ℂ H (-z) :=</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>        (<span class="lk">show</span> Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (𝓝 0) (𝓝 0) <span class="lk">by</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>          <span class="lk">simpa</span> using continuous_neg.tendsto (0 : ℂ)).eventually hH</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      filter_upwards [h3] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>      <span class="lk">exact</span> ((hz.comp z differentiable_neg.differentiableAt).const_mul _).mul_const _</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    · filter_upwards [tendsto_neg_htac.eventually h2, self_mem_nhdsWithin] <span class="lk">with</span> z hz hz'</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      <span class="lk">rw</span> [hz]</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      <span class="lk">rw</span> [htacLocal_neg hφ hA hz']</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

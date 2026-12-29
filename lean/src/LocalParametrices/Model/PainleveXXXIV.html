@@ -1,0 +1,829 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveXXXIV.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveXXXIV.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveXXXIV.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.Airy</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.LaxFamily</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Fuchsian</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The Painlevé XXXIV model problem</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">The model problem of a soft edge which meets an algebraic singularity. The four rays</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`arg ζ = 0, ±2π/3, π` are oriented outward and the behaviour at infinity is that of the Airy</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">problem, with the phase `θ = 2/3 ζ ^ (3/2) + s ζ ^ (1/2)`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `p34RHP α b κ c s`: the jump on the positive axis is `[[1, b], [0, 1]]`, and near the origin</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  `Ψ = H ζ ^ (α/2 σ₃) [[1, κ log ζ + c], [0, 1]] C k` with `H` holomorphic. The chapter's problem is</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  `p34RHP α 1 (p34Log α) (p34Const α) s`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `p34Local_hasJump`: this local form has the jumps of the problem, if `κ` and `c` satisfy</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">  `P34Rel α b κ c`; `p34Rel_std` and `p34Rel_int` give their values.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `p34_admissible`: determinant one and uniqueness.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `p34_monodromy`, `p34_monodromy_trace`: the product of the jump matrices.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `p34_isLaxProblem`: the conditions for the Lax pair.</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">-/</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-! ### The data -/</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">/-- The angles of the four rays, in increasing order: `Σ₄, Σ₁, Σ₂, Σ₃`. -/</span></span>
+<span class="ln" id="L34"><a id="p34Angle"></a><a class="no" href="#L34">34</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Angle : Fin 4 → ℝ := ![-(2 * π / 3), 0, 2 * π / 3, π]</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lc">/-- `exp (iπα)`. -/</span></span>
+<span class="ln" id="L37"><a id="p34Rho"></a><a class="no" href="#L37">37</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Rho (α : ℂ) : ℂ := exp (π * α * I)</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lc">/-- The jump matrices, in the order `J₄, J₁, J₂, J₃`. The chapter has `b = 1`. -/</span></span>
+<span class="ln" id="L40"><a id="p34Jump"></a><a class="no" href="#L40">40</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Jump (α b : ℂ) : Fin 4 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  ![!![1, 0; -(p34Rho α)⁻¹, 1], !![1, b; 0, 1], !![1, 0; -p34Rho α, 1], !![0, -1; 1, 0]]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">/-- The connection matrices `J₄⁻¹, 1, J₁, J₁ J₂` of the sectors `Ω₃, Ω₄, Ω₁, Ω₂`. -/</span></span>
+<span class="ln" id="L44"><a id="p34Conn"></a><a class="no" href="#L44">44</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Conn (α b : ℂ) : Fin 4 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  ![!![1, 0; (p34Rho α)⁻¹, 1], 1, !![1, b; 0, 1], !![1 - b * p34Rho α, b; -p34Rho α, 1]]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lc">/-- `ζ ^ (α/2 σ₃) [[1, κ log ζ + c], [0, 1]]` in terms of `ℓ = log ζ`. -/</span></span>
+<span class="ln" id="L48"><a id="p34Pow"></a><a class="no" href="#L48">48</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Pow (α κ c ℓ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  !![exp (α / 2 * ℓ), exp (α / 2 * ℓ) * (κ * ℓ + c); 0, exp (-(α / 2 * ℓ))]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- The index of the sector of `ζ`. -/</span></span>
+<span class="ln" id="L52"><a id="p34Sector"></a><a class="no" href="#L52">52</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Sector (ζ : ℂ) : Fin 4 :=</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">if</span> arg ζ &lt; -(2 * π / 3) <span class="lk">then</span> 0 <span class="lk">else</span> <span class="lk">if</span> arg ζ &lt; 0 <span class="lk">then</span> 1 <span class="lk">else</span> <span class="lk">if</span> arg ζ &lt; 2 * π / 3 <span class="lk">then</span> 2 <span class="lk">else</span> 3</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a><span class="lc">/-- The explicit local form at the origin. -/</span></span>
+<span class="ln" id="L56"><a id="p34Local"></a><a class="no" href="#L56">56</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Local (α b κ c ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  p34Pow α κ c (log ζ) * p34Conn α b (p34Sector ζ)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- The phase `2/3 ζ ^ (3/2) + s ζ ^ (1/2)`. -/</span></span>
+<span class="ln" id="L60"><a id="p34Phase"></a><a class="no" href="#L60">60</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Phase (s ζ : ℂ) : ℂ := 2 / 3 * ζ ^ (3 / 2 : ℂ) + s * ζ ^ (1 / 2 : ℂ)</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lc">/-- The right factor `ζ ^ (-σ₃/4) M exp (-θ σ₃)` at infinity. -/</span></span>
+<span class="ln" id="L63"><a id="p34Gauge"></a><a class="no" href="#L63">63</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Gauge (s ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  airyLeft ζ * !![exp (-p34Phase s ζ), 0; 0, exp (p34Phase s ζ)]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- Rays and jumps. -/</span></span>
+<span class="ln" id="L67"><a id="p34JumpData"></a><a class="no" href="#L67">67</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34JumpData (α b : ℂ) : JumpData (Fin 2) (Fin 4) <span class="lk">where</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  ray k := Ray.ofAngle (p34Angle k)</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  jump k _ := p34Jump α b k</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a><span class="lc">/-- **The Painlevé XXXIV model problem.** -/</span></span>
+<span class="ln" id="L72"><a id="p34RHP"></a><a class="no" href="#L72">72</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34RHP (α b κ c s : ℂ) : ModelRHP (Fin 2) (Fin 4) <span class="lk">where</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  toJumpData := p34JumpData α b</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  localBehavior Ψ := HasLocalForm (p34Local α b κ c) Ψ (p34JumpData α b).contour 0</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  leftFactor _ := 1</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  rightFactor := p34Gauge s</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  expansion _ := 1</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  decay := 1</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a><span class="lk">variable</span> {α b κ c s : ℂ}</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a><span class="lc">/-! ### The contour -/</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a></span>
+<span class="ln" id="L84"><a id="p34Angle_sector"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> p34Angle_sector : IsSectorAngles p34Angle <span class="lk">where</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  strictMono := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">refine</span> Fin.strictMono_iff_lt_succ.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [p34Angle, Fin.succ, Fin.castSucc] &lt;;&gt; linarith [Real.pi_pos]</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  neg_pi_lt := <span class="lk">by</span> <span class="lk">simp</span> [p34Angle]; linarith [Real.pi_pos]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  last := rfl</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a id="p34_disjoint"></a><a class="no" href="#L91">91</a><span class="lk">theorem</span> p34_disjoint : Pairwise <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    Disjoint ((p34JumpData α b).ray j).carrier ((p34JumpData α b).ray k).carrier :=</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  p34Angle_sector.disjoint</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a></span>
+<span class="ln" id="L95"><a id="p34_isPiecewiseLinear"></a><a class="no" href="#L95">95</a><span class="lk">theorem</span> p34_isPiecewiseLinear :</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    IsPiecewiseLinear (p34JumpData α b).contour (p34JumpData α b).basePoints :=</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  (p34JumpData α b).isPiecewiseLinear p34_disjoint</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a></span>
+<span class="ln" id="L99"><a id="p34_basePoints"></a><a class="no" href="#L99">99</a><span class="lk">theorem</span> p34_basePoints : (p34JumpData α b).basePoints = {0} :=</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  basePoints_of_angles (θ := p34Angle) <span class="lk">fun</span> _ ↦ rfl</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a id="p34_mem_slitPlane"></a><a class="no" href="#L102">102</a><span class="lk">theorem</span> p34_mem_slitPlane {ζ : ℂ} (h : ζ ∈ (p34JumpData α b).contourᶜ) : ζ ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">obtain</span> ⟨h0, h1⟩ := (p34Angle_sector.mem_contour_compl <span class="lk">fun</span> _ ↦ rfl).1 h</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨h1 3, h0⟩</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a id="det_p34Jump"></a><a class="no" href="#L106">106</a><span class="lk">theorem</span> det_p34Jump (k : Fin 4) : (p34Jump α b k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [p34Jump, Matrix.det_fin_two]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a id="p34Rho_ne_zero"></a><a class="no" href="#L109">109</a><span class="lk">theorem</span> p34Rho_ne_zero : p34Rho α ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a id="im_pos_of_arg"></a><a class="no" href="#L111">111</a><span class="lk">private</span> <span class="lk">theorem</span> im_pos_of_arg {ζ : ℂ} (h : 0 &lt; arg ζ) (h' : arg ζ &lt; π) : 0 &lt; ζ.im := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">refine</span> lt_of_le_of_ne (arg_nonneg_iff.1 h.le) <span class="lk">fun</span> h3 ↦ ?_</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  rcases le_or_gt 0 ζ.re <span class="lk">with</span> h4 | h4</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  · <span class="lk">exact</span> h.ne' (arg_eq_zero_iff.2 ⟨h4, h3.symm⟩)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  · <span class="lk">exact</span> h'.ne (arg_eq_pi_iff.2 ⟨h4, h3.symm⟩)</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lc">/-! ### The local form -/</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a></span>
+<span class="ln" id="L119"><a id="det_p34Conn"></a><a class="no" href="#L119">119</a><span class="lk">theorem</span> det_p34Conn (k : Fin 4) : (p34Conn α b k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [p34Conn, Matrix.det_fin_two]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a id="det_p34Pow"></a><a class="no" href="#L122">122</a><span class="lk">theorem</span> det_p34Pow (ℓ : ℂ) : (p34Pow α κ c ℓ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">simp</span> [p34Pow, Matrix.det_fin_two, ← exp_add]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a></span>
+<span class="ln" id="L125"><a id="det_p34Local"></a><a class="no" href="#L125">125</a><span class="lk">theorem</span> det_p34Local (ζ : ℂ) : (p34Local α b κ c ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">rw</span> [p34Local, Matrix.det_mul, det_p34Pow, det_p34Conn, one_mul]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a id="p34Sector_eq"></a><a class="no" href="#L128">128</a><span class="lk">theorem</span> p34Sector_eq {ζ : ℂ} {k : Fin 4} (h : arg ζ ∈ Ioo (sectorLo p34Angle k) (p34Angle k)) :</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    p34Sector ζ = k := <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> := Real.pi_pos</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  unfold p34Sector</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  | 0 =&gt; <span class="lk">rw</span> [ite_eq_left (<span class="lk">show</span> arg ζ &lt; -(2 * π / 3) <span class="lk">from</span> h.2)]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  | 1 =&gt;</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">have</span> h1 : -(2 * π / 3) &lt; arg ζ := h.1</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">rw</span> [ite_eq_right h1.not_gt, ite_eq_left (<span class="lk">show</span> arg ζ &lt; 0 <span class="lk">from</span> h.2)]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  | 2 =&gt;</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">have</span> h1 : 0 &lt; arg ζ := h.1</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right h1.not_gt,</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      ite_eq_left (<span class="lk">show</span> arg ζ &lt; 2 * π / 3 <span class="lk">from</span> h.2)]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  | 3 =&gt;</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">have</span> h1 : 2 * π / 3 &lt; arg ζ := h.1</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right h1.not_gt]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a><span class="lc">/-- The local form, sector by sector. -/</span></span>
+<span class="ln" id="L146"><a id="p34Local_sectorial"></a><a class="no" href="#L146">146</a><span class="lk">theorem</span> p34Local_sectorial : IsSectorial p34Angle (p34Local α b κ c)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">fun</span> k ζ ↦ p34Pow α κ c (log ζ) * p34Conn α b k := <span class="lk">fun</span> k ζ _ h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">rw</span> [p34Local, p34Sector_eq h]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a></span>
+<span class="ln" id="L150"><a id="hasDerivAt_p34Pow"></a><a class="no" href="#L150">150</a><span class="lk">theorem</span> hasDerivAt_p34Pow (ℓ : ℂ) : HasDerivAt (p34Pow α κ c)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    (!![α / 2, κ * exp (α * ℓ); 0, -(α / 2)] * p34Pow α κ c ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ℓ ↦ α / 2 * ℓ) (α / 2) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">simpa</span> using (hasDerivAt_id ℓ).const_mul (α / 2)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> ℓ ↦ κ * ℓ + c) κ ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">simpa</span> using ((hasDerivAt_id ℓ).const_mul κ).add_const c</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> e : exp (α * ℓ) * exp (-(α / 2 * ℓ)) = exp (α / 2 * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  | 0, 0 =&gt; <span class="lk">exact</span> h1.cexp.congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> [p34Pow]; ring)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">refine</span> (h1.cexp.mul h2).congr_deriv ?_</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">simp</span> only [p34Pow, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    linear_combination (-κ) * e</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  | 1, 0 =&gt; <span class="lk">exact</span> (hasDerivAt_const ℓ (0 : ℂ)).congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> [p34Pow])</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  | 1, 1 =&gt; <span class="lk">exact</span> h1.neg.cexp.congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> [p34Pow]; ring)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a></span>
+<span class="ln" id="L169"><a id="p34Local_hasDerivAt"></a><a class="no" href="#L169">169</a><span class="lk">theorem</span> p34Local_hasDerivAt {ζ : ℂ} (h : ζ ∈ (p34JumpData α b).contourᶜ) :</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    HasDerivAt (p34Local α b κ c) ((ζ⁻¹ • !![α / 2, κ * exp (α * log ζ); 0, -(α / 2)]) *</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      p34Local α b κ c ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := p34Angle_sector.exists_sector (<span class="lk">fun</span> _ ↦ rfl) h</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> h1 := ((hasDerivAt_p34Pow (α := α) (κ := κ) (c := c) (log ζ)).scomp ζ</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    (hasDerivAt_log (p34_mem_slitPlane h))).mul_const (p34Conn α b k)</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">rw</span> [p34Local_sectorial k ζ h0 hk]</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">refine</span> (h1.congr_of_eventuallyEq ?_).congr_deriv ?_</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  · filter_upwards [eventually_arg_mem (p34Angle_sector.mem k).2 h0 hk] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">exact</span> p34Local_sectorial k w hw.1 hw.2</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  · <span class="lk">rw</span> [Matrix.smul_mul, Matrix.smul_mul, Matrix.mul_assoc]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a><span class="lc">/-- The relations which make the local form compatible with the jump on the negative axis. -/</span></span>
+<span class="ln" id="L182"><a id="P34Rel"></a><a class="no" href="#L182">182</a><span class="lk">structure</span> P34Rel (α b κ c : ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  log : (p34Rho α - (p34Rho α)⁻¹) * κ = 0</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  const : I * π * κ * (p34Rho α + (p34Rho α)⁻¹) + c * (p34Rho α - (p34Rho α)⁻¹) =</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    1 - b * p34Rho α</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a></span>
+<span class="ln" id="L187"><a id="p34_cut"></a><a class="no" href="#L187">187</a><span class="lk">private</span> <span class="lk">theorem</span> p34_cut (h : P34Rel α b κ c) (ℓ : ℂ) :</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    p34Pow α κ c (ℓ - π * I) * p34Conn α b 0 =</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      p34Pow α κ c (ℓ + π * I) * p34Conn α b 3 * p34Jump α b 3 := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">set</span> r := exp (α / 2 * (π * I)) <span class="lk">with</span> hr</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> hr0 : r ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> hρ : p34Rho α = r ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">rw</span> [hr, ← exp_natCast_mul, p34Rho]; congr 1; push_cast; ring</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">set</span> e := exp (α / 2 * ℓ) <span class="lk">with</span> he</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">have</span> he0 : e ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">have</span> e1 : exp (α / 2 * (ℓ + π * I)) = e * r := <span class="lk">by</span> <span class="lk">rw</span> [he, hr, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> e2 : exp (α / 2 * (ℓ - π * I)) = e * r⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">rw</span> [he, hr, ← exp_neg, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> h1 := h.log</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">have</span> h2 := h.const</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  <span class="lk">rw</span> [hρ] at h1 h2</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">have</span> h3 : r ^ 2 * (κ * (ℓ + π * I) + c) - (r ^ 2)⁻¹ * (κ * (ℓ - π * I) + c) = 1 - b * r ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    linear_combination h2 + ℓ * h1</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">have</span> h4 : r * (κ * (ℓ + π * I) + c) - r⁻¹ * (r ^ 2)⁻¹ * (κ * (ℓ - π * I) + c) =</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>      r⁻¹ - b * r := <span class="lk">by</span></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    <span class="lk">have</span> := congrArg (r⁻¹ * ·) h3</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    field_simp at this ⊢</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    linear_combination this</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">rw</span> [p34Pow, p34Pow, exp_neg, exp_neg, e1, e2]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">simp</span> only [p34Conn, p34Jump, hρ]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">rw</span> [← Matrix.ext_iff]</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    Matrix.cons_val]</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">refine</span> ⟨⟨?_, ?_⟩, ?_, ?_⟩</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  · linear_combination (-e) * h4</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  · <span class="lk">have</span> h5 : r⁻¹ * (κ * (ℓ - π * I) + c) =</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>        r ^ 2 * (r * (κ * (ℓ + π * I) + c) - (r⁻¹ - b * r)) := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>      <span class="lk">rw</span> [← h4]; field_simp; ring</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    <span class="lk">have</span> h6 : r ^ 2 * r⁻¹ = r := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    linear_combination e * h5 - e * h6</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  · field_simp; ring</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  · field_simp; ring</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a><span class="lc">/-- **Consistency of the local form.** It has the jumps of the model problem. -/</span></span>
+<span class="ln" id="L226"><a id="p34Local_hasJump"></a><a class="no" href="#L226">226</a><span class="lk">theorem</span> p34Local_hasJump (h : P34Rel α b κ c) :</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    (p34JumpData α b).HasJump (p34Local α b κ c) := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> hc : Continuous (p34Pow α κ c) :=</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    continuous_iff_continuousAt.2 <span class="lk">fun</span> ℓ ↦ (hasDerivAt_p34Pow ℓ).continuousAt</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> hsl : ∀ {ζ : ℂ} (j : Fin 3), ζ ≠ 0 → arg ζ = p34Angle j.castSucc → ζ ∈ slitPlane :=</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">fun</span> j h0 ha ↦ mem_slitPlane_iff_arg.2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [ha]; <span class="lk">exact</span> (p34Angle_sector.lt_pi j).ne, h0⟩</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hneg : ∀ {ζ : ℂ}, ζ ≠ 0 → arg ζ = π → -ζ ∈ slitPlane := <span class="lk">fun</span> h0 ha ↦ <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    <span class="lk">have</span> := arg_eq_pi_iff.1 ha</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">exact</span> Or.inl (<span class="lk">by</span> <span class="lk">rw</span> [neg_re]; linarith [this.1])</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lc">-- continuations of the logarithm across the negative axis</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">let</span> L : Fin 4 → ℂ → ℂ := ![<span class="lk">fun</span> ζ ↦ log (-ζ) - π * I, log, log, <span class="lk">fun</span> ζ ↦ log (-ζ) + π * I]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">have</span> hsec : IsSectorial p34Angle (p34Local α b κ c)</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>      <span class="lk">fun</span> k ζ ↦ p34Pow α κ c (L k ζ) * p34Conn α b k := <span class="lk">by</span></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    intro k ζ h0 hk</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">rw</span> [p34Local_sectorial k ζ h0 hk]</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">have</span> : L k ζ = log ζ := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>      | 0 =&gt;</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>        <span class="lk">have</span> h1 : arg ζ &lt; 0 := lt_trans (<span class="lk">show</span> arg ζ &lt; -(2 * π / 3) <span class="lk">from</span> hk.2) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>        <span class="lk">have</span> h2 : arg (-ζ) = arg ζ + π := arg_neg_eq_arg_add_pi_of_im_neg (arg_neg_iff.1 h1)</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>        change log (-ζ) - π * I = log ζ</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>        <span class="lk">rw</span> [log, log, h2, norm_neg]; push_cast; ring</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      | 1 =&gt; rfl</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      | 2 =&gt; rfl</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      | 3 =&gt;</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>        <span class="lk">have</span> h1 : 0 &lt; arg ζ := lt_trans (<span class="lk">by</span> linarith) (<span class="lk">show</span> 2 * π / 3 &lt; arg ζ <span class="lk">from</span> hk.1)</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>        <span class="lk">have</span> h1' : 0 &lt; ζ.im := im_pos_of_arg h1 hk.2</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>        <span class="lk">have</span> h2 : arg (-ζ) = arg ζ - π := arg_neg_eq_arg_sub_pi_of_im_pos h1'</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>        change log (-ζ) + π * I = log ζ</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>        <span class="lk">rw</span> [log, log, h2, norm_neg]; push_cast; ring</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    change _ = p34Pow α κ c (L k ζ) * _</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">have</span> hcont : ∀ (k : Fin 4) {ζ : ℂ}, ContinuousAt (L k) ζ →</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>      ContinuousAt (<span class="lk">fun</span> ζ ↦ p34Pow α κ c (L k ζ) * p34Conn α b k) ζ := <span class="lk">fun</span> k ζ h ↦</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    (ContinuousAt.comp (hc.continuousAt) h).mul continuousAt_const</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">have</span> hlog : ∀ {ζ : ℂ}, ζ ≠ 0 → arg ζ = π → ContinuousAt (<span class="lk">fun</span> ζ ↦ log (-ζ)) ζ := <span class="lk">fun</span> h0 ha ↦</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    ContinuousAt.comp (continuousAt_clog (hneg h0 ha)) continuousAt_neg</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>  <span class="lk">refine</span> hsec.hasJump p34Angle_sector (<span class="lk">fun</span> _ ↦ rfl) ?_ ?_ ?_ ?_ ?_</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  · intro k ζ h0 ha</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">refine</span> hcont k ?_</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    | 0 =&gt;</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      <span class="lk">refine</span> (ContinuousAt.comp (continuousAt_clog ?_) continuousAt_neg).sub continuousAt_const</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>      <span class="lk">have</span> h1 : arg ζ &lt; 0 := <span class="lk">by</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>        <span class="lk">rw</span> [ha]; change -(2 * π / 3) &lt; 0; linarith</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>      <span class="lk">exact</span> Or.inr (<span class="lk">by</span> <span class="lk">rw</span> [neg_im]; <span class="lk">exact</span> (neg_pos.2 (arg_neg_iff.1 h1)).ne')</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    | 1 =&gt; <span class="lk">exact</span> continuousAt_clog (hsl 1 h0 ha)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    | 2 =&gt; <span class="lk">exact</span> continuousAt_clog (hsl 2 h0 ha)</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    | 3 =&gt; <span class="lk">exact</span> (hlog h0 ha).add continuousAt_const</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  · intro j ζ h0 ha</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    <span class="lk">refine</span> hcont j.succ ?_</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    | 0 =&gt; <span class="lk">exact</span> continuousAt_clog (hsl 0 h0 ha)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    | 1 =&gt; <span class="lk">exact</span> continuousAt_clog (hsl 1 h0 ha)</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    | 2 =&gt;</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      <span class="lk">refine</span> (ContinuousAt.comp (continuousAt_clog ?_) continuousAt_neg).add continuousAt_const</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>      <span class="lk">have</span> h4 : arg ζ = 2 * π / 3 := ha</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>      <span class="lk">exact</span> Or.inr (<span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>        <span class="lk">rw</span> [neg_im, neg_ne_zero]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>        <span class="lk">exact</span> (im_pos_of_arg (<span class="lk">by</span> <span class="lk">rw</span> [h4]; positivity) (<span class="lk">by</span> <span class="lk">rw</span> [h4]; linarith)).ne')</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  · intro ζ h0 ha</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">exact</span> hcont 0 ((hlog h0 ha).sub continuousAt_const)</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  · intro j ζ h0 ha</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    | 0 =&gt;</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>      change p34Pow α κ c (log ζ) * p34Conn α b 1 =</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>        p34Pow α κ c (log (-ζ) - π * I) * p34Conn α b 0 * p34Jump α b 0</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      <span class="lk">have</span> h1 : arg ζ &lt; 0 := <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        <span class="lk">rw</span> [ha]; change -(2 * π / 3) &lt; 0; linarith</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      <span class="lk">have</span> h2 : arg (-ζ) = arg ζ + π := arg_neg_eq_arg_add_pi_of_im_neg (arg_neg_iff.1 h1)</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      <span class="lk">have</span> h3 : log (-ζ) - π * I = log ζ := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>        <span class="lk">rw</span> [log, log, h2, norm_neg]; push_cast; ring</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>      <span class="lk">rw</span> [h3, Matrix.mul_assoc]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>      congr 1</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>      ext i j</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [p34Conn, p34Jump]</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    | 1 =&gt;</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      change p34Pow α κ c (log ζ) * p34Conn α b 2 =</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>        p34Pow α κ c (log ζ) * p34Conn α b 1 * p34Jump α b 1</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      <span class="lk">rw</span> [Matrix.mul_assoc]</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>      congr 1</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>      <span class="lk">exact</span> (Matrix.one_mul _).symm</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    | 2 =&gt;</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>      change p34Pow α κ c (log (-ζ) + π * I) * p34Conn α b 3 =</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>        p34Pow α κ c (log ζ) * p34Conn α b 2 * p34Jump α b 2</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      <span class="lk">have</span> h4 : arg ζ = 2 * π / 3 := ha</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      <span class="lk">have</span> h1 : 0 &lt; ζ.im := im_pos_of_arg (<span class="lk">by</span> <span class="lk">rw</span> [h4]; positivity) (<span class="lk">by</span> <span class="lk">rw</span> [h4]; linarith)</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>      <span class="lk">have</span> h2 : arg (-ζ) = arg ζ - π := arg_neg_eq_arg_sub_pi_of_im_pos h1</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>      <span class="lk">have</span> h3 : log (-ζ) + π * I = log ζ := <span class="lk">by</span></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>        <span class="lk">rw</span> [log, log, h2, norm_neg]; push_cast; ring</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      <span class="lk">rw</span> [h3, Matrix.mul_assoc]</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>      congr 1</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      ext i j</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [p34Conn, p34Jump]; ring</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  · intro ζ _ _</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">exact</span> p34_cut h (log (-ζ))</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a><span class="lc">/-- The coefficient of the logarithm in the chapter: `i/π` if `exp (iπα) = -1`, else zero. -/</span></span>
+<span class="ln" id="L325"><a id="p34Log"></a><a class="no" href="#L325">325</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Log (α : ℂ) : ℂ := <span class="lk">open</span> Classical <span class="lk">in</span> <span class="lk">if</span> p34Rho α = -1 <span class="lk">then</span> I / π <span class="lk">else</span> 0</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a></span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a><span class="lc">/-- The constant `c₀ = -exp (iπα/2) / (2 cos (πα/2))`, or zero if `exp (iπα) = -1`. -/</span></span>
+<span class="ln" id="L328"><a id="p34Const"></a><a class="no" href="#L328">328</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Const (α : ℂ) : ℂ := <span class="lk">open</span> Classical <span class="lk">in</span></span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">if</span> p34Rho α = -1 <span class="lk">then</span> 0 <span class="lk">else</span> -exp (π * α / 2 * I) / (2 * Complex.cos (π * α / 2))</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a></span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a><span class="lc">/-- The chapter's choice of `E k` satisfies the relations, for every `α`. -/</span></span>
+<span class="ln" id="L332"><a id="p34Rel_std"></a><a class="no" href="#L332">332</a><span class="lk">theorem</span> p34Rel_std (α : ℂ) : P34Rel α 1 (p34Log α) (p34Const α) := <span class="lk">by</span></span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  by_cases h : p34Rho α = -1</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  · constructor</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    · <span class="lk">rw</span> [h]; norm_num</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    · <span class="lk">rw</span> [p34Log, p34Const, ite_eq_left h, ite_eq_left h, h]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      <span class="lk">have</span> : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>      field_simp</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      linear_combination (-2 : ℂ) * I_sq</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  · constructor</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    · <span class="lk">rw</span> [p34Log, ite_eq_right h, mul_zero]</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    · <span class="lk">rw</span> [p34Log, p34Const, ite_eq_right h, ite_eq_right h]</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>      <span class="lk">set</span> r := exp (π * α / 2 * I) <span class="lk">with</span> hr</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>      <span class="lk">have</span> hr0 : r ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>      <span class="lk">have</span> hρ : p34Rho α = r ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>        <span class="lk">rw</span> [hr, ← exp_natCast_mul, p34Rho]; congr 1; push_cast; ring</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>      <span class="lk">have</span> hcos : 2 * Complex.cos (π * α / 2) = r + r⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>        <span class="lk">rw</span> [Complex.two_cos, hr, ← exp_neg]; congr 2; ring</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>      <span class="lk">rw</span> [hρ] at h ⊢</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>      <span class="lk">have</span> h1 : r ^ 2 + 1 ≠ 0 := <span class="lk">fun</span> h2 ↦ h (<span class="lk">by</span> linear_combination h2)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>      <span class="lk">rw</span> [hcos]</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>      <span class="lk">have</span> h3 : r + r⁻¹ ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>        intro h4; apply h1; field_simp at h4; <span class="lk">simpa</span> using h4</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>      field_simp</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      ring</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a><span class="lc">/-- For an integer `α` and arbitrary `b`, one can take `κ = ((-1) ^ α - b) / (2πi)`, `c = 0`. -/</span></span>
+<span class="ln" id="L358"><a id="p34Rel_int"></a><a class="no" href="#L358">358</a><span class="lk">theorem</span> p34Rel_int (m : ℤ) (b : ℂ) : P34Rel m b (((-1) ^ m - b) / (2 * π * I)) 0 := <span class="lk">by</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  <span class="lk">have</span> h1 : p34Rho m = (-1) ^ m := <span class="lk">by</span></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">rw</span> [p34Rho, <span class="lk">show</span> (π * m * I : ℂ) = m * (π * I) <span class="lk">by</span> ring, exp_intCast_mul, exp_pi_mul_I]</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  <span class="lk">have</span> h2 : ((-1 : ℂ) ^ m)⁻¹ = (-1) ^ m := <span class="lk">by</span></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    <span class="lk">rw</span> [← inv_zpow]; norm_num</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  <span class="lk">have</span> h3 : ((-1 : ℂ) ^ m) * (-1) ^ m = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    <span class="lk">rw</span> [← mul_zpow]; norm_num</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">have</span> : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  constructor</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  · <span class="lk">rw</span> [h1, h2]; ring</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  · <span class="lk">rw</span> [h1, h2]</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    field_simp</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    linear_combination 2 * h3</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a><span class="lc">/-- For real `α &gt; -1` a logarithm only occurs if `α ≥ 1`. -/</span></span>
+<span class="ln" id="L373"><a id="p34Log_cases"></a><a class="no" href="#L373">373</a><span class="lk">theorem</span> p34Log_cases {a : ℝ} (ha : -1 &lt; a) :</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    p34Log a = 0 ∨ (a : ℂ) = 0 ∨ 1 ≤ (a : ℂ).re := <span class="lk">by</span></span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  by_cases h : p34Rho a = -1</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  · <span class="lk">refine</span> Or.inr (Or.inr ?_)</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">rw</span> [ofReal_re]</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    <span class="lk">rw</span> [p34Rho, ← exp_pi_mul_I, exp_eq_exp_iff_exists_int] at h</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    <span class="lk">obtain</span> ⟨m, hm⟩ := h</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    <span class="lk">have</span> h1 : (π : ℂ) * I ≠ 0 := mul_ne_zero (ofReal_ne_zero.2 Real.pi_ne_zero) I_ne_zero</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    <span class="lk">have</span> h2 : (a : ℂ) = 1 + 2 * m := <span class="lk">by</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      <span class="lk">refine</span> mul_left_cancel₀ h1 ?_</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>      linear_combination hm</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">have</span> h3 : a = 1 + 2 * m := <span class="lk">by</span> exact_mod_cast h2</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    <span class="lk">have</span> h4 : (0 : ℤ) ≤ m := <span class="lk">by</span></span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>      <span class="lk">have</span> : (-1 : ℝ) &lt; m := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>      <span class="lk">have</span> : (-1 : ℤ) &lt; m := <span class="lk">by</span> exact_mod_cast this</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>      omega</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">have</span> h5 : (0 : ℝ) ≤ m := <span class="lk">by</span> exact_mod_cast h4</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    linarith</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  · <span class="lk">exact</span> Or.inl (<span class="lk">by</span> <span class="lk">rw</span> [p34Log, ite_eq_right h])</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a><span class="lc">/-! ### The product of the jump matrices -/</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a></span>
+<span class="ln" id="L395"><a id="p34_monodromy"></a><a class="no" href="#L395">395</a><span class="lk">theorem</span> p34_monodromy : p34Jump α b 1 * p34Jump α b 2 * p34Jump α b 3 * p34Jump α b 0 =</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    !![(p34Rho α)⁻¹, b * p34Rho α - 1; 0, p34Rho α] := <span class="lk">by</span></span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  <span class="lk">have</span> := p34Rho_ne_zero (α := α)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  ext i j</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [p34Jump] &lt;;&gt; field_simp &lt;;&gt; ring</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a></span>
+<span class="ln" id="L401"><a id="p34_monodromy_trace"></a><a class="no" href="#L401">401</a><span class="lk">theorem</span> p34_monodromy_trace :</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    (p34Jump α b 1 * p34Jump α b 2 * p34Jump α b 3 * p34Jump α b 0).trace =</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>      2 * Complex.cos (π * α) := <span class="lk">by</span></span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  <span class="lk">rw</span> [p34_monodromy, Complex.two_cos, p34Rho, ← exp_neg, Matrix.trace_fin_two_of, add_comm]</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  congr 2; ring</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a><span class="lc">/-! ### The right factor -/</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a></span>
+<span class="ln" id="L409"><a id="p34Gauge_diag"></a><a class="no" href="#L409">409</a><span class="lk">theorem</span> p34Gauge_diag (s ζ : ℂ) : p34Gauge s ζ = airyLeft ζ *</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    Matrix.diagonal <span class="lk">fun</span> i ↦ exp ((![-p34Phase s ζ, p34Phase s ζ] : Fin 2 → ℂ) i) := <span class="lk">by</span></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">rw</span> [p34Gauge]</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  congr 1</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  ext i j</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a></span>
+<span class="ln" id="L416"><a id="det_p34Gauge"></a><a class="no" href="#L416">416</a><span class="lk">theorem</span> det_p34Gauge {ζ : ℂ} (h : ζ ≠ 0) : (p34Gauge s ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">rw</span> [p34Gauge, Matrix.det_mul, det_airyLeft h, Matrix.det_fin_two_of, ← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a></span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a><span class="lc">/-- The right factor in terms of `x = ζ ^ (1/4)`. -/</span></span>
+<span class="ln" id="L420"><a id="p34G"></a><a class="no" href="#L420">420</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34G (s x : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  !![(Real.sqrt 2 : ℂ)⁻¹ * x⁻¹ * exp (-(2 / 3 * x ^ 6 + s * x ^ 2)),</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    (Real.sqrt 2 : ℂ)⁻¹ * (I * x⁻¹) * exp (2 / 3 * x ^ 6 + s * x ^ 2);</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    (Real.sqrt 2 : ℂ)⁻¹ * (I * x) * exp (-(2 / 3 * x ^ 6 + s * x ^ 2)),</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    (Real.sqrt 2 : ℂ)⁻¹ * x * exp (2 / 3 * x ^ 6 + s * x ^ 2)]</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a></span>
+<span class="ln" id="L426"><a id="p34Phase_eq"></a><a class="no" href="#L426">426</a><span class="lk">theorem</span> p34Phase_eq (s ζ : ℂ) :</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    p34Phase s ζ = 2 / 3 * (ζ ^ (1 / 4 : ℂ)) ^ 6 + s * (ζ ^ (1 / 4 : ℂ)) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  <span class="lk">rw</span> [p34Phase, ← cpow_nat_mul, ← cpow_nat_mul]</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  norm_num</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a></span>
+<span class="ln" id="L431"><a id="p34Gauge_eq"></a><a class="no" href="#L431">431</a><span class="lk">theorem</span> p34Gauge_eq (s ζ : ℂ) : p34Gauge s ζ = p34G s (ζ ^ (1 / 4 : ℂ)) := <span class="lk">by</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  <span class="lk">have</span> h : ζ ^ (-1 / 4 : ℂ) = (ζ ^ (1 / 4 : ℂ))⁻¹ := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_neg]; norm_num</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  <span class="lk">rw</span> [p34Gauge, p34Phase_eq, airyLeft_eq, h, p34G]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  ext i j</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a></span>
+<span class="ln" id="L437"><a id="det_p34G"></a><a class="no" href="#L437">437</a><span class="lk">theorem</span> det_p34G {x : ℂ} (h : x ≠ 0) : (p34G s x).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>  <span class="lk">have</span> e : exp (-(2 / 3 * x ^ 6 + s * x ^ 2)) * exp (2 / 3 * x ^ 6 + s * x ^ 2) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>    <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  <span class="lk">have</span> hx : x⁻¹ * x = 1 := inv_mul_cancel₀ h</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  <span class="lk">rw</span> [p34G, Matrix.det_fin_two_of]</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  linear_combination ((Real.sqrt 2 : ℂ)⁻¹ * (Real.sqrt 2 : ℂ)⁻¹ * (1 - I ^ 2)) * (x⁻¹ * x) * e +</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    ((Real.sqrt 2 : ℂ)⁻¹ * (Real.sqrt 2 : ℂ)⁻¹ * (1 - I ^ 2)) * hx + (1 - I ^ 2) * sqrt_two_inv_sq</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>      - (1 / 2) * I_sq</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a><span class="lc">/-- The matrix of `∂_ζ R = Q R`. -/</span></span>
+<span class="ln" id="L447"><a id="p34Q"></a><a class="no" href="#L447">447</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Q (s ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  !![-(1 / 4) * ζ⁻¹, I + I * s / 2 * ζ⁻¹; -I * ζ - I * s / 2, 1 / 4 * ζ⁻¹]</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a><span class="lc">/-- The matrix of `∂_s R = Q R`. -/</span></span>
+<span class="ln" id="L451"><a id="p34Qs"></a><a class="no" href="#L451">451</a><span class="lk">noncomputable</span> <span class="lk">def</span> p34Qs (ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![0, I; -I * ζ, 0]</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a></span>
+<span class="ln" id="L453"><a id="hasDerivAt_p34G"></a><a class="no" href="#L453">453</a><span class="lk">theorem</span> hasDerivAt_p34G {x : ℂ} (hx : x ≠ 0) :</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>    HasDerivAt (p34G s) ((4 * x ^ 3) • (p34Q s (x ^ 4) * p34G s x)) x := <span class="lk">by</span></span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x ↦ 2 / 3 * x ^ 6 + s * x ^ 2) (4 * x ^ 5 + 2 * s * x) x := <span class="lk">by</span></span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    <span class="lk">refine</span> (((hasDerivAt_pow 6 x).const_mul (2 / 3)).add</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>      ((hasDerivAt_pow 2 x).const_mul s)).congr_deriv ?_</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    push_cast; ring</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>  <span class="lk">have</span> h1' : HasDerivAt (<span class="lk">fun</span> x ↦ -(2 / 3 * x ^ 6 + s * x ^ 2)) (-(4 * x ^ 5 + 2 * s * x)) x :=</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    h1.neg</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  <span class="lk">have</span> h2 := hasDerivAt_inv hx</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  <span class="lk">have</span> h3 := hasDerivAt_id' x</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    <span class="lk">refine</span> ((h2.const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1'.cexp).congr_deriv ?_</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>    <span class="lk">simp</span> only [p34Q, p34G, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>      smul_eq_mul]</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    field_simp</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    ring_nf</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    ring</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>    <span class="lk">refine</span> (((h2.const_mul I).const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1.cexp).congr_deriv ?_</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>    <span class="lk">simp</span> only [p34Q, p34G, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>      smul_eq_mul]</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    field_simp</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>    ring_nf</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    <span class="lk">refine</span> (((h3.const_mul I).const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1'.cexp).congr_deriv ?_</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>    <span class="lk">simp</span> only [p34Q, p34G, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      smul_eq_mul]</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>    field_simp</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>    ring_nf</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>    <span class="lk">refine</span> ((h3.const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1.cexp).congr_deriv ?_</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>    <span class="lk">simp</span> only [p34Q, p34G, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>      smul_eq_mul]</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    field_simp</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>    ring_nf</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    ring</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a></span>
+<span class="ln" id="L498"><a id="hasDerivAt_p34G_param"></a><a class="no" href="#L498">498</a><span class="lk">theorem</span> hasDerivAt_p34G_param {x : ℂ} (hx : x ≠ 0) (s : ℂ) :</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    HasDerivAt (<span class="lk">fun</span> s ↦ p34G s x) (p34Qs (x ^ 4) * p34G s x) s := <span class="lk">by</span></span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> s ↦ 2 / 3 * x ^ 6 + s * x ^ 2) (x ^ 2) s := <span class="lk">by</span></span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    <span class="lk">simpa</span> using ((hasDerivAt_id s).mul_const (x ^ 2)).const_add (2 / 3 * x ^ 6)</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>  <span class="lk">have</span> h1' : HasDerivAt (<span class="lk">fun</span> s ↦ -(2 / 3 * x ^ 6 + s * x ^ 2)) (-x ^ 2) s := h1.neg</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>    <span class="lk">refine</span> (h1'.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * x⁻¹)).congr_deriv ?_</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>    <span class="lk">simp</span> only [p34Qs, p34G, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>    field_simp</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    ring_nf</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>    ring</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>    <span class="lk">refine</span> (h1.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * (I * x⁻¹))).congr_deriv ?_</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>    <span class="lk">simp</span> only [p34Qs, p34G, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>    field_simp</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>    ring_nf</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>    <span class="lk">refine</span> (h1'.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * (I * x))).congr_deriv ?_</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>    <span class="lk">simp</span> only [p34Qs, p34G, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    field_simp</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>    ring_nf</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>    <span class="lk">refine</span> (h1.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * x)).congr_deriv ?_</span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>    <span class="lk">simp</span> only [p34Qs, p34G, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>    field_simp</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>    ring_nf</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>    ring</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a></span>
+<span class="ln" id="L534"><a id="hasDerivAt_p34Gauge"></a><a class="no" href="#L534">534</a><span class="lk">theorem</span> hasDerivAt_p34Gauge {ζ : ℂ} (h : ζ ∈ slitPlane) :</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>    HasDerivAt (p34Gauge s) (p34Q s ζ * p34Gauge s ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>  <span class="lk">have</span> h0 := slitPlane_ne_zero h</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>  <span class="lk">have</span> hx := quarter_ne_zero h0</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>  <span class="lk">have</span> h4 := quarter_pow_four ζ</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ζ : ℂ ↦ ζ ^ (1 / 4 : ℂ)) (ζ ^ (1 / 4 : ℂ) / (4 * ζ)) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>    <span class="lk">refine</span> ((hasDerivAt_id ζ).cpow_const h).congr_deriv ?_</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>    <span class="lk">rw</span> [id, cpow_sub _ _ h0, cpow_one, mul_one]; field_simp</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>  <span class="lk">have</span> h2 := (hasDerivAt_p34G (s := s) hx).scomp ζ h1</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>  <span class="lk">rw</span> [funext (p34Gauge_eq s)]</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>  <span class="lk">refine</span> h2.congr_deriv ?_</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>  <span class="lk">rw</span> [h4, smul_smul]</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>  <span class="lk">have</span> : ζ ^ (1 / 4 : ℂ) / (4 * ζ) * (4 * (ζ ^ (1 / 4 : ℂ)) ^ 3) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>    <span class="lk">rw</span> [div_mul_eq_mul_div, div_eq_one_iff_eq (<span class="lk">by</span> <span class="lk">simpa</span> using h0)]</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>    linear_combination 4 * h4</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>  <span class="lk">rw</span> [this, one_smul]</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a></span>
+<span class="ln" id="L551"><a id="hasDerivAt_p34Gauge_param"></a><a class="no" href="#L551">551</a><span class="lk">theorem</span> hasDerivAt_p34Gauge_param {ζ : ℂ} (h : ζ ≠ 0) (s : ℂ) :</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>    HasDerivAt (<span class="lk">fun</span> s ↦ p34Gauge s ζ) (p34Qs ζ * p34Gauge s ζ) s := <span class="lk">by</span></span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>  <span class="lk">simp</span> only [p34Gauge_eq]</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>  <span class="lk">have</span> := hasDerivAt_p34G_param (quarter_ne_zero h) s</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>  rwa [quarter_pow_four] at this</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a></span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a><span class="lc">/-- Rotation of `x` by a quarter turn is multiplication by the jump on the negative axis. -/</span></span>
+<span class="ln" id="L558"><a id="p34G_rotate"></a><a class="no" href="#L558">558</a><span class="lk">theorem</span> p34G_rotate (x : ℂ) : p34G s (-I * x) = p34G s x * !![0, -1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>  <span class="lk">have</span> e : 2 / 3 * (-I * x) ^ 6 + s * (-I * x) ^ 2 = -(2 / 3 * x ^ 6 + s * x ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>    <span class="lk">have</span> h2 : (-I * x) ^ 2 = -x ^ 2 := <span class="lk">by</span> linear_combination x ^ 2 * I_sq</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>    <span class="lk">rw</span> [<span class="lk">show</span> (-I * x) ^ 6 = ((-I * x) ^ 2) ^ 3 <span class="lk">by</span> ring, h2]; ring</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>  <span class="lk">have</span> h1 : (-I * x)⁻¹ = I * x⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>    <span class="lk">rw</span> [mul_inv, inv_neg, inv_I, neg_neg]</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>  <span class="lk">rw</span> [p34G, p34G, e, h1, neg_neg]</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>  <span class="lk">rw</span> [← Matrix.ext_iff]</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>  <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>    Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>  <span class="lk">refine</span> ⟨⟨<span class="lk">by</span> ring, ?_⟩, ?_, <span class="lk">by</span> ring⟩</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>  · linear_combination ((Real.sqrt 2 : ℂ)⁻¹ * x⁻¹ * exp (-(2 / 3 * x ^ 6 + s * x ^ 2))) * I_sq</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>  · linear_combination (-(Real.sqrt 2 : ℂ)⁻¹ * x * exp (2 / 3 * x ^ 6 + s * x ^ 2)) * I_sq</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a></span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a><span class="lc">/-! ### Uniqueness -/</span></span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a></span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a><span class="lc">/-- **Determinant one and uniqueness**, for all values of the parameters. -/</span></span>
+<span class="ln" id="L575"><a id="p34_admissible"></a><a class="no" href="#L575">575</a><span class="lk">theorem</span> p34_admissible : (p34RHP α b κ c s).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>  <span class="lk">refine</span> .of_localForm (F := p34Local α b κ c) p34_disjoint p34_basePoints</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>    (<span class="lk">fun</span> k _ ↦ det_p34Jump k) (<span class="lk">fun</span> _ ↦ rfl) ?_ (<span class="lk">fun</span> _ ↦ rfl) one_pos (<span class="lk">fun</span> _ h ↦ h)</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>    (.of_forall det_p34Local)</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>  filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>  <span class="lk">exact</span> det_p34Gauge (slitPlane_ne_zero (p34_mem_slitPlane (α := α) (b := b) hζ))</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a></span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a><span class="lc">/-- Every solution has determinant one. -/</span></span>
+<span class="ln" id="L583"><a id="p34_det_eq_one"></a><a class="no" href="#L583">583</a><span class="lk">theorem</span> p34_det_eq_one {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (h : (p34RHP α b κ c s).IsSolution Ψ) :</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>    ∀ ζ ∈ (p34RHP α b κ c s).contourᶜ, (Ψ ζ).det = 1 := p34_admissible.det_eq_one h</span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a></span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a><span class="lc">/-- The problem has at most one solution. -/</span></span>
+<span class="ln" id="L587"><a id="p34_unique"></a><a class="no" href="#L587">587</a><span class="lk">theorem</span> p34_unique {Ψ Ψ' : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (h : (p34RHP α b κ c s).IsSolution Ψ)</span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>    (h' : (p34RHP α b κ c s).IsSolution Ψ') : ∀ ζ ∈ (p34RHP α b κ c s).contourᶜ, Ψ ζ = Ψ' ζ :=</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>  p34_admissible.unique h h'</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a></span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a><span class="lc">/-! ### The conditions for the Lax pair -/</span></span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a></span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a><span class="lc">/-- On the strip around a ray other than the negative axis, a multiple of the phase tends to minus</span></span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a><span class="lc">infinity if the leading term does. -/</span></span>
+<span class="ln" id="L595"><a id="p34_phase_re_le"></a><a class="no" href="#L595">595</a><span class="lk">theorem</span> p34_phase_re_le {γ : Ray} (h0 : γ.base = 0) (ρ : ℝ) (hs : γ.dir ∈ slitPlane) (s a : ℂ)</span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>    (ha : (a * (2 / 3 * γ.dir ^ (3 / 2 : ℂ))).re &lt; 0) :</span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier), (a * p34Phase s w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>  <span class="lk">have</span> hl : cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier) ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>  <span class="lk">have</span> hn := (tendsto_norm_cobounded_atTop (E := ℂ)).mono_left hl</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>  <span class="lk">have</span> h1 := Ray.tendsto_cpow_div h0 ρ hs (3 / 2)</span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>  <span class="lk">have</span> h2 := Ray.tendsto_cpow_div h0 ρ hs (1 / 2)</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>  push_cast at h1 h2</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>  <span class="lk">have</span> h3 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ ((‖w‖⁻¹ : ℝ) : ℂ))</span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>      (cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier)) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>    <span class="lk">have</span> := (continuous_ofReal.tendsto 0).comp (tendsto_inv_atTop_zero.comp hn)</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>    <span class="lk">rw</span> [ofReal_zero] at this</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>    <span class="lk">exact</span> this</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>  <span class="lk">have</span> h4 := ((h1.const_mul (2 / 3)).add ((h2.mul h3).const_mul s)).const_mul a</span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>  <span class="lk">rw</span> [mul_zero, mul_zero, add_zero] at h4</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>  <span class="lk">refine</span> eventually_re_le hl (a := 3 / 2) (<span class="lk">by</span> norm_num) (h4.congr' ?_) ha</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>  filter_upwards [hn.eventually_gt_atTop 0] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>  <span class="lk">have</span> e : ‖w‖ ^ (3 / 2 : ℝ) = ‖w‖ ^ (1 / 2 : ℝ) * ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>    <span class="lk">rw</span> [← Real.rpow_add_one hw.ne']; norm_num</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>  <span class="lk">have</span> e1 : ((‖w‖ ^ (1 / 2 : ℝ) : ℝ) : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.rpow_pos_of_pos hw _).ne'</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>  <span class="lk">have</span> e2 : (‖w‖ : ℂ) ≠ 0 := ofReal_ne_zero.2 hw.ne'</span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a>  <span class="lk">simp</span> only [p34Phase, e]</span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>  push_cast at e1 ⊢</span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>  field_simp</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a></span>
+<span class="ln" id="L620"><a id="p34_dir_cpow"></a><a class="no" href="#L620">620</a><span class="lk">private</span> <span class="lk">theorem</span> p34_dir_cpow {θ : ℝ} (hθ : θ ∈ Ioo (-π) π) :</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>    (Ray.ofAngle θ).dir ∈ slitPlane ∧</span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a>      (Ray.ofAngle θ).dir ^ (3 / 2 : ℂ) = exp ((3 / 2 * θ : ℝ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>  <span class="lk">have</span> h1 : arg (exp (θ * I)) = θ := <span class="lk">by</span></span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>    <span class="lk">rw</span> [arg_exp_mul_I, toIocMod_eq_self]</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>    <span class="lk">exact</span> ⟨hθ.1, <span class="lk">by</span> linarith [hθ.2]⟩</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>  <span class="lk">have</span> h2 : log (exp (θ * I)) = θ * I := <span class="lk">by</span></span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>    <span class="lk">rw</span> [log_exp] &lt;;&gt; <span class="lk">simp</span> [hθ.1, hθ.2.le]</span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>  <span class="lk">rw</span> [Ray.dir_ofAngle]</span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>  <span class="lk">refine</span> ⟨mem_slitPlane_iff_arg.2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [h1]; <span class="lk">exact</span> hθ.2.ne, exp_ne_zero _⟩, ?_⟩</span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>  <span class="lk">rw</span> [cpow_def_of_ne_zero (exp_ne_zero _), h2]</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>  congr 1; push_cast; ring</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a></span>
+<span class="ln" id="L633"><a id="p34_gauge_exp"></a><a class="no" href="#L633">633</a><span class="lk">private</span> <span class="lk">theorem</span> p34_gauge_exp {θ : ℝ} (hθ : θ ∈ Ioo (-π) π) (m : ℝ) {J : Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>    (h : ∀ i j, (J - 1) i j ≠ 0 → (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) *</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>      (2 / 3 * exp ((3 / 2 * θ : ℝ) * I))).re &lt; 0)</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>    (h' : ∀ i j, (J⁻¹ - 1) i j ≠ 0 → (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) *</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>      (2 / 3 * exp ((3 / 2 * θ : ℝ) * I))).re &lt; 0) :</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>    RayGauge (Ray.ofAngle θ) (p34Gauge s) J 1 m (p34Gauge s) (p34Gauge s) := <span class="lk">by</span></span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>  <span class="lk">obtain</span> ⟨hsl, hpow⟩ := p34_dir_cpow hθ</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>  <span class="lk">have</span> hs := Ray.eventually_slitPlane (Ray.base_ofAngle θ) 1 hsl</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := isBigO_airyLeft</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>    (l := cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle θ).carrier)) inf_le_left</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a>  <span class="lk">have</span> key : ∀ i j, (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) *</span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a>      (2 / 3 * exp ((3 / 2 * θ : ℝ) * I))).re &lt; 0 →</span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a>      ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle θ).carrier),</span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a>        ((![-p34Phase s w, p34Phase s w] : Fin 2 → ℂ) i -</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>          (![-p34Phase s w, p34Phase s w] : Fin 2 → ℂ) j).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>    intro i j hij</span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>    filter_upwards [p34_phase_re_le (Ray.base_ofAngle θ) 1 hsl s _ (<span class="lk">by</span> rwa [hpow])] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>    <span class="lk">have</span> e : ∀ i : Fin 2, (![-p34Phase s w, p34Phase s w] : Fin 2 → ℂ) i =</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>        (![-1, 1] : Fin 2 → ℂ) i * p34Phase s w := <span class="lk">by</span></span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>      intro i; fin_cases i &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>    <span class="lk">rw</span> [e, e, ← sub_mul]</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>    <span class="lk">exact</span> hw</span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>  <span class="lk">refine</span> .of_exp (P := airyLeft) (φ := <span class="lk">fun</span> i w ↦ (![-p34Phase s w, p34Phase s w] : Fin 2 → ℂ) i)</span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>    (b := 1 / 4) m (p34Gauge_diag s) ?_ h1 h2 ?_ (<span class="lk">fun</span> i j hij ↦ key i j (h i j hij))</span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>    <span class="lk">fun</span> i j hij ↦ key i j (h' i j hij)</span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>  · filter_upwards [hs] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>    <span class="lk">exact</span> ⟨(hasDerivAt_p34Gauge hw).differentiableAt, det_p34Gauge (slitPlane_ne_zero hw)⟩</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>  · filter_upwards [hs] <span class="lk">with</span> w hw using det_airyLeft (slitPlane_ne_zero hw)</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a></span>
+<span class="ln" id="L662"><a id="upper_cases"></a><a class="no" href="#L662">662</a><span class="lk">private</span> <span class="lk">theorem</span> upper_cases {t : ℂ} {i j : Fin 2}</span>
+<span class="ln" id="L663"><a class="no" href="#L663">663</a>    (h : ((!![1, t; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0) : i = 0 ∧ j = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L664"><a class="no" href="#L664">664</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at h ⊢</span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a></span>
+<span class="ln" id="L666"><a id="lower_cases"></a><a class="no" href="#L666">666</a><span class="lk">private</span> <span class="lk">theorem</span> lower_cases {t : ℂ} {i j : Fin 2}</span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a>    (h : ((!![1, 0; t, 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0) : i = 1 ∧ j = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L668"><a class="no" href="#L668">668</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at h ⊢</span>
+<span class="ln" id="L669"><a class="no" href="#L669">669</a></span>
+<span class="ln" id="L670"><a id="p34_gauge_pi"></a><a class="no" href="#L670">670</a><span class="lk">private</span> <span class="lk">theorem</span> p34_gauge_pi (m : ℝ) : ∃ Rr Rl,</span>
+<span class="ln" id="L671"><a class="no" href="#L671">671</a>    RayGauge (Ray.ofAngle π) (p34Gauge s) !![0, -1; 1, 0] 1 m Rr Rl := <span class="lk">by</span></span>
+<span class="ln" id="L672"><a class="no" href="#L672">672</a>  <span class="lk">have</span> hneg : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle π).carrier),</span>
+<span class="ln" id="L673"><a class="no" href="#L673">673</a>      -w ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L674"><a class="no" href="#L674">674</a>    filter_upwards [Ray.eventually_strip (Ray.base_ofAngle π) 1 1] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L675"><a class="no" href="#L675">675</a>    <span class="lk">have</span> h1 := hw.1</span>
+<span class="ln" id="L676"><a class="no" href="#L676">676</a>    <span class="lk">rw</span> [Ray.dir_ofAngle_pi, map_neg, map_one, mul_neg_one] at h1</span>
+<span class="ln" id="L677"><a class="no" href="#L677">677</a>    <span class="lk">exact</span> Or.inl (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L678"><a class="no" href="#L678">678</a>  <span class="lk">set</span> ε := exp ((π / 4 : ℂ) * I) <span class="lk">with</span> hε</span>
+<span class="ln" id="L679"><a class="no" href="#L679">679</a>  <span class="lk">have</span> hε0 : ε ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L680"><a class="no" href="#L680">680</a>  <span class="lk">have</span> hε2 : ε⁻¹ = -I * ε := <span class="lk">by</span></span>
+<span class="ln" id="L681"><a class="no" href="#L681">681</a>    <span class="lk">have</span> : ε * ε = I := <span class="lk">by</span></span>
+<span class="ln" id="L682"><a class="no" href="#L682">682</a>      <span class="lk">rw</span> [hε, ← exp_add, <span class="lk">show</span> (π / 4 : ℂ) * I + π / 4 * I = π / 2 * I <span class="lk">by</span> ring,</span>
+<span class="ln" id="L683"><a class="no" href="#L683">683</a>        exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L684"><a class="no" href="#L684">684</a>    <span class="lk">refine</span> inv_eq_of_mul_eq_one_right ?_</span>
+<span class="ln" id="L685"><a class="no" href="#L685">685</a>    linear_combination (-I) * this - I_sq</span>
+<span class="ln" id="L686"><a class="no" href="#L686">686</a>  <span class="lk">have</span> hd : ∀ {a : ℂ}, a ≠ 0 → ∀ {w : ℂ}, -w ∈ slitPlane →</span>
+<span class="ln" id="L687"><a class="no" href="#L687">687</a>      DifferentiableAt ℂ (<span class="lk">fun</span> w ↦ p34G s (a * (-w) ^ (1 / 4 : ℂ))) w ∧</span>
+<span class="ln" id="L688"><a class="no" href="#L688">688</a>        (p34G s (a * (-w) ^ (1 / 4 : ℂ))).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L689"><a class="no" href="#L689">689</a>    intro a ha w hw</span>
+<span class="ln" id="L690"><a class="no" href="#L690">690</a>    <span class="lk">have</span> h1 : a * (-w) ^ (1 / 4 : ℂ) ≠ 0 := mul_ne_zero ha (quarter_ne_zero (slitPlane_ne_zero hw))</span>
+<span class="ln" id="L691"><a class="no" href="#L691">691</a>    <span class="lk">refine</span> ⟨?_, det_p34G h1⟩</span>
+<span class="ln" id="L692"><a class="no" href="#L692">692</a>    <span class="lk">have</span> h2 : DifferentiableAt ℂ (<span class="lk">fun</span> w : ℂ ↦ a * (-w) ^ (1 / 4 : ℂ)) w :=</span>
+<span class="ln" id="L693"><a class="no" href="#L693">693</a>      (differentiableAt_id.neg.cpow_const hw).const_mul a</span>
+<span class="ln" id="L694"><a class="no" href="#L694">694</a>    <span class="lk">exact</span> DifferentiableAt.comp (g := p34G s) w (hasDerivAt_p34G h1).differentiableAt h2</span>
+<span class="ln" id="L695"><a class="no" href="#L695">695</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> w ↦ p34G s (ε * (-w) ^ (1 / 4 : ℂ)), <span class="lk">fun</span> w ↦ p34G s (ε⁻¹ * (-w) ^ (1 / 4 : ℂ)),</span>
+<span class="ln" id="L696"><a class="no" href="#L696">696</a>    .of_exact m (<span class="lk">by</span> <span class="lk">simp</span> [Matrix.det_fin_two]) ?_ ?_ ?_⟩</span>
+<span class="ln" id="L697"><a class="no" href="#L697">697</a>  · filter_upwards [hneg] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L698"><a class="no" href="#L698">698</a>    <span class="lk">refine</span> ⟨(hd hε0 hw).1, (hd hε0 hw).2, <span class="lk">fun</span> h ↦ ?_⟩</span>
+<span class="ln" id="L699"><a class="no" href="#L699">699</a>    <span class="lk">rw</span> [p34Gauge_eq, neg_cpow_of_im_pos (Ray.mem_right_pi.1 h), ← mul_assoc, hε, ← exp_add]</span>
+<span class="ln" id="L700"><a class="no" href="#L700">700</a>    <span class="lk">rw</span> [<span class="lk">show</span> (π / 4 : ℂ) * I + -(π * (1 / 4) * I) = 0 <span class="lk">by</span> ring, exp_zero, one_mul]</span>
+<span class="ln" id="L701"><a class="no" href="#L701">701</a>  · filter_upwards [hneg] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L702"><a class="no" href="#L702">702</a>    <span class="lk">refine</span> ⟨(hd (inv_ne_zero hε0) hw).1, (hd (inv_ne_zero hε0) hw).2, <span class="lk">fun</span> h ↦ ?_⟩</span>
+<span class="ln" id="L703"><a class="no" href="#L703">703</a>    <span class="lk">have</span> h1 : 0 &lt; (-w).im := <span class="lk">by</span> <span class="lk">rw</span> [neg_im]; <span class="lk">exact</span> neg_pos.2 (Ray.mem_left_pi.1 h)</span>
+<span class="ln" id="L704"><a class="no" href="#L704">704</a>    <span class="lk">have</span> h2 := neg_cpow_of_im_pos h1 (1 / 4)</span>
+<span class="ln" id="L705"><a class="no" href="#L705">705</a>    <span class="lk">rw</span> [neg_neg] at h2</span>
+<span class="ln" id="L706"><a class="no" href="#L706">706</a>    change p34G s _ = _</span>
+<span class="ln" id="L707"><a class="no" href="#L707">707</a>    <span class="lk">rw</span> [p34Gauge_eq, h2, hε, ← exp_neg]</span>
+<span class="ln" id="L708"><a class="no" href="#L708">708</a>    congr 3; ring</span>
+<span class="ln" id="L709"><a class="no" href="#L709">709</a>  · <span class="lk">refine</span> .of_forall <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L710"><a class="no" href="#L710">710</a>    <span class="lk">rw</span> [← p34G_rotate, hε2, mul_assoc]</span>
+<span class="ln" id="L711"><a class="no" href="#L711">711</a></span>
+<span class="ln" id="L712"><a class="no" href="#L712">712</a><span class="lc">/-- The gauge condition on all four rays. -/</span></span>
+<span class="ln" id="L713"><a id="p34_rayGauge"></a><a class="no" href="#L713">713</a><span class="lk">theorem</span> p34_rayGauge (m : ℝ) (k : Fin 4) : ∃ Rr Rl,</span>
+<span class="ln" id="L714"><a class="no" href="#L714">714</a>    RayGauge ((p34JumpData α b).ray k) (p34Gauge s) (p34Jump α b k) 1 m Rr Rl := <span class="lk">by</span></span>
+<span class="ln" id="L715"><a class="no" href="#L715">715</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L716"><a class="no" href="#L716">716</a>  <span class="lk">have</span> h1 : exp ((3 / 2 * (2 * π / 3) : ℝ) * I) = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L717"><a class="no" href="#L717">717</a>    <span class="lk">rw</span> [<span class="lk">show</span> (3 / 2 * (2 * π / 3) : ℝ) = π <span class="lk">by</span> ring, exp_pi_mul_I]</span>
+<span class="ln" id="L718"><a class="no" href="#L718">718</a>  <span class="lk">have</span> h2 : exp ((3 / 2 * -(2 * π / 3) : ℝ) * I) = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L719"><a class="no" href="#L719">719</a>    <span class="lk">rw</span> [<span class="lk">show</span> (3 / 2 * -(2 * π / 3) : ℝ) = -π <span class="lk">by</span> ring, ofReal_neg, neg_mul, exp_neg, exp_pi_mul_I]</span>
+<span class="ln" id="L720"><a class="no" href="#L720">720</a>    norm_num</span>
+<span class="ln" id="L721"><a class="no" href="#L721">721</a>  <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L722"><a class="no" href="#L722">722</a>  | 0 =&gt;</span>
+<span class="ln" id="L723"><a class="no" href="#L723">723</a>    <span class="lk">refine</span> ⟨_, _, p34_gauge_exp (θ := -(2 * π / 3)) (J := !![1, 0; -(p34Rho α)⁻¹, 1])</span>
+<span class="ln" id="L724"><a class="no" href="#L724">724</a>      ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩ m (<span class="lk">fun</span> i j hij ↦ ?_) <span class="lk">fun</span> i j hij ↦ ?_⟩</span>
+<span class="ln" id="L725"><a class="no" href="#L725">725</a>    · <span class="lk">obtain</span> ⟨rfl, rfl⟩ := lower_cases hij</span>
+<span class="ln" id="L726"><a class="no" href="#L726">726</a>      <span class="lk">rw</span> [h2]; norm_num</span>
+<span class="ln" id="L727"><a class="no" href="#L727">727</a>    · <span class="lk">rw</span> [lower_inv] at hij</span>
+<span class="ln" id="L728"><a class="no" href="#L728">728</a>      <span class="lk">obtain</span> ⟨rfl, rfl⟩ := lower_cases hij</span>
+<span class="ln" id="L729"><a class="no" href="#L729">729</a>      <span class="lk">rw</span> [h2]; norm_num</span>
+<span class="ln" id="L730"><a class="no" href="#L730">730</a>  | 1 =&gt;</span>
+<span class="ln" id="L731"><a class="no" href="#L731">731</a>    <span class="lk">refine</span> ⟨_, _, p34_gauge_exp (θ := 0) (J := !![1, b; 0, 1])</span>
+<span class="ln" id="L732"><a class="no" href="#L732">732</a>      ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩ m (<span class="lk">fun</span> i j hij ↦ ?_) <span class="lk">fun</span> i j hij ↦ ?_⟩</span>
+<span class="ln" id="L733"><a class="no" href="#L733">733</a>    · <span class="lk">obtain</span> ⟨rfl, rfl⟩ := upper_cases hij</span>
+<span class="ln" id="L734"><a class="no" href="#L734">734</a>      norm_num</span>
+<span class="ln" id="L735"><a class="no" href="#L735">735</a>    · <span class="lk">rw</span> [upper_inv] at hij</span>
+<span class="ln" id="L736"><a class="no" href="#L736">736</a>      <span class="lk">obtain</span> ⟨rfl, rfl⟩ := upper_cases hij</span>
+<span class="ln" id="L737"><a class="no" href="#L737">737</a>      norm_num</span>
+<span class="ln" id="L738"><a class="no" href="#L738">738</a>  | 2 =&gt;</span>
+<span class="ln" id="L739"><a class="no" href="#L739">739</a>    <span class="lk">refine</span> ⟨_, _, p34_gauge_exp (θ := 2 * π / 3) (J := !![1, 0; -p34Rho α, 1])</span>
+<span class="ln" id="L740"><a class="no" href="#L740">740</a>      ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩ m (<span class="lk">fun</span> i j hij ↦ ?_) <span class="lk">fun</span> i j hij ↦ ?_⟩</span>
+<span class="ln" id="L741"><a class="no" href="#L741">741</a>    · <span class="lk">obtain</span> ⟨rfl, rfl⟩ := lower_cases hij</span>
+<span class="ln" id="L742"><a class="no" href="#L742">742</a>      <span class="lk">rw</span> [h1]; norm_num</span>
+<span class="ln" id="L743"><a class="no" href="#L743">743</a>    · <span class="lk">rw</span> [lower_inv] at hij</span>
+<span class="ln" id="L744"><a class="no" href="#L744">744</a>      <span class="lk">obtain</span> ⟨rfl, rfl⟩ := lower_cases hij</span>
+<span class="ln" id="L745"><a class="no" href="#L745">745</a>      <span class="lk">rw</span> [h1]; norm_num</span>
+<span class="ln" id="L746"><a class="no" href="#L746">746</a>  | 3 =&gt; <span class="lk">exact</span> p34_gauge_pi m</span>
+<span class="ln" id="L747"><a class="no" href="#L747">747</a></span>
+<span class="ln" id="L748"><a id="p34Gauge_continuousAt"></a><a class="no" href="#L748">748</a><span class="lk">theorem</span> p34Gauge_continuousAt (s : ℂ) {ζ : ℂ} (h : ζ ∈ slitPlane) :</span>
+<span class="ln" id="L749"><a class="no" href="#L749">749</a>    ContinuousAt (<span class="lk">fun</span> p : ℂ × ℂ ↦ p34Gauge p.1 p.2) (s, ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L750"><a class="no" href="#L750">750</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> p : ℂ × ℂ ↦ p.2 ^ (1 / 4 : ℂ)) (s, ζ) :=</span>
+<span class="ln" id="L751"><a class="no" href="#L751">751</a>    ContinuousAt.comp (f := Prod.snd) (continuousAt_cpow_const h) continuousAt_snd</span>
+<span class="ln" id="L752"><a class="no" href="#L752">752</a>  <span class="lk">have</span> h0 : (s, ζ).2 ^ (1 / 4 : ℂ) ≠ 0 := quarter_ne_zero (slitPlane_ne_zero h)</span>
+<span class="ln" id="L753"><a class="no" href="#L753">753</a>  <span class="lk">simp</span> only [p34Gauge_eq]</span>
+<span class="ln" id="L754"><a class="no" href="#L754">754</a>  <span class="lk">refine</span> continuousAt_pi.2 <span class="lk">fun</span> i ↦ continuousAt_pi.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L755"><a class="no" href="#L755">755</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [p34G, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L756"><a class="no" href="#L756">756</a>    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one, Fin.zero_eta,</span>
+<span class="ln" id="L757"><a class="no" href="#L757">757</a>    Fin.mk_one] &lt;;&gt; fun_prop (disch := <span class="lk">exact</span> h0)</span>
+<span class="ln" id="L758"><a class="no" href="#L758">758</a></span>
+<span class="ln" id="L759"><a class="no" href="#L759">759</a><span class="lc">/-- The conditions for the Lax pair, on any open set of parameters `s`. -/</span></span>
+<span class="ln" id="L760"><a id="p34_isLaxProblem"></a><a class="no" href="#L760">760</a><span class="lk">theorem</span> p34_isLaxProblem {U : Set ℂ} (hU : IsOpen U) :</span>
+<span class="ln" id="L761"><a class="no" href="#L761">761</a>    IsLaxProblem (p34RHP α b κ c) (p34JumpData α b) (p34Jump α b) U p34Q <span class="lk">fun</span> _ ↦ p34Qs := <span class="lk">by</span></span>
+<span class="ln" id="L762"><a class="no" href="#L762">762</a>  <span class="lk">have</span> hoff : ∀ᶠ ζ <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (p34JumpData α b).contourᶜ, ζ ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L763"><a class="no" href="#L763">763</a>    filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> ζ hζ using p34_mem_slitPlane hζ</span>
+<span class="ln" id="L764"><a class="no" href="#L764">764</a>  <span class="lk">refine</span> ⟨hU, <span class="lk">fun</span> _ ↦ rfl, <span class="lk">fun</span> _ _ ↦ p34_admissible, .of_const (<span class="lk">fun</span> _ _ ↦ rfl) det_p34Jump,</span>
+<span class="ln" id="L765"><a class="no" href="#L765">765</a>    <span class="lk">fun</span> _ _ ↦ rfl, <span class="lk">fun</span> _ _ ↦ rfl, JumpData.separated_of_base_zero (<span class="lk">fun</span> _ ↦ rfl) p34_disjoint 1,</span>
+<span class="ln" id="L766"><a class="no" href="#L766">766</a>    <span class="lk">fun</span> s _ N k ↦ p34_rayGauge N k, ?_, ?_, ?_, ?_, <span class="lk">fun</span> s₀ _ ↦ ?_⟩</span>
+<span class="ln" id="L767"><a class="no" href="#L767">767</a>  · filter_upwards [hoff] <span class="lk">with</span> ζ hζ s _ using det_p34Gauge (slitPlane_ne_zero hζ)</span>
+<span class="ln" id="L768"><a class="no" href="#L768">768</a>  · filter_upwards [hoff] <span class="lk">with</span> ζ hζ s _ using hasDerivAt_p34Gauge hζ</span>
+<span class="ln" id="L769"><a class="no" href="#L769">769</a>  · filter_upwards [hoff] <span class="lk">with</span> ζ hζ s _ using hasDerivAt_p34Gauge_param (slitPlane_ne_zero hζ) s</span>
+<span class="ln" id="L770"><a class="no" href="#L770">770</a>  · filter_upwards [hoff] <span class="lk">with</span> ζ hζ s _ using p34Gauge_continuousAt s hζ</span>
+<span class="ln" id="L771"><a class="no" href="#L771">771</a>  · <span class="lk">obtain</span> ⟨h1, h2⟩ := isBigO_airyLeft</span>
+<span class="ln" id="L772"><a class="no" href="#L772">772</a>      (l := cobounded ℂ ⊓ 𝓟 (p34JumpData α b).contourᶜ) inf_le_left</span>
+<span class="ln" id="L773"><a class="no" href="#L773">773</a>    <span class="lk">refine</span> exists_ratio_bound (P := airyLeft)</span>
+<span class="ln" id="L774"><a class="no" href="#L774">774</a>      (φ := <span class="lk">fun</span> i s ζ ↦ (![-p34Phase s ζ, p34Phase s ζ] : Fin 2 → ℂ) i) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L775"><a class="no" href="#L775">775</a>      p34Gauge_diag h1 h2 <span class="lk">fun</span> r ↦ ⟨|r| ^ (1 / 2 : ℝ), ?_⟩</span>
+<span class="ln" id="L776"><a class="no" href="#L776">776</a>    filter_upwards [ball_mem_nhds s₀ one_pos] <span class="lk">with</span> s hs i z hz</span>
+<span class="ln" id="L777"><a class="no" href="#L777">777</a>    <span class="lk">have</span> h3 : ‖p34Phase s z - p34Phase s₀ z‖ ≤ |r| ^ (1 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L778"><a class="no" href="#L778">778</a>      <span class="lk">have</span> e : p34Phase s z - p34Phase s₀ z = (s - s₀) * z ^ ((1 / 2 : ℝ) : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L779"><a class="no" href="#L779">779</a>        <span class="lk">rw</span> [p34Phase, p34Phase]; push_cast; ring</span>
+<span class="ln" id="L780"><a class="no" href="#L780">780</a>      <span class="lk">rw</span> [e, norm_mul, norm_cpow_real, ← one_mul (|r| ^ _)]</span>
+<span class="ln" id="L781"><a class="no" href="#L781">781</a>      gcongr</span>
+<span class="ln" id="L782"><a class="no" href="#L782">782</a>      · <span class="lk">rw</span> [← dist_eq_norm]; <span class="lk">exact</span> (mem_ball.1 hs).le</span>
+<span class="ln" id="L783"><a class="no" href="#L783">783</a>      · <span class="lk">exact</span> hz.trans (le_abs_self r)</span>
+<span class="ln" id="L784"><a class="no" href="#L784">784</a>    fin_cases i</span>
+<span class="ln" id="L785"><a class="no" href="#L785">785</a>    · change ‖-p34Phase s z - -p34Phase s₀ z‖ ≤ _</span>
+<span class="ln" id="L786"><a class="no" href="#L786">786</a>      <span class="lk">rw</span> [neg_sub_neg, norm_sub_rev]; <span class="lk">exact</span> h3</span>
+<span class="ln" id="L787"><a class="no" href="#L787">787</a>    · <span class="lk">exact</span> h3</span>
+<span class="ln" id="L788"><a class="no" href="#L788">788</a></span>
+<span class="ln" id="L789"><a class="no" href="#L789">789</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

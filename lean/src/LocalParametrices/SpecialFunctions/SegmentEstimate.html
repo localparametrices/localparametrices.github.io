@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/SegmentEstimate.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/SegmentEstimate.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/SegmentEstimate.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.TailEstimate</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.Deriv.MeanValue</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Backward estimates for growing modes on a segment</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `norm_le_of_segment`: a solution of `f' = e f + g` with `0 ≤ re e` is bounded by its value at the</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">  end of the segment and the integral of the bound of `g`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `norm_sub_le_of_segment`: the estimate for a system of such equations with a small coupling. Known</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  values at the end of the segment give the values at the beginning.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">-/</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">open</span> Set</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a id="norm_le_of_segment"></a><a class="no" href="#L21">21</a><span class="lk">theorem</span> norm_le_of_segment {f g e E : ℝ → ℂ} {B B' : ℝ → ℝ} {R S : ℝ}</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>    (hf : ∀ r ∈ Icc 0 R, HasDerivAt f (e r * f r + g r) r)</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>    (hE : ∀ r ∈ Icc 0 R, HasDerivAt E (e r) r) (he : ∀ r ∈ Icc 0 R, 0 ≤ (e r).re)</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a>    (hB : ∀ r ∈ Icc 0 R, HasDerivAt B (B' r) r) (hg : ∀ r ∈ Icc 0 R, ‖g r‖ ≤ -B' r * S)</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>    {r₀ : ℝ} (h₀ : r₀ ∈ Icc 0 R) : ‖f r₀‖ ≤ ‖f R‖ + (B r₀ - B R) * S := <span class="lk">by</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>  <span class="lk">have</span> hsub : Icc r₀ R ⊆ Icc 0 R := Icc_subset_Icc_left h₀.1</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  <span class="lk">have</span> hre : ∀ r ∈ Icc 0 R, HasDerivAt (<span class="lk">fun</span> r ↦ (E r).re) (e r).re r := <span class="lk">fun</span> r hr ↦</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>    Complex.reCLM.hasFDerivAt.comp_hasDerivAt r (hE r hr)</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  <span class="lk">have</span> hmono : MonotoneOn (<span class="lk">fun</span> r ↦ (E r).re) (Icc 0 R) := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>    <span class="lk">refine</span> monotoneOn_of_deriv_nonneg (convex_Icc 0 R)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>      (<span class="lk">fun</span> r hr ↦ (hre r hr).continuousAt.continuousWithinAt)</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>      (<span class="lk">fun</span> r hr ↦ (hre r (interior_subset hr)).differentiableAt.differentiableWithinAt) ?_</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    intro r hr</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    <span class="lk">rw</span> [(hre r (interior_subset hr)).deriv]; <span class="lk">exact</span> he r (interior_subset hr)</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">set</span> Y : ℝ → ℂ := <span class="lk">fun</span> r ↦ f r * Complex.exp (E r₀ - E r)</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">have</span> hY : ∀ r ∈ Icc r₀ R, HasDerivAt Y (g r * Complex.exp (E r₀ - E r)) r := <span class="lk">fun</span> r hr ↦ <span class="lk">by</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    <span class="lk">refine</span> ((hf r (hsub hr)).mul ((hE r (hsub hr)).const_sub (E r₀)).cexp).congr_deriv ?_</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    ring</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">have</span> hn : ∀ r ∈ Icc r₀ R, ‖Complex.exp (E r₀ - E r)‖ ≤ 1 := <span class="lk">fun</span> r hr ↦ <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">rw</span> [Complex.norm_exp, Real.exp_le_one_iff, Complex.sub_re, sub_nonpos]</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    <span class="lk">exact</span> hmono h₀ (hsub hr) hr.1</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">have</span> h1 := image_norm_le_of_norm_deriv_right_le_deriv_boundary' (f := <span class="lk">fun</span> r ↦ Y r - Y r₀)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    (f' := <span class="lk">fun</span> r ↦ g r * Complex.exp (E r₀ - E r)) (B := <span class="lk">fun</span> r ↦ (B r₀ - B r) * S)</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    (B' := <span class="lk">fun</span> r ↦ -B' r * S) (a := r₀) (b := R)</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    (<span class="lk">fun</span> y hy ↦ ((hY y hy).sub_const _).continuousAt.continuousWithinAt)</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    (<span class="lk">fun</span> y hy ↦ ((hY y (Ico_subset_Icc_self hy)).sub_const _).hasDerivWithinAt) (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    (<span class="lk">fun</span> y hy ↦ (((hB y (hsub hy)).const_sub _).mul_const S).continuousAt.continuousWithinAt)</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    (<span class="lk">fun</span> y hy ↦ (((hB y (hsub (Ico_subset_Icc_self hy))).const_sub _).mul_const</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      S).hasDerivWithinAt)</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    (<span class="lk">fun</span> y hy ↦ <span class="lk">by</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      <span class="lk">have</span> hy' := Ico_subset_Icc_self hy</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      <span class="lk">exact</span> (mul_le_of_le_one_right (norm_nonneg _) (hn y hy')).trans (hg y (hsub hy')))</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    (⟨h₀.2, le_rfl⟩ : R ∈ Icc r₀ R)</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  <span class="lk">have</span> h2 : Y r₀ = f r₀ := <span class="lk">by</span> <span class="lk">simp</span> [Y]</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">have</span> h3 : ‖Y R‖ ≤ ‖f R‖ := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    <span class="lk">rw</span> [norm_mul]; <span class="lk">exact</span> mul_le_of_le_one_right (norm_nonneg _) (hn R ⟨h₀.2, le_rfl⟩)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">have</span> h4 := norm_sub_le (Y R) (Y R - Y r₀)</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">rw</span> [sub_sub_cancel, h2] at h4</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">rw</span> [h2] at h1</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  linarith</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a><span class="lc">/-- **The estimate for a system.** -/</span></span>
+<span class="ln" id="L64"><a id="norm_sub_le_of_segment"></a><a class="no" href="#L64">64</a><span class="lk">theorem</span> norm_sub_le_of_segment {κ : Type*} [Finite κ] {f g e E : κ → ℝ → ℂ} {B B' : ℝ → ℝ}</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    {R : ℝ} (hR : 0 ≤ R) (hf : ∀ k, ∀ r ∈ Icc 0 R, HasDerivAt (f k) (e k r * f k r + g k r) r)</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    (hE : ∀ k, ∀ r ∈ Icc 0 R, HasDerivAt (E k) (e k r) r)</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    (he : ∀ k, ∀ r ∈ Icc 0 R, 0 ≤ (e k r).re)</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    (hB : ∀ r ∈ Icc 0 R, HasDerivAt B (B' r) r) (hB' : ∀ r ∈ Icc 0 R, B' r ≤ 0)</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    (hg : ∀ r ∈ Icc 0 R, ∀ S, (∀ k, ‖f k r‖ ≤ S) → ∀ k, ‖g k r‖ ≤ -B' r * S)</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    (hB1 : B 0 - B R ≤ 1 / 2) {v : κ → ℂ} (hv : ∀ k r, e k r * v k = 0) {V δ : ℝ}</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    (hV : ∀ k, ‖v k‖ ≤ V) (hδ : ∀ k, ‖f k R - v k‖ ≤ δ) (k : κ) :</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    ‖f k 0 - v k‖ ≤ δ + 2 * (V + δ) * (B 0 - B R) := <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">have</span> := Fintype.ofFinite κ</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">have</span> h0 : (0 : ℝ) ∈ Icc 0 R := ⟨le_rfl, hR⟩</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">have</span> hanti : AntitoneOn B (Icc 0 R) := <span class="lk">by</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">refine</span> antitoneOn_of_deriv_nonpos (convex_Icc 0 R)</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      (<span class="lk">fun</span> r hr ↦ (hB r hr).continuousAt.continuousWithinAt)</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      (<span class="lk">fun</span> r hr ↦ (hB r (interior_subset hr)).differentiableAt.differentiableWithinAt) <span class="lk">fun</span> r hr ↦ ?_</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">rw</span> [(hB r (interior_subset hr)).deriv]; <span class="lk">exact</span> hB' r (interior_subset hr)</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">have</span> hc : ContinuousOn (<span class="lk">fun</span> r k ↦ f k r) (Icc 0 R) := continuousOn_pi.2 <span class="lk">fun</span> k r hr ↦</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    (hf k r hr).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">obtain</span> ⟨r₁, hr₁, hmax⟩ := isCompact_Icc.exists_isMaxOn ⟨0, h0⟩ hc.norm</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">set</span> S := ‖<span class="lk">fun</span> k ↦ f k r₁‖</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">have</span> hS : ∀ r ∈ Icc 0 R, ∀ k, ‖f k r‖ ≤ S := <span class="lk">fun</span> r hr k ↦</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    (norm_le_pi_norm (<span class="lk">fun</span> k ↦ f k r) k).trans (hmax hr)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> hS0 : 0 ≤ S := norm_nonneg _</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> hend : ∀ k, ‖f k R‖ ≤ V + δ := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">have</span> h1 := norm_add_le (f k R - v k) (v k)</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">rw</span> [sub_add_cancel] at h1</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    linarith [hV k, hδ k]</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">have</span> h1 : S ≤ V + δ + 1 / 2 * S := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> h2 : 0 ≤ V + δ := (norm_nonneg _).trans (hend k)</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">refine</span> (pi_norm_le_iff_of_nonneg (<span class="lk">by</span> positivity)).2 <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    <span class="lk">refine</span> (norm_le_of_segment (hf k) (hE k) (he k) hB (<span class="lk">fun</span> r hr ↦ hg r hr S (hS r hr) k)</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>      hr₁).trans ?_</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">have</span> h3 := hanti h0 hr₁ hr₁.1</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    <span class="lk">have</span> h4 := mul_le_mul_of_nonneg_right (<span class="lk">by</span> linarith : B r₁ - B R ≤ 1 / 2) hS0</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    linarith [hend k]</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> h5 := norm_le_of_segment (f := <span class="lk">fun</span> r ↦ f k r - v k) (g := g k) (S := S) (e := e k)</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    (<span class="lk">fun</span> r hr ↦ ((hf k r hr).sub_const _).congr_deriv (<span class="lk">by</span> linear_combination hv k r)) (hE k) (he k)</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    hB (<span class="lk">fun</span> r hr ↦ hg r hr S (hS r hr) k) h0</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">have</span> h6 : (B 0 - B R) * S ≤ (B 0 - B R) * (2 * (V + δ)) :=</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    mul_le_mul_of_nonneg_left (<span class="lk">by</span> linarith) (sub_nonneg.2 (hanti h0 ⟨hR, le_rfl⟩ hR))</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  linarith [hδ k]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

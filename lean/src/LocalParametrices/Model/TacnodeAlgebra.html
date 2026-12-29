@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/TacnodeAlgebra.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/TacnodeAlgebra.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/TacnodeAlgebra.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.TacnodeLax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Matrix identities for the tacnode problem</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The algebra which leads from the coefficients of the Lax pair of the tacnode problem to Painlevé II.</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Here `c, c', d, d'` are `-i` times the entries `(1, 3)`, `(2, 4)`, `(1, 4)`, `(2, 3)` of the first</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">coefficient `Ψ₁` at infinity.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `tacUmat`: the matrix of the equation in `ζ`. `tacMmat`: the matrix `Ψ₁`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `tac_algebra`: the relation of the order `ζ⁻¹` determines `Ψ₁` up to `c, c', d, d', X, Y` and</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  four entries which play no role.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `tacZ_entries`, `tacZ_diag`, `tacZ_lower`: the entries of the compatibility condition.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `tac_trace_algebra`: the trace identities determine `c` and `c'`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### The explicit matrices -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">section</span> Explicit</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">variable</span> (r₁ r₂ : ℝ) (s₁ s₂ τ c c' d d' X Y : ℂ)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- The matrix `U₀` in terms of `c, c', d, d', X, Y`. -/</span></span>
+<span class="ln" id="L33"><a id="tacUmat"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacUmat : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  !![(r₁ ^ 2 + r₂ ^ 2) / 2 * τ - r₁ * c, r₂ * d, I * r₁, 0;</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    -(r₁ * d'), r₂ * c' - (r₁ ^ 2 + r₂ ^ 2) / 2 * τ, 0, I * r₂;</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    I * (r₁ * c ^ 2 - r₂ * d * d' - 2 * s₁),</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>      -(I * ((r₁ * c' + r₂ * c) * d - (r₁ ^ 2 + r₂ ^ 2) / r₂ * X)),</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>      (r₁ ^ 2 + r₂ ^ 2) / 2 * τ + r₁ * c, r₁ * d;</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    -(I * ((r₁ * c' + r₂ * c) * d' - (r₁ ^ 2 + r₂ ^ 2) / r₁ * Y)),</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>      I * (r₂ * c' ^ 2 - r₁ * d * d' - 2 * s₂), -(r₂ * d'),</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>      -(r₂ * c') - (r₁ ^ 2 + r₂ ^ 2) / 2 * τ]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">/-- The `(3, 2)` entry of `Ψ₁`. -/</span></span>
+<span class="ln" id="L44"><a id="tacE₃₂"></a><a class="no" href="#L44">44</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacE₃₂ : ℂ :=</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  -(I / r₂ * (-(X * (r₁ * c + r₂ * c')) + X * τ * (r₁ ^ 2 - r₂ ^ 2) +</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    r₂ * (c * c' * d + r₂ * τ * c * d - r₁ * τ * c' * d + d ^ 2 * d' - 2 * r₁ * r₂ * τ ^ 2 * d) +</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    2 * d * r₂ * (r₁ * s₂ + r₂ * s₁) / (r₁ ^ 2 + r₂ ^ 2)))</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a><span class="lc">/-- The `(4, 1)` entry of `Ψ₁`. -/</span></span>
+<span class="ln" id="L50"><a id="tacE₄₁"></a><a class="no" href="#L50">50</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacE₄₁ : ℂ :=</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  I / r₁ * (Y * (r₁ * c + r₂ * c') + Y * τ * (r₁ ^ 2 - r₂ ^ 2) -</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    r₁ * (c * c' * d' - r₂ * τ * c * d' + r₁ * τ * c' * d' + d * d' ^ 2 -</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      2 * r₁ * r₂ * τ ^ 2 * d') -</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    2 * d' * r₁ * (r₁ * s₂ + r₂ * s₁) / (r₁ ^ 2 + r₂ ^ 2))</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a><span class="lc">/-- The matrix `Ψ₁` in terms of `c, c', d, d', X, Y` and the entries `a, b, e, f` which do not</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a><span class="lc">matter for the Lax pair. -/</span></span>
+<span class="ln" id="L58"><a id="tacMmat"></a><a class="no" href="#L58">58</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacMmat (a b e f : ℂ) : Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  !![a, (c' + r₂ * τ) * d - r₁ / r₂ * X, I * c, I * d;</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    -((c + r₁ * τ) * d' - r₂ / r₁ * Y), b, I * d', I * c';</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    e, tacE₃₂ r₁ r₂ s₁ s₂ τ c c' d d' X, a + c ^ 2 - r₂ / r₁ * d * d' - s₁ / r₁,</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      (c - r₁ * τ) * d - X;</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    tacE₄₁ r₁ r₂ s₁ s₂ τ c c' d d' Y, f, -((c' - r₂ * τ) * d' - Y),</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      b - c' ^ 2 + r₁ / r₂ * d * d' + s₂ / r₂]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lk">end</span> Explicit</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a><span class="lk">section</span> Algebra</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lk">variable</span> {r₁ r₂ : ℝ} {s₁ s₂ τ c c' d d' X Y : ℂ}</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a><span class="lc">/-- `ring`, using `I² = -1`. -/</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>local macro "ring_I" : tactic =&gt; `(tactic| first</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  | ring1</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  | (ring_nf; <span class="lk">simp</span> only [I_sq, I_pow_three, I_pow_four]; ring1))</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a><span class="lc">/-- The algebra behind `IsTacFamily.coeff_one_eq`. -/</span></span>
+<span class="ln" id="L79"><a id="tac_algebra"></a><a class="no" href="#L79">79</a><span class="lk">theorem</span> tac_algebra (h₁ : r₁ ≠ 0) (h₂ : r₂ ≠ 0) {M K L A : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    (hL : L = tacL r₁ r₂) (hA : A = tacQ₀ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) / 2 * τ))</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    (h : tacQ₁ s₁ s₂ + M * A + (K * L - L * K) - (A + (M * L - L * M)) * M = 0)</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    (hc : M 0 2 = I * c) (hc' : M 1 3 = I * c') (hd : M 0 3 = I * d) (hd' : M 1 2 = I * d')</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    (hX : M 2 3 = (c - r₁ * τ) * d - X) (hY : M 3 2 = -((c' - r₂ * τ) * d' - Y)) :</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    M = tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y (M 0 0) (M 1 1) (M 2 0) (M 3 1) ∧</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>      r₁ * (X * d') = r₂ * (Y * d) := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₁</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₂</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">have</span> k₃ : (r₁ : ℂ) ^ 2 + r₂ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">have</span> : 0 &lt; r₁ ^ 2 + r₂ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    exact_mod_cast this.ne'</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">have</span> H : ∀ i j, (tacQ₁ s₁ s₂ + M * A + (K * L - L * K) - (A + (M * L - L * M)) * M) i j = 0 :=</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">fun</span> i j ↦ <span class="lk">by</span> <span class="lk">rw</span> [h]; rfl</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  subst hL hA</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> e02 : </span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>      I * (c ^ 2 * r₁ - d * d' * r₂ + M 0 0 * r₁ - M 2 2 * r₁ - s₁) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">refine</span> Eq.trans ?_ (H 0 2)</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    ring_I</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> e13 : </span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      I * (-(c' ^ 2 * r₂) + d * d' * r₁ + M 1 1 * r₂ - M 3 3 * r₂ + s₂) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">refine</span> Eq.trans ?_ (H 1 3)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    ring_I</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> e03 : </span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      I * (c * d * r₁ - c' * d * r₂ - d * (r₁ ^ 2 + r₂ ^ 2) * τ + M 0 1 * r₂ -</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>        ((c - r₁ * τ) * d - X) * r₁) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    <span class="lk">refine</span> Eq.trans ?_ (H 0 3)</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    ring_I</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">have</span> e12 : </span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      I * (c * d' * r₁ - c' * d' * r₂ + d' * (r₁ ^ 2 + r₂ ^ 2) * τ + M 1 0 * r₁ +</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>        ((c' - r₂ * τ) * d' - Y) * r₂) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">refine</span> Eq.trans ?_ (H 1 2)</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    ring_I</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> e01 : </span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>      c * M 0 1 * r₁ - d * M 1 1 * r₂ + d * s₂ - M 0 1 * (r₁ ^ 2 + r₂ ^ 2) * τ - I * M 2 1 * r₁ -</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>        I * K 0 3 * r₂ = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">refine</span> Eq.trans ?_ (H 0 1)</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    ring_I</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> e23 : </span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      -(c' * M 0 1 * r₁) - d * M 0 0 * r₁ + d * M 2 2 * r₁ - d * M 3 3 * r₁ - d * s₁ +</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>        I * M 2 1 * r₂ - ((c - r₁ * τ) * d - X) *</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>          (c * r₁ + c' * r₂ + (r₁ ^ 2 + r₂ ^ 2) * τ) - I * K 0 3 * r₁ = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">refine</span> Eq.trans ?_ (H 2 3)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    ring_I</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> e10 : </span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      -(c' * M 1 0 * r₂) + d' * M 0 0 * r₁ + d' * s₁ + M 1 0 * (r₁ ^ 2 + r₂ ^ 2) * τ -</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>        I * M 3 0 * r₂ + I * K 1 2 * r₁ = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">refine</span> Eq.trans ?_ (H 1 0)</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    ring_I</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> e32 : </span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      c * M 1 0 * r₂ + d' * M 1 1 * r₂ + d' * M 2 2 * r₂ - d' * M 3 3 * r₂ - d' * s₂ +</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>        I * M 3 0 * r₁ - ((c' - r₂ * τ) * d' - Y) *</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>          (c * r₁ + c' * r₂ + (r₁ ^ 2 + r₂ ^ 2) * τ) + I * K 1 2 * r₂ = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">refine</span> Eq.trans ?_ (H 3 2)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    ring_I</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> e00 : </span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      c * M 0 0 * r₁ + c * s₁ - d * M 1 0 * r₂ - I * M 2 0 * r₁ + I * K 0 2 * r₁ - 1 / 4 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">refine</span> Eq.trans ?_ (H 0 0)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    ring_I</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> e22 : </span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      X * d' * r₂ - Y * d * r₁ - c * d * d' * r₂ - c * M 0 0 * r₁ - c * s₁ + c' * d * d' * r₁ -</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>        d' * M 0 1 * r₁ + I * M 2 0 * r₁ - I * K 0 2 * r₁ + 1 / 4 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">refine</span> Eq.trans ?_ (H 2 2)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">simp</span> [tacQ₁, tacQ₀, tacL, Matrix.mul_apply, Fin.sum_univ_four, Matrix.add_mul, Matrix.sub_mul,</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      Matrix.vecMul, dotProduct, hc, hc', hd, hd', hX, hY]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    ring_I</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> m01 : M 0 1 = (c' + r₂ * τ) * d - r₁ / r₂ * X := <span class="lk">by</span></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    field_simp</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    linear_combination (norm := skip) -I * e03</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    ring_I</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">have</span> m10 : M 1 0 = -((c + r₁ * τ) * d' - r₂ / r₁ * Y) := <span class="lk">by</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    field_simp</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    linear_combination (norm := skip) -I * e12</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    ring_I</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> m22 : M 2 2 = M 0 0 + c ^ 2 - r₂ / r₁ * d * d' - s₁ / r₁ := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    field_simp</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    linear_combination (norm := skip) I * e02</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    ring_I</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> m33 : M 3 3 = M 1 1 - c' ^ 2 + r₁ / r₂ * d * d' + s₂ / r₂ := <span class="lk">by</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    field_simp</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    linear_combination (norm := skip) I * e13</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    ring_I</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">have</span> p21 : (r₁ ^ 2 + r₂ ^ 2) * r₂ * M 2 1 = -I * ((r₁ ^ 2 + r₂ ^ 2) *</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      (-(X * (r₁ * c + r₂ * c')) + X * τ * (r₁ ^ 2 - r₂ ^ 2) + r₂ * (c * c' * d + r₂ * τ * c * d -</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>        r₁ * τ * c' * d + d ^ 2 * d' - 2 * r₁ * r₂ * τ ^ 2 * d)) +</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      2 * d * r₂ * (r₁ * s₂ + r₂ * s₁)) := <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    linear_combination (norm := skip) r₂ * (I * r₁ * e01 - I * r₂ * e23) +</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      (-(c * r₁ ^ 2) - c' * r₁ * r₂ + r₁ * (r₁ ^ 2 + r₂ ^ 2) * τ) * e03 - d * r₂ ^ 2 * e02 +</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      d * r₁ * r₂ * e13</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    ring_I</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">have</span> p30 : (r₁ ^ 2 + r₂ ^ 2) * r₁ * M 3 0 = I * ((r₁ ^ 2 + r₂ ^ 2) *</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      (Y * (r₁ * c + r₂ * c') + Y * τ * (r₁ ^ 2 - r₂ ^ 2) - r₁ * (c * c' * d' - r₂ * τ * c * d' +</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>        r₁ * τ * c' * d' + d * d' ^ 2 - 2 * r₁ * r₂ * τ ^ 2 * d')) -</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      2 * d' * r₁ * (r₁ * s₂ + r₂ * s₁)) := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    linear_combination (norm := skip) r₁ * (I * r₂ * e10 - I * r₁ * e32) +</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      (c * r₁ * r₂ + c' * r₂ ^ 2 - r₂ * (r₁ ^ 2 + r₂ ^ 2) * τ) * e12 - d' * r₁ * r₂ * e02 +</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      d' * r₁ ^ 2 * e13</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    ring_I</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">have</span> m21 : M 2 1 = tacE₃₂ r₁ r₂ s₁ s₂ τ c c' d d' X := <span class="lk">by</span></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">refine</span> mul_left_cancel₀ (mul_ne_zero k₃ k₂) (p21.trans ?_)</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">rw</span> [tacE₃₂]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    field_simp</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> m30 : M 3 0 = tacE₄₁ r₁ r₂ s₁ s₂ τ c c' d d' Y := <span class="lk">by</span></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">refine</span> mul_left_cancel₀ (mul_ne_zero k₃ k₁) (p30.trans ?_)</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    <span class="lk">rw</span> [tacE₄₁]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    field_simp</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  constructor</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  · ext i j</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; first</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      | rfl</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      | assumption</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  · <span class="lk">refine</span> mul_left_cancel₀ k₃ ?_</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    linear_combination (norm := skip) r₁ * r₂ * (e00 + e22) - I * d' * r₁ ^ 2 * e03 -</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      I * d * r₂ ^ 2 * e12</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    ring_I</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a><span class="lc">/-- The matrix `U₀ = Q₀ + [Ψ₁, L]`. -/</span></span>
+<span class="ln" id="L214"><a id="tacUmat_eq"></a><a class="no" href="#L214">214</a><span class="lk">theorem</span> tacUmat_eq (h₁ : r₁ ≠ 0) (h₂ : r₂ ≠ 0) (a b e f : ℂ) :</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    tacQ₀ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) / 2 * τ) +</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>      (tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y a b e f * tacL r₁ r₂ -</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>        tacL r₁ r₂ * tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y a b e f) =</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      tacUmat r₁ r₂ s₁ s₂ τ c c' d d' X Y := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₁</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₂</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  ext i j</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    <span class="lk">simp</span> [tacQ₀, tacL, tacMmat, tacUmat] &lt;;&gt; field_simp &lt;;&gt; ring_I</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a><span class="lc">/-- The derivative of `S = 2 (s₁ / r₁ + s₂ / r₂) - (r₁² + r₂²) τ²`. -/</span></span>
+<span class="ln" id="L226"><a id="tacS&#x27;"></a><a class="no" href="#L226">226</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacS' (r₁ r₂ : ℝ) (τ g₁ g₂ g₃ : ℂ) : ℂ :=</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  2 * (g₁ / r₁ + g₂ / r₂) - 2 * (r₁ ^ 2 + r₂ ^ 2) * τ * g₃</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a><span class="lc">/-- `S = 2 (s₁ / r₁ + s₂ / r₂) - (r₁² + r₂²) τ²`. -/</span></span>
+<span class="ln" id="L230"><a id="tacS"></a><a class="no" href="#L230">230</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacS (r₁ r₂ : ℝ) (s₁ s₂ τ : ℂ) : ℂ :=</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  2 * (s₁ / r₁ + s₂ / r₂) - (r₁ ^ 2 + r₂ ^ 2) * τ ^ 2</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a><span class="lc">/-- The logarithmic derivative of the factor</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a><span class="lc">`exp ((r₁⁴ - r₂⁴) / 3 τ³ + 2 (r₂ s₂ - r₁ s₁) τ)`. -/</span></span>
+<span class="ln" id="L235"><a id="tacδ"></a><a class="no" href="#L235">235</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacδ (r₁ r₂ : ℝ) (s₁ s₂ τ g₁ g₂ g₃ : ℂ) : ℂ :=</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  2 * (r₂ * g₂ - r₁ * g₁) * τ + g₃ * ((r₁ ^ 4 - r₂ ^ 4) * τ ^ 2 + 2 * (r₂ * s₂ - r₁ * s₁))</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a><span class="lc">/-- The right-hand side `P + [V₀, U₀]` of the compatibility condition. -/</span></span>
+<span class="ln" id="L239"><a id="tacZ"></a><a class="no" href="#L239">239</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacZ (r₁ r₂ : ℝ) (g₁ g₂ g₃ : ℂ) (M W : Matrix (Fin 4) (Fin 4) ℂ) :</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">let</span> P := tacPL g₁ g₂ ((r₁ ^ 2 + r₂ ^ 2) / 2 * g₃)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">let</span> V := tacP₀ g₁ g₂ + (M * P - P * M)</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  P + (V * W - W * V)</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a><span class="lc">/-- The entries of `P + [V₀, U₀]` which are needed. -/</span></span>
+<span class="ln" id="L247"><a id="tacZ_entries"></a><a class="no" href="#L247">247</a><span class="lk">theorem</span> tacZ_entries (h₁ : r₁ ≠ 0) (h₂ : r₂ ≠ 0) (a b e f g₁ g₂ g₃ : ℂ)</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    {Z : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    (hZ : Z = tacZ r₁ r₂ g₁ g₂ g₃ (tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y a b e f)</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      (tacUmat r₁ r₂ s₁ s₂ τ c c' d d' X Y)) :</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    Z 0 1 = r₂ * (-tacδ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ * d + r₁ * tacS' r₁ r₂ τ g₁ g₂ g₃ * X) ∧</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    Z 1 0 = -(r₁ * (tacδ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ * d' + r₂ * tacS' r₁ r₂ τ g₁ g₂ g₃ * Y)) := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₁</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₂</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">have</span> k₃ : (r₁ : ℂ) ^ 2 + r₂ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    <span class="lk">have</span> : 0 &lt; r₁ ^ 2 + r₂ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    exact_mod_cast this.ne'</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  subst hZ</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  constructor</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  · <span class="lk">simp</span> [tacZ, tacPL, tacP₀, tacMmat, tacUmat, tacE₃₂, tacE₄₁, tacδ, tacS']</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    field_simp</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    ring_I</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  · <span class="lk">simp</span> [tacZ, tacPL, tacP₀, tacMmat, tacUmat, tacE₃₂, tacE₄₁, tacδ, tacS']</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    field_simp</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    ring_I</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a></span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a><span class="lc">/-- The diagonal entries of `P + [V₀, U₀]` which are needed. -/</span></span>
+<span class="ln" id="L269"><a id="tacZ_diag"></a><a class="no" href="#L269">269</a><span class="lk">theorem</span> tacZ_diag (h₁ : r₁ ≠ 0) (h₂ : r₂ ≠ 0) (a b e f g₁ g₂ g₃ : ℂ)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    (hT : r₁ * (X * d') = r₂ * (Y * d)) {Z : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    (hZ : Z = tacZ r₁ r₂ g₁ g₂ g₃ (tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y a b e f)</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>      (tacUmat r₁ r₂ s₁ s₂ τ c c' d d' X Y)) :</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    Z 0 0 = (r₁ ^ 2 + r₂ ^ 2) / 2 * g₃ -</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      (2 * g₁ * s₁ + r₁ * r₂ * tacS' r₁ r₂ τ g₁ g₂ g₃ * (d * d')) ∧</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    Z 1 1 = 2 * g₂ * s₂ + r₁ * r₂ * tacS' r₁ r₂ τ g₁ g₂ g₃ * (d * d') -</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>      (r₁ ^ 2 + r₂ ^ 2) / 2 * g₃ := <span class="lk">by</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₁</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₂</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">have</span> k₃ : (r₁ : ℂ) ^ 2 + r₂ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    <span class="lk">have</span> : 0 &lt; r₁ ^ 2 + r₂ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    exact_mod_cast this.ne'</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  subst hZ</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  constructor</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  · <span class="lk">simp</span> [tacZ, tacPL, tacP₀, tacMmat, tacUmat, tacE₃₂, tacE₄₁, tacS']</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    field_simp</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    linear_combination (norm := skip) (-4 * r₁ ^ 2 * g₃ * (r₁ ^ 2 + r₂ ^ 2)) * hT</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    ring_I</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  · <span class="lk">simp</span> [tacZ, tacPL, tacP₀, tacMmat, tacUmat, tacE₃₂, tacE₄₁, tacS']</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    field_simp</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    linear_combination (norm := skip) (-4 * r₂ ^ 2 * g₃ * (r₁ ^ 2 + r₂ ^ 2)) * hT</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    ring_I</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a><span class="lc">/-- The entries of `P + [V₀, U₀]` which determine the derivatives of `X` and `Y`. -/</span></span>
+<span class="ln" id="L295"><a id="tacZ_lower"></a><a class="no" href="#L295">295</a><span class="lk">theorem</span> tacZ_lower (h₁ : r₁ ≠ 0) (h₂ : r₂ ≠ 0) (a b e f g₁ g₂ g₃ : ℂ)</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    {Z : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    (hZ : Z = tacZ r₁ r₂ g₁ g₂ g₃ (tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y a b e f)</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      (tacUmat r₁ r₂ s₁ s₂ τ c c' d d' X Y)) :</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    r₁ * r₂ * (r₁ ^ 2 + r₂ ^ 2) * (-tacδ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ * X + tacS' r₁ r₂ τ g₁ g₂ g₃ *</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>        (r₁ * r₂ ^ 2 * tacS r₁ r₂ s₁ s₂ τ / (r₁ ^ 2 + r₂ ^ 2) * d + 2 * r₂ * d ^ 2 * d')) =</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>      r₂ * ((r₁ ^ 2 * (Z 1 1 + (r₁ ^ 2 + r₂ ^ 2) / 2 * g₃) + r₂ ^ 2 *</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>        ((r₁ ^ 2 + r₂ ^ 2) / 2 * g₃ - Z 0 0)) * d) +</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>        r₁ * r₂ * (r₁ * c' + r₂ * c) * Z 0 1 - I * r₁ * r₂ ^ 2 * Z 2 1 ∧</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    r₁ * r₂ * (r₁ ^ 2 + r₂ ^ 2) * (tacδ r₁ r₂ s₁ s₂ τ g₁ g₂ g₃ * Y + tacS' r₁ r₂ τ g₁ g₂ g₃ *</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>        (r₁ ^ 2 * r₂ * tacS r₁ r₂ s₁ s₂ τ / (r₁ ^ 2 + r₂ ^ 2) * d' + 2 * r₁ * d * d' ^ 2)) =</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      r₁ * ((r₁ ^ 2 * (Z 1 1 + (r₁ ^ 2 + r₂ ^ 2) / 2 * g₃) + r₂ ^ 2 *</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>        ((r₁ ^ 2 + r₂ ^ 2) / 2 * g₃ - Z 0 0)) * d') -</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>        r₁ * r₂ * (r₁ * c' + r₂ * c) * Z 1 0 - I * r₁ ^ 2 * r₂ * Z 3 0 := <span class="lk">by</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₁</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₂</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> k₃ : (r₁ : ℂ) ^ 2 + r₂ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">have</span> : 0 &lt; r₁ ^ 2 + r₂ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    exact_mod_cast this.ne'</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  subst hZ</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  constructor</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  · <span class="lk">simp</span> [tacZ, tacPL, tacP₀, tacMmat, tacUmat, tacE₃₂, tacE₄₁, tacδ, tacS', tacS]</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    field_simp</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    ring_I</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  · <span class="lk">simp</span> [tacZ, tacPL, tacP₀, tacMmat, tacUmat, tacE₃₂, tacE₄₁, tacδ, tacS', tacS]</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    field_simp</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    ring_I</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a><span class="lc">/-- The two trace identities determine `c` and `c'`. -/</span></span>
+<span class="ln" id="L325"><a id="tac_trace_algebra"></a><a class="no" href="#L325">325</a><span class="lk">theorem</span> tac_trace_algebra (h₁ : r₁ ≠ 0) (h₂ : r₂ ≠ 0) {M L W A B : Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    {a b e f : ℂ} (hM : M = tacMmat r₁ r₂ s₁ s₂ τ c c' d d' X Y a b e f) (hL : L = tacL r₁ r₂)</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    (hW : W = tacUmat r₁ r₂ s₁ s₂ τ c c' d d' X Y)</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    (hA : A = tacQ₀ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) / 2 * τ)) (hB : B = tacQ₁ s₁ s₂)</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    (hT : r₁ * (X * d') = r₂ * (Y * d)) (h2 : (A * B).trace = (M * L).trace)</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    (h4 : (W * W * (W * W)).trace =</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      ((A * A + (L * B + B * L)) * (A * A + (L * B + B * L))).trace +</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      2 * ((L * A + A * L) * (A * B + B * A)).trace -</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>        4 * (M * (L * (L * A + A * L))).trace) :</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    r₁ * c - r₂ * c' = s₁ ^ 2 - s₂ ^ 2 ∧</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    r₁ * c = s₁ ^ 2 - ((r₁ ^ 2 + r₂ ^ 2) * X * Y - r₁ * r₂ * tacS r₁ r₂ s₁ s₂ τ * d * d' -</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>      (r₁ ^ 2 + r₂ ^ 2) * d ^ 2 * d' ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> k₁ : (r₁ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₁</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">have</span> k₂ : (r₂ : ℂ) ≠ 0 := ofReal_ne_zero.2 h₂</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> k₃ : (r₁ : ℂ) ^ 2 + r₂ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">have</span> : 0 &lt; r₁ ^ 2 + r₂ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    exact_mod_cast this.ne'</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  subst hM hL hW hA hB</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">have</span> e2 : r₁ * c - r₂ * c' = s₁ ^ 2 - s₂ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    <span class="lk">simp</span> [Matrix.trace, Fin.sum_univ_four, tacQ₀, tacQ₁, tacMmat, tacL] at h2</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    linear_combination (norm := skip) h2</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    ring_I</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">refine</span> ⟨e2, ?_⟩</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">simp</span> [Matrix.trace, Fin.sum_univ_four, tacQ₀, tacQ₁, tacMmat, tacL, tacUmat] at h4</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">refine</span> mul_left_cancel₀ k₃ ?_</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">rw</span> [tacS]</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  linear_combination (norm := skip) (1 / 4) * h4 + r₂ ^ 2 * e2 -</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    τ * (r₁ ^ 2 - r₂ ^ 2) * (r₁ ^ 2 + r₂ ^ 2) ^ 2 / (2 * r₁ * r₂) * hT</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  field_simp</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  ring_I</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a></span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a><span class="lk">end</span> Algebra</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a></span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

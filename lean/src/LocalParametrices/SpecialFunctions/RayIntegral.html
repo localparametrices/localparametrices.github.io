@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/RayIntegral.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/RayIntegral.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/RayIntegral.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.StarEquation</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.MeasureTheory.Integral.IntegralEqImproper</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># Integrals of entire functions along rays</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`rayIntegral f a d` is the integral of `f` along the ray from `a` in the direction `d`. If `f`</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">decays exponentially in a convex set which contains two rays from some point on, the two integrals</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">differ by the integral between the base points. This is the contour deformation used in the method</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">of steepest descent.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `rayIntegral_sub_rayIntegral`: the difference in terms of a primitive.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">-/</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> <span class="lk">scoped</span> ComplexConjugate</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-- The integral of `f` along the ray `{a + r d | 0 &lt; r}`. -/</span></span>
+<span class="ln" id="L26"><a id="rayIntegral"></a><a class="no" href="#L26">26</a><span class="lk">noncomputable</span> <span class="lk">def</span> rayIntegral (f : ℂ → ℂ) (a d : ℂ) : ℂ := ∫ r <span class="lk">in</span> Ioi (0 : ℝ), f (a + r * d) * d</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a id="exists_primitive"></a><a class="no" href="#L28">28</a><span class="lk">theorem</span> exists_primitive {f : ℂ → ℂ} (hf : Differentiable ℂ f) :</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>    ∃ g : ℂ → ℂ, ∀ z, HasDerivAt g (f z) z :=</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  ⟨starPrimitive 0 f, <span class="lk">fun</span> _ ↦ hasDerivAt_starPrimitive isOpen_univ (starConvex_univ 0)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    hf.differentiableOn (mem_univ _)⟩</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">/-- `f` decays exponentially in the set `K`, and the ray `a + r d` enters `K` with positive speed in</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">the direction `v`. -/</span></span>
+<span class="ln" id="L35"><a id="EntersAt"></a><a class="no" href="#L35">35</a><span class="lk">structure</span> EntersAt (K : Set ℂ) (v a d : ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  mem : ∀ᶠ r : ℝ <span class="lk">in</span> atTop, a + r * d ∈ K</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  speed : 0 &lt; (d * conj v).re</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a id="hasDerivAt_ray"></a><a class="no" href="#L39">39</a><span class="lk">theorem</span> hasDerivAt_ray {g f : ℂ → ℂ} (hg : ∀ z, HasDerivAt g (f z) z) (a d : ℂ) (r : ℝ) :</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    HasDerivAt (<span class="lk">fun</span> r : ℝ ↦ g (a + r * d)) (f (a + r * d) * d) r := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> r : ℝ ↦ a + r * d) d r := <span class="lk">by</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    <span class="lk">simpa</span> using ((hasDerivAt_id r).ofReal_comp.mul_const d).const_add a</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> h2 := (hg (a + r * d)).scomp r h1</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">refine</span> h2.congr_deriv ?_</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">rw</span> [smul_eq_mul, mul_comm]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a id="tendsto_primitive"></a><a class="no" href="#L47">47</a><span class="lk">theorem</span> tendsto_primitive {g f : ℂ → ℂ} (hg : ∀ z, HasDerivAt g (f z) z) {a d : ℂ}</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    (hi : IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ f (a + r * d) * d) (Ioi 0)) :</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    Tendsto (<span class="lk">fun</span> r : ℝ ↦ g (a + r * d)) atTop (𝓝 (g a + rayIntegral f a d)) := <span class="lk">by</span></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">have</span> h1 := tendsto_limUnder_of_hasDerivAt_of_integrableOn_Ioi (a := 0)</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    (<span class="lk">fun</span> r _ ↦ hasDerivAt_ray hg a d r) hi</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">have</span> h2 := integral_Ioi_of_hasDerivAt_of_tendsto (a := 0)</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    (hasDerivAt_ray hg a d 0).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    (<span class="lk">fun</span> r _ ↦ hasDerivAt_ray hg a d r) hi h1</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  <span class="lk">have</span> h3 : g a + rayIntegral f a d = limUnder atTop <span class="lk">fun</span> r : ℝ ↦ g (a + r * d) := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">rw</span> [rayIntegral, h2]; <span class="lk">simp</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">rw</span> [h3]; <span class="lk">exact</span> h1</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- Two rays which enter a convex set of exponential decay have the same end. -/</span></span>
+<span class="ln" id="L60"><a id="tendsto_primitive_sub"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> tendsto_primitive_sub {g f : ℂ → ℂ} (hg : ∀ z, HasDerivAt g (f z) z) {K : Set ℂ}</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    (hK : Convex ℝ K) {C : ℝ} (hC : ∀ s ∈ K, ‖f s‖ ≤ C * Real.exp (-‖s‖)) {v a b d d' : ℂ}</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    (hv : ‖v‖ = 1) (h : EntersAt K v a d) (h' : EntersAt K v b d') :</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    Tendsto (<span class="lk">fun</span> r : ℝ ↦ g (a + r * d) - g (b + r * d')) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">set</span> η := min (d * conj v).re (d' * conj v).re <span class="lk">with</span> hη</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> hη0 : 0 &lt; η := lt_min h.speed h'.speed</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">set</span> A := ‖a‖ + ‖b‖ <span class="lk">with</span> hA</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> hC0 : 0 ≤ C := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">obtain</span> ⟨r, hr⟩ := h.mem.exists</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    <span class="lk">have</span> := (norm_nonneg _).trans (hC _ hr)</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    <span class="lk">exact</span> nonneg_of_mul_nonneg_left this (Real.exp_pos _)</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> hlin : ∀ s : ℂ, (s * conj v).re ≤ ‖s‖ := <span class="lk">fun</span> s ↦ <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    calc _ ≤ ‖s * conj v‖ := re_le_norm _</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>      _ = ‖s‖ := <span class="lk">by</span> <span class="lk">rw</span> [norm_mul, norm_conj, hv, mul_one]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">have</span> hlow : ∀ s : ℂ, -‖s‖ ≤ (s * conj v).re := <span class="lk">fun</span> s ↦ <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">have</span> := hlin (-s)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">rw</span> [neg_mul, neg_re, norm_neg] at this; linarith</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> key : ∀ᶠ r : ℝ <span class="lk">in</span> atTop, ‖g (a + r * d) - g (b + r * d')‖ ≤</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      C * Real.exp (-(η * r - A)) * (A + r * (‖d‖ + ‖d'‖)) := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    filter_upwards [h.mem, h'.mem, eventually_ge_atTop 0] <span class="lk">with</span> r hr hr' hr0</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">have</span> e1 : ∀ s ∈ segment ℝ (b + r * d') (a + r * d), ‖f s‖ ≤ C * Real.exp (-(η * r - A)) := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>      intro s hs</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>      <span class="lk">refine</span> (hC s (hK.segment_subset hr' hr hs)).trans ?_</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>      gcongr</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>      <span class="lk">refine</span> le_trans ?_ (hlin s)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>      <span class="lk">obtain</span> ⟨α, β, hα, hβ, hαβ, rfl⟩ := hs</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>      <span class="lk">have</span> b1 : η * r - A ≤ ((a + r * d) * conj v).re := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>        <span class="lk">rw</span> [add_mul, add_re, mul_assoc, re_ofReal_mul]</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>        <span class="lk">have</span> := hlow a</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>        <span class="lk">have</span> := mul_le_mul_of_nonneg_right (min_le_left (d * conj v).re (d' * conj v).re) hr0</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>        <span class="lk">have</span> := norm_nonneg b</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>        <span class="lk">rw</span> [hA, hη]; linarith</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      <span class="lk">have</span> b2 : η * r - A ≤ ((b + r * d') * conj v).re := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>        <span class="lk">rw</span> [add_mul, add_re, mul_assoc, re_ofReal_mul]</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>        <span class="lk">have</span> := hlow b</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>        <span class="lk">have</span> := mul_le_mul_of_nonneg_right (min_le_right (d * conj v).re (d' * conj v).re) hr0</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>        <span class="lk">have</span> := norm_nonneg a</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>        <span class="lk">rw</span> [hA, hη]; linarith</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      <span class="lk">have</span> e2 : ((α • (b + r * d') + β • (a + r * d)) * conj v).re =</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>          α * ((b + r * d') * conj v).re + β * ((a + r * d) * conj v).re := <span class="lk">by</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>        <span class="lk">rw</span> [add_mul, add_re, real_smul, real_smul, mul_assoc, mul_assoc, re_ofReal_mul,</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>          re_ofReal_mul]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>      <span class="lk">rw</span> [e2]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      <span class="lk">have</span> := mul_le_mul_of_nonneg_left b1 hβ</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      <span class="lk">have</span> := mul_le_mul_of_nonneg_left b2 hα</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>      <span class="lk">have</span> e3 : η * r - A = α * (η * r - A) + β * (η * r - A) := <span class="lk">by</span> <span class="lk">rw</span> [← add_mul, hαβ, one_mul]</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>      linarith</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    <span class="lk">have</span> e4 := (convex_segment (𝕜 := ℝ) (b + r * d')</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      (a + r * d)).norm_image_sub_le_of_norm_hasDerivWithin_le (f := g) (f' := f)</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      (<span class="lk">fun</span> s _ ↦ (hg s).hasDerivWithinAt) e1 (left_mem_segment ℝ _ _) (right_mem_segment ℝ _ _)</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    <span class="lk">refine</span> e4.trans ?_</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    <span class="lk">have</span> hpos : 0 ≤ C * Real.exp (-(η * r - A)) := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    gcongr</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    calc ‖a + r * d - (b + r * d')‖ = ‖a - b + r * (d - d')‖ := <span class="lk">by</span> congr 1; ring</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      _ ≤ ‖a - b‖ + ‖(r : ℂ) * (d - d')‖ := norm_add_le _ _</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>      _ ≤ A + r * (‖d‖ + ‖d'‖) := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>        <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg hr0]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>        gcongr</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>        · <span class="lk">exact</span> norm_sub_le _ _</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>        · <span class="lk">exact</span> norm_sub_le _ _</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">refine</span> squeeze_zero_norm' key ?_</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">have</span> t1 : Tendsto (<span class="lk">fun</span> r : ℝ ↦ r * Real.exp (-(η * r))) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">have</span> := (Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 1).comp (tendsto_id.const_mul_atTop hη0)</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">have</span> h2 := this.const_mul η⁻¹</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">rw</span> [mul_zero] at h2</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">refine</span> h2.congr <span class="lk">fun</span> r ↦ ?_</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">simp</span> only [Function.comp, id, pow_one]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    field_simp</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> t0 : Tendsto (<span class="lk">fun</span> r : ℝ ↦ Real.exp (-(η * r))) atTop (𝓝 0) :=</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    Real.tendsto_exp_neg_atTop_nhds_zero.comp (tendsto_id.const_mul_atTop hη0)</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> t2 := (t0.const_mul (C * Real.exp A * A)).add</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    (t1.const_mul (C * Real.exp A * (‖d‖ + ‖d'‖)))</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">rw</span> [mul_zero, mul_zero, add_zero] at t2</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">refine</span> t2.congr <span class="lk">fun</span> r ↦ ?_</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> e5 : Real.exp (-(η * r - A)) = Real.exp A * Real.exp (-(η * r)) := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">rw</span> [← Real.exp_add]; congr 1; ring</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">rw</span> [e5]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  generalize Real.exp A = E</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  generalize Real.exp (-(η * r)) = F</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  ring</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a><span class="lc">/-- **Deformation of a ray.** -/</span></span>
+<span class="ln" id="L142"><a id="rayIntegral_sub_rayIntegral"></a><a class="no" href="#L142">142</a><span class="lk">theorem</span> rayIntegral_sub_rayIntegral {g f : ℂ → ℂ} (hg : ∀ z, HasDerivAt g (f z) z) {K : Set ℂ}</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    (hK : Convex ℝ K) {C : ℝ} (hC : ∀ s ∈ K, ‖f s‖ ≤ C * Real.exp (-‖s‖)) {v a b d d' : ℂ}</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    (hv : ‖v‖ = 1) (h : EntersAt K v a d) (h' : EntersAt K v b d')</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    (hi : IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ f (a + r * d) * d) (Ioi 0))</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    (hi' : IntegrableOn (<span class="lk">fun</span> r : ℝ ↦ f (b + r * d') * d') (Ioi 0)) :</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    rayIntegral f a d - rayIntegral f b d' = g b - g a := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> h1 := (tendsto_primitive hg hi).sub (tendsto_primitive hg hi')</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> h2 := tendsto_nhds_unique h1 (tendsto_primitive_sub hg hK hC hv h h')</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  linear_combination h2</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

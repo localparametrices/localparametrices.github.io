@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/Extension.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/Extension.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/Extension.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Sectors</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.AbsMax</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.LocallyUniformLimit</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">/-!</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc"># Solutions with constant jumps: extension across the rays and derivatives</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">Let `Ψ` have constant jump matrices of determinant one. Then `Ψ` continues analytically across every</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">ray, and this gives control of the derivative of `Ψ` up to the contour.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `JumpData.exists_extension`: the continuation across a ray.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `JumpData.Separated`, `JumpData.separated_of_base_zero`: far away, a disc of fixed</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  radius meets at most one ray.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `RayGauge`: the right factor `R` at infinity, continued across a ray from both sides.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `isBigO_deriv_of_gauge`: an expansion of `Ψ R⁻¹` at infinity may be differentiated.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">-/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> Ray</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">variable</span> (γ : Ray)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a id="isOpen_left"></a><a class="no" href="#L32">32</a><span class="lk">theorem</span> isOpen_left : IsOpen γ.left := isOpen_lt continuous_const (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="isOpen_right"></a><a class="no" href="#L34">34</a><span class="lk">theorem</span> isOpen_right : IsOpen γ.right := isOpen_lt (<span class="lk">by</span> fun_prop) continuous_const</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="notMem_left_of_mem_right"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> notMem_left_of_mem_right {γ : Ray} {z : ℂ} (h : z ∈ γ.right) : z ∉ γ.left :=</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lk">fun</span> h' ↦ lt_asymm (<span class="lk">show</span> ((z - γ.base) * conj γ.dir).im &lt; 0 <span class="lk">from</span> h) h'</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a id="shift"></a><a class="no" href="#L39">39</a><span class="lk">private</span> <span class="lk">theorem</span> shift (z : ℂ) (t : ℝ) : ((z + t * (I * γ.dir) - γ.base) * conj γ.dir).im =</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    ((z - γ.base) * conj γ.dir).im + t := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">have</span> : (z + t * (I * γ.dir) - γ.base) * conj γ.dir =</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>      (z - γ.base) * conj γ.dir + t * I * (γ.dir * conj γ.dir) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">rw</span> [this, γ.dir_mul_conj]; <span class="lk">simp</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a id="tendsto_shift"></a><a class="no" href="#L45">45</a><span class="lk">private</span> <span class="lk">theorem</span> tendsto_shift (z : ℂ) :</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    Tendsto (<span class="lk">fun</span> t : ℝ ↦ z + t * (I * γ.dir)) (𝓝 0) (𝓝 z) := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">have</span> : Continuous <span class="lk">fun</span> t : ℝ ↦ z + t * (I * γ.dir) := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">simpa</span> using this.tendsto 0</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a id="mem_closure_left"></a><a class="no" href="#L50">50</a><span class="lk">theorem</span> mem_closure_left {γ : Ray} {z : ℂ} (hz : z ∈ γ.carrier) : z ∈ closure γ.left := <span class="lk">by</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">refine</span> mem_closure_of_tendsto ((γ.tendsto_shift z).mono_left (nhdsWithin_le_nhds (s := Ioi 0))) ?_</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  change 0 &lt; _</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">rw</span> [γ.shift, (γ.mem_carrier_iff.1 hz).2, zero_add]; <span class="lk">exact</span> ht</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="mem_closure_right"></a><a class="no" href="#L56">56</a><span class="lk">theorem</span> mem_closure_right {γ : Ray} {z : ℂ} (hz : z ∈ γ.carrier) : z ∈ closure γ.right := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">refine</span> mem_closure_of_tendsto ((γ.tendsto_shift z).mono_left (nhdsWithin_le_nhds (s := Iio 0))) ?_</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  change _ &lt; 0</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">rw</span> [γ.shift, (γ.mem_carrier_iff.1 hz).2, zero_add]; <span class="lk">exact</span> ht</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lk">end</span> Ray</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a><span class="lk">variable</span> {n ι : Type*} [Fintype n] [DecidableEq n]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a id="_root_.DifferentiableAt.matrix_inv_of_ne"></a><a class="no" href="#L66">66</a><span class="lk">theorem</span> _root_.DifferentiableAt.matrix_inv_of_ne {F : ℂ → Matrix n n ℂ} {z : ℂ}</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    (h : DifferentiableAt ℂ F z) (h1 : (F z).det ≠ 0) : DifferentiableAt ℂ (<span class="lk">fun</span> w ↦ (F w)⁻¹) z := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">simp</span> only [Matrix.inv_def, Ring.inverse_eq_inv']</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">exact</span> ((ModelRHP.differentiable_det _).comp z h |&gt;.inv h1).smul</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    ((ModelRHP.differentiable_adjugate _).comp z h)</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a id="_root_.DifferentiableAt.matrix_inv"></a><a class="no" href="#L72">72</a><span class="lk">theorem</span> _root_.DifferentiableAt.matrix_inv {F : ℂ → Matrix n n ℂ} {z : ℂ}</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    (h : DifferentiableAt ℂ F z) (h1 : ∀ᶠ w <span class="lk">in</span> 𝓝 z, (F w).det = 1) :</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    DifferentiableAt ℂ (<span class="lk">fun</span> w ↦ (F w)⁻¹) z := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">refine</span> ((ModelRHP.differentiable_adjugate _).comp z h).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  filter_upwards [h1] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">simp</span> [Matrix.inv_def, hw]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lk">namespace</span> JumpData</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a><span class="lk">variable</span> {D : JumpData n ι} {Ψ : ℂ → Matrix n n ℂ}</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lc">/-- The jump matrices are constant along each ray between two base points, with determinant one. Far</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a><span class="lc">out on the ray `k`, the jump matrix is `J k`. For most model problems, `D.jump k z = J k` for all</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a><span class="lc">`z`. -/</span></span>
+<span class="ln" id="L86"><a id="IsPiecewiseConst"></a><a class="no" href="#L86">86</a><span class="lk">structure</span> IsPiecewiseConst (D : JumpData n ι) (J : ι → Matrix n n ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  eventually_eq : ∀ k, ∀ z ∈ (D.ray k).carrier, z ∉ D.basePoints →</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    ∀ᶠ w <span class="lk">in</span> 𝓝 z, w ∈ (D.ray k).carrier → D.jump k w = D.jump k z</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  infinity : ∀ k, ∀ᶠ w <span class="lk">in</span> cobounded ℂ, w ∈ (D.ray k).carrier → D.jump k w = J k</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  det_jump : ∀ k z, (D.jump k z).det = 1</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  det_infinity : ∀ k, (J k).det = 1</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a></span>
+<span class="ln" id="L93"><a id="IsPiecewiseConst.of_const"></a><a class="no" href="#L93">93</a><span class="lk">theorem</span> IsPiecewiseConst.of_const {J : ι → Matrix n n ℂ} (hJ : ∀ k z, D.jump k z = J k)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    (hJ1 : ∀ k, (J k).det = 1) : D.IsPiecewiseConst J <span class="lk">where</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  eventually_eq k _ _ _ := .of_forall <span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> <span class="lk">rw</span> [hJ, hJ]</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  infinity k := .of_forall <span class="lk">fun</span> _ _ ↦ hJ k _</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  det_jump k z := <span class="lk">by</span> <span class="lk">rw</span> [hJ, hJ1]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  det_infinity := hJ1</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a><span class="lc">/-- **Continuation across a ray.** If the jump on the ray `k` is constant in `B`, then near the ray</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a><span class="lc">`Ψ` is given by one holomorphic function `G` on the right and by `G J` on the left. -/</span></span>
+<span class="ln" id="L102"><a id="exists_extension"></a><a class="no" href="#L102">102</a><span class="lk">theorem</span> exists_extension {k : ι} {J : Matrix n n ℂ} {B : Set ℂ}</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    (hJ : ∀ z ∈ B ∩ (D.ray k).carrier, D.jump k z = J) (hJ1 : J.det = 1)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    (hd : DifferentiableOn ℂ Ψ D.contourᶜ) (hj : D.HasJump Ψ) (hBo : IsOpen B)</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    (hBb : ∀ z ∈ B, z ∉ D.basePoints)</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    (hB : B ⊆ (D.ray k).left ∪ (D.ray k).right ∪ (D.ray k).carrier)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    (hBΓ : B ∩ D.contour ⊆ (D.ray k).carrier) :</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    ∃ G : ℂ → Matrix n n ℂ, DifferentiableOn ℂ G B ∧ (∀ w ∈ B ∩ (D.ray k).right, Ψ w = G w) ∧</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      ∀ w ∈ B ∩ (D.ray k).left, Ψ w = G w * J := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  classical</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">set</span> γ := D.ray k</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">have</span> hJu : IsUnit J.det := <span class="lk">by</span> <span class="lk">rw</span> [hJ1]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">set</span> s := γ.left ∪ γ.right</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">have</span> hso : IsOpen s := γ.isOpen_left.union γ.isOpen_right</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">have</span> hsc : ∀ w ∈ B ∩ s, w ∈ D.contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    intro w hw hwΓ</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">have</span> h1 := (γ.mem_carrier_iff.1 (hBΓ ⟨hw.1, hwΓ⟩)).2</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    rcases hw.2 <span class="lk">with</span> h | h</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    · <span class="lk">exact</span> (<span class="lk">show</span> 0 &lt; ((w - γ.base) * conj γ.dir).im <span class="lk">from</span> h).ne' h1</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    · <span class="lk">exact</span> (<span class="lk">show</span> ((w - γ.base) * conj γ.dir).im &lt; 0 <span class="lk">from</span> h).ne h1</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">set</span> G₀ : ℂ → Matrix n n ℂ := <span class="lk">fun</span> w ↦ <span class="lk">if</span> w ∈ γ.left <span class="lk">then</span> Ψ w * J⁻¹ <span class="lk">else</span> Ψ w <span class="lk">with</span> hG₀</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> hΓo : ∀ w ∈ B ∩ s, DifferentiableAt ℂ Ψ w := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    intro w hw</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">refine</span> DifferentiableWithinAt.differentiableAt ((hd w (hsc w hw)).mono <span class="lk">fun</span> x hx ↦ hsc x hx)</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      ((hBo.inter hso).mem_nhds hw)</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hG₀d : ∀ w ∈ B ∩ s, DifferentiableAt ℂ G₀ w := <span class="lk">by</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    intro w hw</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    rcases hw.2 <span class="lk">with</span> h | h</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    · <span class="lk">refine</span> ((hΓo w hw).mul_const J⁻¹).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      filter_upwards [γ.isOpen_left.mem_nhds h] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      <span class="lk">exact</span> ite_eq_left hx</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    · <span class="lk">refine</span> (hΓo w hw).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      filter_upwards [γ.isOpen_right.mem_nhds h] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>      <span class="lk">simp</span> [hG₀, Ray.notMem_left_of_mem_right hx]</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> hBs : B ⊆ closure s := <span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    intro w hw</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    rcases hB hw <span class="lk">with</span> h | h</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    · <span class="lk">exact</span> subset_closure h</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    · <span class="lk">exact</span> closure_mono subset_union_left (Ray.mem_closure_left h)</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> hlim : ∀ w ∈ B, ∃ y, Tendsto G₀ (𝓝[s] w) (𝓝 y) := <span class="lk">by</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    intro w hw</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    rcases hB hw <span class="lk">with</span> h | h</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    · <span class="lk">exact</span> ⟨_, (hG₀d w ⟨hw, h⟩).continuousAt.tendsto.mono_left nhdsWithin_le_nhds⟩</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    · <span class="lk">obtain</span> ⟨A, hA, hA'⟩ := hj k w h (hBb w hw)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      <span class="lk">refine</span> ⟨A, ?_⟩</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      <span class="lk">rw</span> [nhdsWithin_union]</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      <span class="lk">refine</span> Tendsto.sup ?_ ?_</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      · <span class="lk">have</span> h1 := Tendsto.mul_const J⁻¹ hA'</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>        <span class="lk">rw</span> [hJ w ⟨hw, h⟩, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ hJu, Matrix.mul_one] at h1</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>        <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>        filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>        <span class="lk">exact</span> (ite_eq_left hx).symm</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      · <span class="lk">refine</span> Tendsto.congr' ?_ hA</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>        filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>        <span class="lk">simp</span> [hG₀, Ray.notMem_left_of_mem_right hx]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> hG : ∀ w ∈ B ∩ s, extendFrom s G₀ w = G₀ w := <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    intro w hw</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    <span class="lk">exact</span> extendFrom_eq (hBs hw.1)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      ((hG₀d w hw).continuousAt.tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">refine</span> ⟨extendFrom s G₀, ?_, <span class="lk">fun</span> w hw ↦ ?_, <span class="lk">fun</span> w hw ↦ ?_⟩</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  · <span class="lk">refine</span> differentiableOn_of_continuousOn_of_line hBo γ.dir_ne_zero (p := γ.base)</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      (continuousOn_extendFrom hBs hlim) <span class="lk">fun</span> w hw hne ↦ ?_</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">have</span> hws : w ∈ B ∩ s := ⟨hw, (lt_or_gt_of_ne hne).symm⟩</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    <span class="lk">refine</span> (hG₀d w hws).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    filter_upwards [(hBo.inter hso).mem_nhds hws] <span class="lk">with</span> x hx using hG x hx</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  · <span class="lk">rw</span> [hG w ⟨hw.1, Or.inr hw.2⟩]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">simp</span> [hG₀, Ray.notMem_left_of_mem_right hw.2]</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  · <span class="lk">rw</span> [hG w ⟨hw.1, Or.inl hw.2⟩]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">simp</span> only [hG₀, hw.2, ite_true]</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">rw</span> [Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hJu, Matrix.mul_one]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a><span class="lc">/-- Far away, a disc of radius `ρ` meets at most one ray, and then not the line behind it. -/</span></span>
+<span class="ln" id="L173"><a id="Separated"></a><a class="no" href="#L173">173</a><span class="lk">def</span> Separated (D : JumpData n ι) (ρ : ℝ) : Prop :=</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  ∀ᶠ z <span class="lk">in</span> cobounded ℂ, ball z ρ ⊆ D.contourᶜ ∨</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    ∃ k, ball z ρ ∩ D.contour ⊆ (D.ray k).carrier ∧ (ball z ρ ∩ (D.ray k).carrier).Nonempty ∧</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      ball z ρ ⊆ (D.ray k).left ∪ (D.ray k).right ∪ (D.ray k).carrier</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a><span class="lk">omit</span> [Fintype n] [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a><span class="lc">/-- Disjoint rays which start at the origin are separated. -/</span></span>
+<span class="ln" id="L180"><a id="separated_of_base_zero"></a><a class="no" href="#L180">180</a><span class="lk">theorem</span> separated_of_base_zero [Finite ι] (h0 : ∀ k, (D.ray k).base = 0)</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    (hdisj : Pairwise <span class="lk">fun</span> j k ↦ Disjoint (D.ray j).carrier (D.ray k).carrier) (ρ : ℝ) :</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    D.Separated ρ := <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lc">-- the distance between the directions</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">have</span> hc : ∀ p : ι × ι, p.1 ≠ p.2 → ∃ c &gt; 0, ∀ y ∈ (D.ray p.2).closedCarrier,</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      c ≤ dist (D.ray p.1).dir y := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    intro p hp</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">have</span> h1 : (D.ray p.1).dir ∉ (D.ray p.2).closedCarrier := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      <span class="lk">rw</span> [Ray.closedCarrier_eq, mem_insert_iff, h0, not_or]</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      <span class="lk">refine</span> ⟨(D.ray p.1).dir_ne_zero, <span class="lk">fun</span> h ↦ (hdisj hp).le_bot ⟨?_, h⟩⟩</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      <span class="lk">exact</span> ⟨1, one_pos, <span class="lk">by</span> <span class="lk">rw</span> [h0]; <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    <span class="lk">have</span> hne : ((D.ray p.2).closedCarrier).Nonempty := ⟨0, <span class="lk">by</span> <span class="lk">simp</span> [Ray.closedCarrier, h0]⟩</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">refine</span> ⟨infDist (D.ray p.1).dir (D.ray p.2).closedCarrier,</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      ((Ray.isClosed_closedCarrier _).notMem_iff_infDist_pos hne).1 h1, <span class="lk">fun</span> y hy ↦</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      infDist_le_dist_of_mem hy⟩</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">obtain</span> ⟨c, hc0, hcall⟩ : ∃ c &gt; 0, ∀ p : ι × ι, p.1 ≠ p.2 → ∀ y ∈ (D.ray p.2).closedCarrier,</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      c ≤ dist (D.ray p.1).dir y := <span class="lk">by</span></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">have</span> h1 : ∀ᶠ c : ℝ <span class="lk">in</span> 𝓝[&gt;] 0, ∀ p : ι × ι, p.1 ≠ p.2 → ∀ y ∈ (D.ray p.2).closedCarrier,</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>        c ≤ dist (D.ray p.1).dir y := <span class="lk">by</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> p ↦ ?_</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      by_cases hp : p.1 = p.2</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      · <span class="lk">exact</span> .of_forall <span class="lk">fun</span> c h ↦ absurd hp h</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      · <span class="lk">obtain</span> ⟨c, h2, h3⟩ := hc p hp</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>        filter_upwards [nhdsWithin_le_nhds (Iio_mem_nhds h2)] <span class="lk">with</span> x hx _ y hy</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>        <span class="lk">exact</span> (le_of_lt hx).trans (h3 y hy)</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">obtain</span> ⟨c, h2, h3⟩ := (h1.and self_mem_nhdsWithin).exists</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    <span class="lk">exact</span> ⟨c, h3, h2⟩</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">have</span> hsc : ∀ j k, j ≠ k → ∀ x ∈ (D.ray j).carrier, ∀ y ∈ (D.ray k).closedCarrier,</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      c * ‖x‖ ≤ dist x y := <span class="lk">by</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    rintro j k hjk x ⟨r, hr, rfl⟩ y hy</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">have</span> h1 := hcall (j, k) hjk ((r : ℂ)⁻¹ * y) (<span class="lk">by</span></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      <span class="lk">have</span> e : ((r : ℂ)⁻¹ * y - (D.ray k).base) * conj (D.ray k).dir =</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>          ((r⁻¹ : ℝ) : ℂ) * ((y - (D.ray k).base) * conj (D.ray k).dir) := <span class="lk">by</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>        <span class="lk">rw</span> [h0]; push_cast; ring</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      constructor</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>      · <span class="lk">rw</span> [e, re_ofReal_mul]; <span class="lk">exact</span> mul_nonneg (<span class="lk">by</span> positivity) hy.1</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>      · <span class="lk">rw</span> [e, im_ofReal_mul, hy.2, mul_zero])</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">have</span> hr' : (r : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hr.ne'</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">have</span> h2 : dist ((D.ray j).base + r * (D.ray j).dir) y =</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>        r * dist (D.ray j).dir ((r : ℂ)⁻¹ * y) := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>      <span class="lk">have</span> e : (r : ℂ) * (D.ray j).dir - y = r * ((D.ray j).dir - (r : ℂ)⁻¹ * y) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      <span class="lk">rw</span> [h0, zero_add, dist_eq_norm, dist_eq_norm, e, norm_mul, norm_real,</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>        Real.norm_of_nonneg hr.le]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    <span class="lk">rw</span> [h2, h0, zero_add, norm_mul, (D.ray j).norm_dir, mul_one, norm_real,</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>      Real.norm_of_nonneg hr.le, mul_comm]</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_left h1 hr.le</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">have</span> hbase : ∀ k, (D.ray k).base ∈ (D.ray k).closedCarrier := <span class="lk">fun</span> k ↦ <span class="lk">by</span> <span class="lk">simp</span> [Ray.closedCarrier]</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> h1 : ∀ᶠ z : ℂ <span class="lk">in</span> cobounded ℂ, 4 * ρ + 1 + (2 * ρ) / c ≤ ‖z‖ :=</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    tendsto_norm_cobounded_atTop.eventually_ge_atTop _</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  filter_upwards [h1] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  by_cases hρ : ρ ≤ 0</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  · left; <span class="lk">rw</span> [ball_eq_empty.2 hρ]; <span class="lk">exact</span> empty_subset _</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  push Not at hρ</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> h2 : 0 ≤ 2 * ρ / c := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  by_cases hB : ball z ρ ⊆ D.contourᶜ</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  · <span class="lk">exact</span> Or.inl hB</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  right</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">obtain</span> ⟨x, hx, hxΓ⟩ := not_subset.1 hB</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">have</span> hxn : ∀ w ∈ ball z ρ, ρ + 1 + 2 * ρ / c ≤ ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    intro w hw</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">have</span> h3 := norm_sub_norm_le z w</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">rw</span> [← dist_eq_norm, dist_comm] at h3</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    linarith [mem_ball.1 hw]</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">have</span> hcar : ∀ w ∈ ball z ρ, w ∈ D.contour → ∃ k, w ∈ (D.ray k).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    intro w hw hwΓ</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">obtain</span> ⟨k, hk⟩ := mem_iUnion.1 hwΓ</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">rw</span> [Ray.closedCarrier_eq, h0] at hk</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    rcases hk <span class="lk">with</span> rfl | hk</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    · <span class="lk">have</span> := hxn 0 hw</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">rw</span> [norm_zero] at this; linarith</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    · <span class="lk">exact</span> ⟨k, hk⟩</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">obtain</span> ⟨k, hk⟩ := hcar x hx (not_notMem.1 hxΓ)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">refine</span> ⟨k, <span class="lk">fun</span> w hw ↦ ?_, ⟨x, hx, hk⟩, <span class="lk">fun</span> w hw ↦ ?_⟩</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  · <span class="lk">obtain</span> ⟨j, hj⟩ := hcar w hw.1 hw.2</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    by_contra hne</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    <span class="lk">have</span> hjk : j ≠ k := <span class="lk">by</span> rintro rfl; <span class="lk">exact</span> hne hj</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    <span class="lk">have</span> h3 := hsc j k hjk w hj x (<span class="lk">by</span> <span class="lk">rw</span> [Ray.closedCarrier_eq]; <span class="lk">exact</span> mem_insert_of_mem _ hk)</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">have</span> h4 : dist w x &lt; 2 * ρ := <span class="lk">by</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      <span class="lk">have</span> := dist_triangle_right w x z</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>      linarith [mem_ball.1 hw.1, mem_ball.1 hx]</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">have</span> h5 := mul_le_mul_of_nonneg_left (hxn w hw.1) hc0.le</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">have</span> h6 : c * (ρ + 1 + 2 * ρ / c) = c * (ρ + 1) + 2 * ρ := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    nlinarith</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  · by_contra hne</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    <span class="lk">simp</span> only [mem_union, not_or] at hne</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    <span class="lk">obtain</span> ⟨⟨h3, h4⟩, h5⟩ := hne</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">have</span> him : ((w - (D.ray k).base) * conj (D.ray k).dir).im = 0 :=</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      le_antisymm (not_lt.1 h3) (not_lt.1 h4)</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    <span class="lk">have</span> hre : ((w - (D.ray k).base) * conj (D.ray k).dir).re ≤ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      by_contra h6; <span class="lk">exact</span> h5 ((Ray.mem_carrier_iff _).2 ⟨not_le.1 h6, him⟩)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">have</span> hx1 := (Ray.mem_carrier_iff _).1 hk</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    <span class="lc">-- rotated coordinates</span></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    <span class="lk">have</span> h7 : ‖x‖ ≤ dist x w := <span class="lk">by</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>      <span class="lk">have</span> e1 : ‖x‖ = ((x - (D.ray k).base) * conj (D.ray k).dir).re := <span class="lk">by</span></span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>        <span class="lk">have</span> e2 : ‖(x - (D.ray k).base) * conj (D.ray k).dir‖ = ‖x‖ := <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>          <span class="lk">rw</span> [norm_mul, norm_conj, (D.ray k).norm_dir, mul_one, h0, sub_zero]</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>        <span class="lk">rw</span> [← e2, ← abs_of_pos hx1.1, abs_re_eq_norm.2 hx1.2]</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>      <span class="lk">have</span> e3 : dist x w = ‖(x - (D.ray k).base) * conj (D.ray k).dir -</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>          (w - (D.ray k).base) * conj (D.ray k).dir‖ := <span class="lk">by</span></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>        <span class="lk">rw</span> [← sub_mul, sub_sub_sub_cancel_right, norm_mul, norm_conj, (D.ray k).norm_dir, mul_one,</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>          dist_eq_norm]</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      <span class="lk">rw</span> [e1, e3]</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      <span class="lk">refine</span> le_trans ?_ (re_le_norm _)</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>      <span class="lk">rw</span> [sub_re]; linarith</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">have</span> h8 : dist x w &lt; 2 * ρ := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      <span class="lk">have</span> := dist_triangle_right x w z</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>      linarith [mem_ball.1 hw, mem_ball.1 hx]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">have</span> h9 : ‖z‖ ≤ ‖x‖ + ρ := <span class="lk">by</span></span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>      <span class="lk">have</span> h3 := norm_sub_norm_le z x</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>      <span class="lk">rw</span> [← dist_eq_norm, dist_comm] at h3</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      linarith [mem_ball.1 hx]</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    linarith</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a><span class="lk">omit</span> [Fintype n] [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a><span class="lc">/-- Rays with different directions are separated, wherever they start. -/</span></span>
+<span class="ln" id="L295"><a id="separated_of_dir"></a><a class="no" href="#L295">295</a><span class="lk">theorem</span> separated_of_dir [Finite ι] (hdir : Function.Injective <span class="lk">fun</span> k ↦ (D.ray k).dir) (ρ : ℝ) :</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    D.Separated ρ := <span class="lk">by</span></span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lc">-- the same rays, moved to the origin</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">let</span> D₀ : JumpData n ι := ⟨<span class="lk">fun</span> k ↦ ⟨0, (D.ray k).dir, (D.ray k).norm_dir⟩, D.jump⟩</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> hdisj : Pairwise <span class="lk">fun</span> j k ↦ Disjoint (D₀.ray j).carrier (D₀.ray k).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    intro j k hjk</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">refine</span> disjoint_left.2 ?_</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    rintro _ ⟨r, hr, rfl⟩ ⟨t, ht, h⟩</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">have</span> h1 : (r : ℂ) * (D.ray j).dir = t * (D.ray k).dir := <span class="lk">by</span> <span class="lk">simpa</span> [D₀] using h</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    <span class="lk">have</span> h2 : r = t := <span class="lk">by</span></span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>      <span class="lk">have</span> := congrArg norm h1</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      rwa [norm_mul, norm_mul, (D.ray j).norm_dir, (D.ray k).norm_dir, mul_one, mul_one, norm_real,</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>        norm_real, Real.norm_of_nonneg hr.le, Real.norm_of_nonneg ht.le] at this</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    <span class="lk">rw</span> [h2] at h1</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    <span class="lk">exact</span> hjk (hdir (mul_left_cancel₀ (<span class="lk">by</span> exact_mod_cast ht.ne') h1))</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">obtain</span> ⟨M, hM⟩ : ∃ M, ∀ k, ‖(D.ray k).base‖ ≤ M := <span class="lk">by</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    <span class="lk">obtain</span> ⟨M, hM⟩ := (finite_range <span class="lk">fun</span> k ↦ ‖(D.ray k).base‖).bddAbove</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">exact</span> ⟨M, <span class="lk">fun</span> k ↦ hM ⟨k, rfl⟩⟩</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">have</span> hball : ∀ {z w : ℂ} (k), w ∈ ball z ρ → w - (D.ray k).base ∈ ball z (ρ + M) := <span class="lk">by</span></span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    intro z w k hw</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    <span class="lk">rw</span> [mem_ball, dist_eq_norm] at hw ⊢</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    <span class="lk">have</span> := norm_sub_le (w - z) (D.ray k).base</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">rw</span> [<span class="lk">show</span> w - (D.ray k).base - z = w - z - (D.ray k).base <span class="lk">by</span> ring]</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    linarith [hM k]</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  <span class="lk">have</span> hcl : ∀ {w : ℂ} (k), w ∈ (D.ray k).closedCarrier →</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      w - (D.ray k).base ∈ (D₀.ray k).closedCarrier := <span class="lk">fun</span> k hw ↦ <span class="lk">by</span></span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lk">simpa</span> [D₀, Ray.closedCarrier] using hw</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  <span class="lk">have</span> hca : ∀ {w : ℂ} (k), w - (D.ray k).base ∈ (D₀.ray k).carrier → w ∈ (D.ray k).carrier :=</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">fun</span> k hw ↦ <span class="lk">by</span> <span class="lk">rw</span> [Ray.mem_carrier_iff] at hw ⊢; <span class="lk">simpa</span> [D₀] using hw</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  filter_upwards [separated_of_base_zero (D := D₀) (<span class="lk">fun</span> _ ↦ rfl) hdisj (ρ + M)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  rcases hz <span class="lk">with</span> hz | ⟨k, h1, -, h3⟩</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  · <span class="lk">refine</span> Or.inl <span class="lk">fun</span> w hw hwΓ ↦ ?_</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    <span class="lk">obtain</span> ⟨j, hj⟩ := mem_iUnion.1 hwΓ</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    <span class="lk">exact</span> hz (hball j hw) (mem_iUnion.2 ⟨j, hcl j hj⟩)</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  · <span class="lk">have</span> key : ∀ w ∈ ball z ρ ∩ D.contour, w ∈ (D.ray k).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      intro w hw</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      <span class="lk">obtain</span> ⟨j, hj⟩ := mem_iUnion.1 hw.2</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      <span class="lk">have</span> h4 := h1 ⟨hball j hw.1, mem_iUnion.2 ⟨j, hcl j hj⟩⟩</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      <span class="lk">have</span> h5 := hcl j hj</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      <span class="lk">rw</span> [Ray.closedCarrier_eq] at h5</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>      rcases h5 <span class="lk">with</span> h5 | h5</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>      · <span class="lk">rw</span> [h5] at h4; <span class="lk">exact</span> absurd h4 (D₀.ray k).base_notMem_carrier</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      · by_cases hjk : j = k</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>        · subst hjk; <span class="lk">exact</span> hca j h5</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>        · <span class="lk">exact</span> absurd h4 (disjoint_left.1 (hdisj hjk) h5)</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    by_cases hB : ball z ρ ⊆ D.contourᶜ</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    · <span class="lk">exact</span> Or.inl hB</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    <span class="lk">obtain</span> ⟨x, hx, hxΓ⟩ := not_subset.1 hB</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    <span class="lk">refine</span> Or.inr ⟨k, key, ⟨x, hx, key x ⟨hx, not_notMem.1 hxΓ⟩⟩, <span class="lk">fun</span> w hw ↦ ?_⟩</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    rcases h3 (hball k hw) <span class="lk">with</span> (h | h) | h</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    · <span class="lk">exact</span> Or.inl (Or.inl (<span class="lk">by</span> <span class="lk">simpa</span> [D₀, Ray.left] using h))</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    · <span class="lk">exact</span> Or.inl (Or.inr (<span class="lk">by</span> <span class="lk">simpa</span> [D₀, Ray.right] using h))</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    · <span class="lk">exact</span> Or.inr (hca k h)</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a><span class="lk">end</span> JumpData</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a><span class="lc">/-! ### Differentiating an expansion at infinity -/</span></span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a><span class="lc">/-- The right factor `R` of the behaviour at infinity near a ray `γ` with constant jump `J`. The</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a><span class="lc">functions `Rr` and `Rl` continue `R` across the ray, from the right and from the left. On the other</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a><span class="lc">side they agree with `R` and the jump up to an error `O(|w| ^ (-m))`. For a jump which is</span></span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a><span class="lc">exponentially close to one after conjugation, `Rr = Rl = R`; if `R₊ = R₋ J` holds exactly, then</span></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a><span class="lc">`Rl = Rr J`. -/</span></span>
+<span class="ln" id="L358"><a id="RayGauge"></a><a class="no" href="#L358">358</a><span class="lk">structure</span> RayGauge (γ : Ray) (R : ℂ → Matrix n n ℂ) (J : Matrix n n ℂ) (ρ m : ℝ)</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    (Rr Rl : ℂ → Matrix n n ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  right_diff : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier),</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    DifferentiableAt ℂ Rr w ∧ (Rr w).det = 1</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  left_diff : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier),</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    DifferentiableAt ℂ Rl w ∧ (Rl w).det = 1</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>  right_eq : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier), w ∈ γ.right → Rr w = R w</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  left_eq : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier), w ∈ γ.left → Rl w = R w</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  right_jump : (<span class="lk">fun</span> w ↦ R w * J⁻¹ * (Rr w)⁻¹ - 1)</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier ∩ γ.left)] <span class="lk">fun</span> w ↦ ‖w‖ ^ (-m)</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  left_jump : (<span class="lk">fun</span> w ↦ R w * J * (Rl w)⁻¹ - 1)</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier ∩ γ.right)] <span class="lk">fun</span> w ↦ ‖w‖ ^ (-m)</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a><span class="lc">/-- If `R` is entire, its gauge condition says that the conjugated jumps are close to one. -/</span></span>
+<span class="ln" id="L372"><a id="RayGauge.of_differentiable"></a><a class="no" href="#L372">372</a><span class="lk">theorem</span> RayGauge.of_differentiable {γ : Ray} {R : ℂ → Matrix n n ℂ} {J : Matrix n n ℂ} {ρ m : ℝ}</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    (hR : Differentiable ℂ R) (h1 : ∀ z, (R z).det = 1)</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    (hr : (<span class="lk">fun</span> w ↦ R w * J⁻¹ * (R w)⁻¹ - 1)</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>      =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier)] <span class="lk">fun</span> w ↦ ‖w‖ ^ (-m))</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    (hl : (<span class="lk">fun</span> w ↦ R w * J * (R w)⁻¹ - 1)</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>      =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier)] <span class="lk">fun</span> w ↦ ‖w‖ ^ (-m)) :</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    RayGauge γ R J ρ m R R <span class="lk">where</span></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  right_diff := .of_forall <span class="lk">fun</span> w ↦ ⟨hR w, h1 w⟩</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  left_diff := .of_forall <span class="lk">fun</span> w ↦ ⟨hR w, h1 w⟩</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  right_eq := .of_forall <span class="lk">fun</span> _ _ ↦ rfl</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  left_eq := .of_forall <span class="lk">fun</span> _ _ ↦ rfl</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  right_jump := hr.mono (inf_le_inf_left _ (principal_mono.2 inter_subset_left))</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  left_jump := hl.mono (inf_le_inf_left _ (principal_mono.2 inter_subset_left))</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a></span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a><span class="lc">/-- Far out in a strip around a ray from the origin, `w = q * dir` with large real part of `q` and</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a><span class="lc">bounded imaginary part. -/</span></span>
+<span class="ln" id="L388"><a id="Ray.eventually_strip"></a><a class="no" href="#L388">388</a><span class="lk">theorem</span> Ray.eventually_strip {γ : Ray} (h0 : γ.base = 0) (ρ M : ℝ) :</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * ρ) γ.carrier), M ≤ (w * conj γ.dir).re ∧</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>      |(w * conj γ.dir).im| ≤ 2 * ρ ∧ w = γ.dir * (w * conj γ.dir) := <span class="lk">by</span></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  <span class="lk">refine</span> eventually_inf_principal.2 ?_</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  filter_upwards [tendsto_norm_cobounded_atTop.eventually_ge_atTop (M + 4 * ρ)] <span class="lk">with</span> w hw hws</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">obtain</span> ⟨x, ⟨r, hr, hx⟩, hxw⟩ := mem_thickening_iff.1 hws</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">rw</span> [h0, zero_add] at hx</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  <span class="lk">have</span> h1 : w * conj γ.dir - r = (w - x) * conj γ.dir := <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">rw</span> [hx]; linear_combination (r : ℂ) * γ.dir_mul_conj</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  <span class="lk">have</span> h2 : ‖w * conj γ.dir - r‖ &lt; 2 * ρ := <span class="lk">by</span></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    <span class="lk">rw</span> [h1, norm_mul, norm_conj, γ.norm_dir, mul_one, ← dist_eq_norm]; <span class="lk">exact</span> hxw</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>  <span class="lk">have</span> h3 : ‖w‖ ≤ r + 2 * ρ := <span class="lk">by</span></span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    <span class="lk">have</span> h4 : ‖x‖ = r := <span class="lk">by</span> <span class="lk">rw</span> [hx, norm_mul, γ.norm_dir, mul_one, norm_real,</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      Real.norm_of_nonneg hr.le]</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    <span class="lk">have</span> h5 := norm_sub_norm_le w x</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    <span class="lk">rw</span> [← dist_eq_norm] at h5</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    linarith</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">refine</span> ⟨?_, ?_, ?_⟩</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  · <span class="lk">have</span> := (abs_le.1 ((abs_re_le_norm _).trans h2.le)).1</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    <span class="lk">simp</span> only [sub_re, ofReal_re] at this</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    linarith</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  · <span class="lk">have</span> := (abs_im_le_norm _).trans h2.le</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  · linear_combination (-w) * γ.dir_mul_conj</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a></span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a><span class="lc">/-- Exponentials which decay are smaller than any power. -/</span></span>
+<span class="ln" id="L414"><a id="isBigO_exp_of_re_le"></a><a class="no" href="#L414">414</a><span class="lk">theorem</span> isBigO_exp_of_re_le {f : ℂ → ℂ} {l : Filter ℂ} (hl : l ≤ cobounded ℂ)</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    (h : ∀ᶠ w <span class="lk">in</span> l, (f w).re ≤ -‖w‖) (m : ℝ) : (<span class="lk">fun</span> w ↦ exp (f w)) =O[l] <span class="lk">fun</span> w ↦ ‖w‖ ^ m := <span class="lk">by</span></span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">have</span> h1 := ((isLittleO_exp_neg_mul_rpow_atTop one_pos m).comp_tendsto</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    (tendsto_norm_cobounded_atTop.mono_left hl)).isBigO</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  <span class="lk">refine</span> IsBigO.trans (IsBigO.of_bound 1 ?_) h1</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  filter_upwards [h] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  <span class="lk">rw</span> [norm_exp, one_mul, Function.comp_apply, Real.norm_of_nonneg (Real.exp_pos _).le, neg_mul,</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    one_mul]</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  <span class="lk">exact</span> Real.exp_le_exp.2 hw</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a></span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a><span class="lc">/-- Cauchy's estimate in a disc, from a bound on a dense set. -/</span></span>
+<span class="ln" id="L425"><a id="norm_deriv_le_of_dense"></a><a class="no" href="#L425">425</a><span class="lk">private</span> <span class="lk">theorem</span> norm_deriv_le_of_dense {N : ℂ → Matrix n n ℂ} {z : ℂ} {ρ c : ℝ} (hρ : 0 &lt; ρ)</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>    {s : Set ℂ} (hs : Dense s) (hN : DifferentiableOn ℂ N (ball z ρ))</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    (hb : ∀ w ∈ ball z ρ ∩ s, ‖N w‖ ≤ c) : ‖deriv N z‖ ≤ 2 * c / ρ := <span class="lk">by</span></span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  <span class="lk">have</span> h1 : ∀ w ∈ ball z ρ, ‖N w‖ ≤ c := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    intro w hw</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    <span class="lk">have</span> h2 : w ∈ closure (ball z ρ ∩ s) := hs.open_subset_closure_inter isOpen_ball hw</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    <span class="lk">have</span> hne : (𝓝[ball z ρ ∩ s] w).NeBot := mem_closure_iff_nhdsWithin_neBot.1 h2</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    <span class="lk">have</span> h3 := (hN.differentiableAt (isOpen_ball.mem_nhds hw)).continuousAt</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    <span class="lk">refine</span> le_of_tendsto (x := 𝓝[ball z ρ ∩ s] w)</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>      (h3.tendsto.mono_left nhdsWithin_le_nhds).norm ?_</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> x hx using hb x hx</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>  <span class="lk">have</span> hsub : closedBall z (ρ / 2) ⊆ ball z ρ := closedBall_subset_ball (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  <span class="lk">have</span> h4 := norm_deriv_le_of_forall_mem_sphere_norm_le (R := ρ / 2) (C := c) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    (hN.diffContOnCl_ball hsub) <span class="lk">fun</span> w hw ↦ h1 w (hsub (sphere_subset_closedBall hw))</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>  <span class="lk">refine</span> h4.trans (le_of_eq ?_)</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  field_simp</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a></span>
+<span class="ln" id="L442"><a id="norm_other_side_le"></a><a class="no" href="#L442">442</a><span class="lk">private</span> <span class="lk">theorem</span> norm_other_side_le {F E K : Matrix n n ℂ} {a b c p : ℝ} (hF : ‖F‖ ≤ a * p)</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    (hE : ‖E‖ ≤ b) (hK : ‖K‖ ≤ c * p) (ha : 0 ≤ a) (hb : 0 ≤ b)</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    (hp1 : p ≤ 1) : ‖(F + E) * (1 + K) - E‖ ≤ (a + (a + b) * c) * p := <span class="lk">by</span></span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">have</span> h1 : (F + E) * (1 + K) - E = F + (F + E) * K := <span class="lk">by</span></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    <span class="lk">rw</span> [Matrix.mul_add, Matrix.mul_one]; abel</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  <span class="lk">have</span> h2 : ‖F + E‖ ≤ a + b := (norm_add_le _ _).trans (<span class="lk">by</span> nlinarith)</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  calc _ ≤ ‖F‖ + ‖F + E‖ * ‖K‖ := (norm_add_le _ _).trans (<span class="lk">by</span> gcongr; <span class="lk">exact</span> norm_mul_le _ _)</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    _ ≤ a * p + (a + b) * (c * p) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a></span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a><span class="lc">/-- **Differentiating an expansion.** Let `Ψ` have constant jumps. If `Ψ R⁻¹ = E + O(|z| ^ (-m))` at</span></span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a><span class="lc">infinity, uniformly off the contour, then `(Ψ R⁻¹)' = E' + O(|z| ^ (-m))` there. -/</span></span>
+<span class="ln" id="L455"><a id="isBigO_deriv_of_gauge"></a><a class="no" href="#L455">455</a><span class="lk">theorem</span> isBigO_deriv_of_gauge [Finite ι] {D : JumpData n ι} {Ψ R E : ℂ → Matrix n n ℂ}</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    {J : ι → Matrix n n ℂ} {ρ m : ℝ} (hρ : 0 &lt; ρ) (hm : 0 ≤ m)</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    (hdisj : Pairwise <span class="lk">fun</span> j k ↦ Disjoint (D.ray j).carrier (D.ray k).carrier)</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    (hJ : D.IsPiecewiseConst J)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    (hd : DifferentiableOn ℂ Ψ D.contourᶜ) (hj : D.HasJump Ψ) (hsep : D.Separated ρ)</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    (hg : ∀ k, ∃ Rr Rl, RayGauge (D.ray k) R (J k) ρ m Rr Rl)</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    (hR : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, DifferentiableAt ℂ R z ∧ (R z).det = 1)</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    (hE : ∀ᶠ z <span class="lk">in</span> cobounded ℂ, DifferentiableAt ℂ E z) (hE1 : E =O[cobounded ℂ] <span class="lk">fun</span> _ ↦ (1 : ℝ))</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    (hF : (<span class="lk">fun</span> z ↦ Ψ z * (R z)⁻¹ - E z) =O[cobounded ℂ ⊓ 𝓟 D.contourᶜ] <span class="lk">fun</span> z ↦ ‖z‖ ^ (-m)) :</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    (<span class="lk">fun</span> z ↦ deriv (<span class="lk">fun</span> w ↦ Ψ w * (R w)⁻¹) z - deriv E z)</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      =O[cobounded ℂ ⊓ 𝓟 D.contourᶜ] <span class="lk">fun</span> z ↦ ‖z‖ ^ (-m) := <span class="lk">by</span></span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">have</span> hJ1 := hJ.det_infinity</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>  <span class="lk">have</span> hdense : Dense D.contourᶜ := (D.isPiecewiseLinear hdisj).dense_compl</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>  <span class="lk">have</span> hΓo : IsOpen D.contourᶜ := (D.isPiecewiseLinear hdisj).isClosed.isOpen_compl</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  choose Rr Rl hg using hg</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  <span class="lk">obtain</span> ⟨a, ha, h1⟩ := hF.exists_nonneg</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>  <span class="lk">obtain</span> ⟨b, hb, h2⟩ := hE1.exists_nonneg</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">have</span> h3 := <span class="lk">fun</span> k ↦ (hg k).right_jump.exists_nonneg</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>  <span class="lk">have</span> h4 := <span class="lk">fun</span> k ↦ (hg k).left_jump.exists_nonneg</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  choose c hc h3 using h3</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  choose c' hc' h4 using h4</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  <span class="lk">have</span> : Fintype ι := Fintype.ofFinite ι</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>  <span class="lk">set</span> K := ∑ k, (c k + c' k)</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>  <span class="lk">have</span> hcK : ∀ k, c k ≤ K ∧ c' k ≤ K := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    <span class="lk">have</span> := Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ c k + c' k)</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      (<span class="lk">fun</span> i _ ↦ add_nonneg (hc i) (hc' i)) (Finset.mem_univ k)</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    constructor &lt;;&gt; linarith [hc k, hc' k]</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>  <span class="lk">have</span> hK : 0 ≤ K := Finset.sum_nonneg <span class="lk">fun</span> k _ ↦ add_nonneg (hc k) (hc' k)</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>  <span class="lc">-- everything holds outside a large disc</span></span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>  <span class="lk">have</span> hall : ∀ᶠ w : ℂ <span class="lk">in</span> cobounded ℂ, 1 ≤ ‖w‖ ∧ DifferentiableAt ℂ E w ∧ ‖E w‖ ≤ b ∧</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      (w ∈ D.contourᶜ → DifferentiableAt ℂ R w ∧ (R w).det = 1 ∧</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>        ‖Ψ w * (R w)⁻¹ - E w‖ ≤ a * ‖w‖ ^ (-m)) ∧</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>      (∀ k, w ∈ (D.ray k).carrier → D.jump k w = J k) ∧ w ∉ D.basePoints ∧</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>      ∀ k, w ∈ thickening (2 * ρ) (D.ray k).carrier →</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>        (DifferentiableAt ℂ (Rr k) w ∧ (Rr k w).det = 1) ∧</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>        (DifferentiableAt ℂ (Rl k) w ∧ (Rl k w).det = 1) ∧</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>        (w ∈ (D.ray k).right → Rr k w = R w) ∧ (w ∈ (D.ray k).left → Rl k w = R w) ∧</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>        (w ∈ (D.ray k).left → ‖R w * (J k)⁻¹ * (Rr k w)⁻¹ - 1‖ ≤ K * ‖w‖ ^ (-m)) ∧</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>        (w ∈ (D.ray k).right → ‖R w * J k * (Rl k w)⁻¹ - 1‖ ≤ K * ‖w‖ ^ (-m)) := <span class="lk">by</span></span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>    <span class="lk">have</span> e1 := h1.bound</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    <span class="lk">have</span> e2 := h2.bound</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    <span class="lk">have</span> e3 := eventually_all.2 <span class="lk">fun</span> k ↦ eventually_inf_principal.1 (hg k).right_diff</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    <span class="lk">have</span> e4 := eventually_all.2 <span class="lk">fun</span> k ↦ eventually_inf_principal.1 (hg k).left_diff</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>    <span class="lk">have</span> e5 := eventually_all.2 <span class="lk">fun</span> k ↦ eventually_inf_principal.1 (hg k).right_eq</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    <span class="lk">have</span> e6 := eventually_all.2 <span class="lk">fun</span> k ↦ eventually_inf_principal.1 (hg k).left_eq</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>    <span class="lk">have</span> e7 := eventually_all.2 <span class="lk">fun</span> k ↦ eventually_inf_principal.1 (h3 k).bound</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    <span class="lk">have</span> e8 := eventually_all.2 <span class="lk">fun</span> k ↦ eventually_inf_principal.1 (h4 k).bound</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>    filter_upwards [tendsto_norm_cobounded_atTop.eventually_ge_atTop 1, hE, e2,</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>      eventually_inf_principal.1 e1, eventually_inf_principal.1 hR,</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>      eventually_all.2 hJ.infinity,</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>      (<span class="lk">show</span> ∀ᶠ w <span class="lk">in</span> cobounded ℂ, w ∉ D.basePoints <span class="lk">from</span> (finite_range _).isBounded),</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>      e3, e4, e5, e6, e7, e8]</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>      <span class="lk">with</span> w i1 i2 i3 i4 i5 i0 i0' i6 i7 i8 i9 i10 i11</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>    <span class="lk">have</span> hp : ‖‖w‖ ^ (-m)‖ = ‖w‖ ^ (-m) := Real.norm_of_nonneg (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>    <span class="lk">simp</span> only [hp] at i4 i10 i11</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    <span class="lk">refine</span> ⟨i1, i2, <span class="lk">by</span> <span class="lk">simpa</span> using i3, <span class="lk">fun</span> hw ↦ ⟨(i5 hw).1, (i5 hw).2, i4 hw⟩, i0, i0', <span class="lk">fun</span> k hk ↦</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>      ⟨i6 k hk, i7 k hk, i8 k hk, i9 k hk, <span class="lk">fun</span> hl ↦ (i10 k ⟨hk, hl⟩).trans ?_,</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>        <span class="lk">fun</span> hr ↦ (i11 k ⟨hk, hr⟩).trans ?_⟩⟩</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>    · gcongr; <span class="lk">exact</span> (hcK k).1</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>    · gcongr; <span class="lk">exact</span> (hcK k).2</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  <span class="lk">obtain</span> ⟨X, -, hX⟩ := (hasBasis_cobounded_norm).eventually_iff.1 hall</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>  <span class="lk">refine</span> IsBigO.of_bound (2 * ((a + (a + b) * K) * 2 ^ m) / ρ) (eventually_inf_principal.2 ?_)</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>  filter_upwards [hsep, tendsto_norm_cobounded_atTop.eventually_ge_atTop (|X| + 2 * ρ + 2)]</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>    <span class="lk">with</span> z hz hzX hzΓ</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  <span class="lk">have</span> hXa := le_abs_self X</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>  <span class="lk">have</span> hXn := abs_nonneg X</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>  <span class="lk">have</span> hw1 : ∀ w ∈ ball z ρ, X ≤ ‖w‖ ∧ ‖z‖ / 2 ≤ ‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>    intro w hw</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    <span class="lk">have</span> h5 := norm_sub_norm_le z w</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>    <span class="lk">rw</span> [← dist_eq_norm, dist_comm] at h5</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>    constructor &lt;;&gt; linarith [mem_ball.1 hw]</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>  <span class="lk">have</span> hw2 : ∀ w ∈ ball z ρ, ‖w‖ ^ (-m) ≤ 2 ^ m * ‖z‖ ^ (-m) := <span class="lk">by</span></span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>    intro w hw</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    <span class="lk">have</span> hz0 : 0 &lt; ‖z‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>    calc ‖w‖ ^ (-m) ≤ (‖z‖ / 2) ^ (-m) :=</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>          Real.rpow_le_rpow_of_nonpos (<span class="lk">by</span> linarith) (hw1 w hw).2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>      _ = _ := <span class="lk">by</span></span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>          <span class="lk">rw</span> [Real.div_rpow hz0.le (<span class="lk">by</span> norm_num), Real.rpow_neg (<span class="lk">by</span> norm_num : (0 : ℝ) ≤ 2)]</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>          field_simp</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>  <span class="lc">-- the estimate from a holomorphic function on the disc</span></span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>  <span class="lk">have</span> fin : ∀ N : ℂ → Matrix n n ℂ, DifferentiableOn ℂ N (ball z ρ) →</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>      (<span class="lk">fun</span> w ↦ Ψ w * (R w)⁻¹) =ᶠ[𝓝 z] N →</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>      (∀ w ∈ ball z ρ ∩ D.contourᶜ, ‖N w - E w‖ ≤ (a + (a + b) * K) * ‖w‖ ^ (-m)) →</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>      ‖deriv (<span class="lk">fun</span> w ↦ Ψ w * (R w)⁻¹) z - deriv E z‖ ≤</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>        2 * ((a + (a + b) * K) * 2 ^ m) / ρ * ‖‖z‖ ^ (-m)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>    intro N hN hNe hNb</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>    <span class="lk">have</span> hzb : z ∈ ball z ρ := mem_ball_self hρ</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>    <span class="lk">have</span> hEz := (hX (hw1 z hzb).1).2.1</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>    <span class="lk">have</span> hNd : deriv (<span class="lk">fun</span> w ↦ Ψ w * (R w)⁻¹) z = deriv N z := hNe.deriv_eq</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>    <span class="lk">have</span> hNE : deriv N z - deriv E z = deriv (<span class="lk">fun</span> w ↦ N w - E w) z :=</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>      (deriv_fun_sub (hN.differentiableAt (isOpen_ball.mem_nhds hzb)) hEz).symm</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>    <span class="lk">rw</span> [hNd, hNE]</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>    <span class="lk">have</span> h5 : 0 ≤ a + (a + b) * K := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>    <span class="lk">refine</span> (norm_deriv_le_of_dense hρ hdense (c := (a + (a + b) * K) * (2 ^ m * ‖z‖ ^ (-m)))</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>      (hN.sub <span class="lk">fun</span> w hw ↦ (hX (hw1 w hw).1).2.1.differentiableWithinAt) <span class="lk">fun</span> w hw ↦</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>      (hNb w hw).trans (mul_le_mul_of_nonneg_left (hw2 w hw.1) h5)).trans (le_of_eq ?_)</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>    <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>    ring</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>  <span class="lk">have</span> hle : a ≤ a + (a + b) * K := <span class="lk">by</span> nlinarith [mul_nonneg (add_nonneg ha hb) hK]</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>  <span class="lk">have</span> hdir : ∀ w ∈ ball z ρ ∩ D.contourᶜ,</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>      ‖Ψ w * (R w)⁻¹ - E w‖ ≤ (a + (a + b) * K) * ‖w‖ ^ (-m) := <span class="lk">fun</span> w hw ↦</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>    ((hX (hw1 w hw.1).1).2.2.2.1 hw.2).2.2.trans (<span class="lk">by</span> gcongr)</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>  rcases hz <span class="lk">with</span> hz | ⟨k, hk1, hk2, hk3⟩</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>  · <span class="lk">refine</span> fin _ (<span class="lk">fun</span> w hw ↦ DifferentiableAt.differentiableWithinAt ?_) .rfl hdir</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>    <span class="lk">refine</span> (hd.differentiableAt (hΓo.mem_nhds (hz hw))).mul (DifferentiableAt.matrix_inv</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>      ((hX (hw1 w hw).1).2.2.2.1 (hz hw)).1 ?_)</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>    filter_upwards [isOpen_ball.mem_nhds hw] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>    <span class="lk">exact</span> ((hX (hw1 x hx).1).2.2.2.1 (hz hx)).2.1</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>  · <span class="lk">obtain</span> ⟨G, hG, hGr, hGl⟩ := D.exists_extension</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>      (<span class="lk">fun</span> w hw ↦ (hX (hw1 w hw.1).1).2.2.2.2.1 k hw.2) (hJ1 k) hd hj isOpen_ball</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>      (<span class="lk">fun</span> w hw ↦ (hX (hw1 w hw).1).2.2.2.2.2.1) hk3 hk1</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>    <span class="lk">have</span> hth : ∀ w ∈ ball z ρ, w ∈ thickening (2 * ρ) (D.ray k).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>      intro w hw</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>      <span class="lk">obtain</span> ⟨x, hx, hxk⟩ := hk2</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>      <span class="lk">refine</span> mem_thickening_iff.2 ⟨x, hxk, ?_⟩</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>      <span class="lk">have</span> := dist_triangle_right w x z</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>      linarith [mem_ball.1 hw, mem_ball.1 hx]</span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>    <span class="lk">have</span> hside : ∀ w ∈ ball z ρ ∩ D.contourᶜ, w ∈ (D.ray k).left ∨ w ∈ (D.ray k).right := <span class="lk">by</span></span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>      intro w hw</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>      rcases hk3 hw.1 <span class="lk">with</span> h | h</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>      · <span class="lk">exact</span> h</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>      · <span class="lk">refine</span> absurd (mem_iUnion.2 ⟨k, ?_⟩) hw.2</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>        <span class="lk">rw</span> [Ray.closedCarrier_eq]; <span class="lk">exact</span> mem_insert_of_mem _ h</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>    <span class="lk">have</span> hzb : z ∈ ball z ρ := mem_ball_self hρ</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>    <span class="lk">have</span> hJu : IsUnit (J k).det := <span class="lk">by</span> <span class="lk">rw</span> [hJ1]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>    <span class="lc">-- the bound on the other side of the ray</span></span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>    <span class="lk">have</span> hother : ∀ (w : ℂ) (Q R' : Matrix n n ℂ), w ∈ ball z ρ ∩ D.contourᶜ →</span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>        ‖R w * Q * R' - 1‖ ≤ K * ‖w‖ ^ (-m) →</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>        ‖Ψ w * Q * R' - E w‖ ≤ (a + (a + b) * K) * ‖w‖ ^ (-m) := <span class="lk">by</span></span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>      intro w Q R' hw hQ</span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a>      <span class="lk">obtain</span> ⟨i1, -, i3, i4, -⟩ := hX (hw1 w hw.1).1</span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a>      <span class="lk">obtain</span> ⟨-, i5, i6⟩ := i4 hw.2</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>      <span class="lk">have</span> hRu : IsUnit (R w).det := <span class="lk">by</span> <span class="lk">rw</span> [i5]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>      <span class="lk">have</span> h5 : Ψ w * Q * R' = (Ψ w * (R w)⁻¹ - E w + E w) * (1 + (R w * Q * R' - 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>        <span class="lk">rw</span> [sub_add_cancel, add_sub_cancel]</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>        <span class="lk">rw</span> [← Matrix.mul_assoc (R w)⁻¹, Matrix.nonsing_inv_mul _ hRu, Matrix.one_mul]</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>      <span class="lk">rw</span> [h5]</span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>      <span class="lk">exact</span> norm_other_side_le i6 i3 hQ ha hb</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>        (Real.rpow_le_one_of_one_le_of_nonpos i1 (<span class="lk">by</span> linarith))</span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>    rcases hside z ⟨hzb, hzΓ⟩ <span class="lk">with</span> hzl | hzr</span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>    · <span class="lc">-- `z` on the left: continue `Ψ` from the left</span></span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>      <span class="lk">refine</span> fin (<span class="lk">fun</span> w ↦ G w * J k * (Rl k w)⁻¹) (<span class="lk">fun</span> w hw ↦ ?_) ?_ <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>      · <span class="lk">refine</span> DifferentiableAt.differentiableWithinAt</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>          (((hG.differentiableAt (isOpen_ball.mem_nhds hw)).mul_const _).mul</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>            (DifferentiableAt.matrix_inv ((hX (hw1 w hw).1).2.2.2.2.2.2 k (hth w hw)).2.1.1 ?_))</span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>        filter_upwards [isOpen_ball.mem_nhds hw] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>        <span class="lk">exact</span> ((hX (hw1 x hx).1).2.2.2.2.2.2 k (hth x hx)).2.1.2</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>      · filter_upwards [isOpen_ball.mem_nhds hzb, (Ray.isOpen_left _).mem_nhds hzl] <span class="lk">with</span> w hw hwl</span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>        <span class="lk">rw</span> [hGl w ⟨hw, hwl⟩, ((hX (hw1 w hw).1).2.2.2.2.2.2 k (hth w hw)).2.2.2.1 hwl]</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>      · <span class="lk">obtain</span> ⟨-, -, -, i4, -, i6⟩ := (hX (hw1 w hw.1).1).2.2.2.2.2.2 k (hth w hw.1)</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>        rcases hside w hw <span class="lk">with</span> hwl | hwr</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>        · <span class="lk">rw</span> [← hGl w ⟨hw.1, hwl⟩, i4 hwl]</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>          <span class="lk">exact</span> hdir w hw</span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>        · <span class="lk">rw</span> [← hGr w ⟨hw.1, hwr⟩]</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>          <span class="lk">exact</span> hother w _ _ hw (i6 hwr)</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>    · <span class="lk">refine</span> fin (<span class="lk">fun</span> w ↦ G w * (Rr k w)⁻¹) (<span class="lk">fun</span> w hw ↦ ?_) ?_ <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>      · <span class="lk">refine</span> DifferentiableAt.differentiableWithinAt</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>          ((hG.differentiableAt (isOpen_ball.mem_nhds hw)).mul</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>            (DifferentiableAt.matrix_inv ((hX (hw1 w hw).1).2.2.2.2.2.2 k (hth w hw)).1.1 ?_))</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>        filter_upwards [isOpen_ball.mem_nhds hw] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a>        <span class="lk">exact</span> ((hX (hw1 x hx).1).2.2.2.2.2.2 k (hth x hx)).1.2</span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>      · filter_upwards [isOpen_ball.mem_nhds hzb, (Ray.isOpen_right _).mem_nhds hzr] <span class="lk">with</span> w hw hwr</span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>        <span class="lk">rw</span> [hGr w ⟨hw, hwr⟩, ((hX (hw1 w hw).1).2.2.2.2.2.2 k (hth w hw)).2.2.1 hwr]</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>      · <span class="lk">obtain</span> ⟨-, -, i3, -, i5, -⟩ := (hX (hw1 w hw.1).1).2.2.2.2.2.2 k (hth w hw.1)</span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a>        rcases hside w hw <span class="lk">with</span> hwl | hwr</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>        · <span class="lk">have</span> h5 : G w = Ψ w * (J k)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a>            <span class="lk">rw</span> [hGl w ⟨hw.1, hwl⟩, Matrix.mul_assoc, Matrix.mul_nonsing_inv _ hJu, Matrix.mul_one]</span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>          <span class="lk">rw</span> [h5]</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>          <span class="lk">exact</span> hother w _ _ hw (i5 hwl)</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>        · <span class="lk">rw</span> [← hGr w ⟨hw.1, hwr⟩, i3 hwr]</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>          <span class="lk">exact</span> hdir w hw</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a></span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

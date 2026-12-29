@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIVEquation.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIVEquation.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIVEquation.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIVLax</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.ParabolicCylinder</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The Painlevé IV equation</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">The first part is about differential equations only.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `IsP4Solution α β V w w'`: `w'' = w'² / (2w) + 3/2 w³ + 4 x w² + 2 (x² - α) w + β / w`,</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  without denominators; `IsP4Solution.eq_div` is the usual form.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `IsPIVSystem`: the system of five equations and its two integrals, in the variable</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `x = exp (-iπ/4) s`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsPIVSystem.isP4Solution`: `w = -2u / b` solves Painlevé IV with `α = 2κ - 1`, `β = -8ν²`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsPIVSystem.hamilton`, `IsPIVSystem.hamiltonian_eq`, `pivHamiltonianJM_eq`: the Hamiltonian</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  form, and the shift to the Hamiltonian of Jimbo and Miwa.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `IsPIVSystem.sigma_form`, `IsPIVSystem.sigma_form_JM`: the two quadratic equations of second</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  order.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `IsP4Solution.dual`: the symmetry `w (x) ↦ i w (-i x)`, `α ↦ -α`.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `isP4Solution_riccati`, `isP4Solution_riccati'`, and the special solutions in terms of parabolic</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">  cylinder functions, of the error function, and the rational ones.</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">The second part applies this to the model problem: `piv_isPIVSystem`, `piv_isP4Solution`,</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">`piv_sigma_eq`.</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">-/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">open</span> Filter Topology Bornology Set Complex</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a><span class="lk">variable</span> {α β κ ν : ℂ} {V : Set ℂ} {w w' b c z u v φ φ' : ℂ → ℂ} {x : ℂ}</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- `w`, with derivative `w'`, solves</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">`2 w w'' = (w')² + 3 w⁴ + 8 x w³ + 4 (x² - α) w² + 2 β` on `V`. -/</span></span>
+<span class="ln" id="L39"><a id="IsP4Solution"></a><a class="no" href="#L39">39</a><span class="lk">def</span> IsP4Solution (α β : ℂ) (V : Set ℂ) (w w' : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  ∀ x ∈ V, HasDerivAt w (w' x) x ∧ ∃ w₂, HasDerivAt w' w₂ x ∧</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    2 * w x * w₂ = w' x ^ 2 + 3 * w x ^ 4 + 8 * x * w x ^ 3 + 4 * (x ^ 2 - α) * w x ^ 2 + 2 * β</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">/-- **The Painlevé IV equation** [DLMF 32.2.4], where `w ≠ 0`. -/</span></span>
+<span class="ln" id="L44"><a id="IsP4Solution.eq_div"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> IsP4Solution.eq_div (h : IsP4Solution α β V w w') (hx : x ∈ V) (hw : w x ≠ 0) :</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    deriv w' x = w' x ^ 2 / (2 * w x) + 3 / 2 * w x ^ 3 + 4 * x * w x ^ 2 +</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      2 * (x ^ 2 - α) * w x + β / w x := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">obtain</span> ⟨-, w₂, h2, h3⟩ := h x hx</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">rw</span> [h2.deriv]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  field_simp</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  linear_combination h3</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a><span class="lc">/-- **The dual variable**: `i w (-i x)` solves the equation with `-α`. -/</span></span>
+<span class="ln" id="L53"><a id="IsP4Solution.dual"></a><a class="no" href="#L53">53</a><span class="lk">theorem</span> IsP4Solution.dual (h : IsP4Solution α β V w w') :</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    IsP4Solution (-α) β {x | -I * x ∈ V} (<span class="lk">fun</span> x ↦ I * w (-I * x)) <span class="lk">fun</span> x ↦ w' (-I * x) := <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  intro x hx</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">obtain</span> ⟨h1, w₂, h2, h3⟩ := h _ hx</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">have</span> h0 : HasDerivAt (<span class="lk">fun</span> x ↦ -I * x) (-I) x := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul (-I)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">have</span> h4 : HasDerivAt (<span class="lk">fun</span> x ↦ w (-I * x)) (w' (-I * x) * -I) x := h1.comp x h0</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">refine</span> ⟨(h4.const_mul I).congr_deriv ?_, _, h2.comp x h0, ?_⟩</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  · linear_combination (-w' (-I * x)) * I_sq</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  · <span class="lk">have</span> e4 : I ^ 4 = 1 := I_pow_four</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    linear_combination h3 - (2 * w (-I * x) * w₂ + 8 * x * w (-I * x) ^ 3 * I +</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      4 * α * w (-I * x) ^ 2) * I_sq - 3 * w (-I * x) ^ 4 * e4</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a><span class="lc">/-! ### The system -/</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a><span class="lc">/-- The five equations and the two integrals, in the variable `x`. -/</span></span>
+<span class="ln" id="L68"><a id="IsPIVSystem"></a><a class="no" href="#L68">68</a><span class="lk">structure</span> IsPIVSystem (κ ν : ℂ) (V : Set ℂ) (b c z u v : ℂ → ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  deriv_b : ∀ x ∈ V, HasDerivAt b (-2 * x * b x + 2 * u x) x</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  deriv_c : ∀ x ∈ V, HasDerivAt c (2 * x * c x - 2 * v x) x</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  deriv_z : ∀ x ∈ V, HasDerivAt z (b x * v x - c x * u x) x</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  deriv_u : ∀ x ∈ V, HasDerivAt u (-2 * b x * z x) x</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  deriv_v : ∀ x ∈ V, HasDerivAt v (2 * c x * z x) x</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  integral : ∀ x ∈ V, z x ^ 2 + u x * v x = ν ^ 2</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  integral' : ∀ x ∈ V, b x * c x = -2 * (z x + κ)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lk">namespace</span> IsPIVSystem</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lc">/-- `w' = w² + 2 x w + 4 z` for `w = -2u / b`. -/</span></span>
+<span class="ln" id="L80"><a id="hasDerivAt_w"></a><a class="no" href="#L80">80</a><span class="lk">theorem</span> hasDerivAt_w (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) (hb : b x ≠ 0) :</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    HasDerivAt (<span class="lk">fun</span> x ↦ -2 * (u x / b x))</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>      ((-2 * (u x / b x)) ^ 2 + 2 * x * (-2 * (u x / b x)) + 4 * z x) x := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">refine</span> (((h.deriv_u x hx).div (h.deriv_b x hx) hb).const_mul (-2)).congr_deriv ?_</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  field_simp</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  ring</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a><span class="lc">/-- `w z' = 2 (z² - ν²) - (z + κ) w²`. -/</span></span>
+<span class="ln" id="L88"><a id="w_mul_deriv_z"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> w_mul_deriv_z (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) (hb : b x ≠ 0) :</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    -2 * (u x / b x) * (b x * v x - c x * u x) =</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>      2 * (z x ^ 2 - ν ^ 2) - (z x + κ) * (-2 * (u x / b x)) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">have</span> h1 := h.integral x hx</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> h2 := h.integral' x hx</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  field_simp</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  linear_combination (-b x ^ 2) * h1 + u x ^ 2 * h2</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a><span class="lc">/-- **The Painlevé IV equation** with `α = 2κ - 1` and `β = -8ν²`. -/</span></span>
+<span class="ln" id="L97"><a id="isP4Solution"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> isP4Solution (h : IsPIVSystem κ ν V b c z u v) (hb : ∀ x ∈ V, b x ≠ 0) :</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    IsP4Solution (2 * κ - 1) (-8 * ν ^ 2) V (<span class="lk">fun</span> x ↦ -2 * (u x / b x))</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>      <span class="lk">fun</span> x ↦ (-2 * (u x / b x)) ^ 2 + 2 * x * (-2 * (u x / b x)) + 4 * z x := <span class="lk">by</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  intro x hx</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> h1 := h.hasDerivAt_w hx (hb x hx)</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ 2 * x) 2 x := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul 2</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">refine</span> ⟨h1, _, ((h1.pow 2).add (h2.mul h1)).add ((h.deriv_z x hx).const_mul 4), ?_⟩</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> h3 := h.w_mul_deriv_z hx (hb x hx)</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  beta_reduce</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  generalize -2 * (u x / b x) = W at h3 ⊢</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  push_cast</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  linear_combination 8 * h3</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a><span class="lc">/-- `w = -2x - b' / b`. -/</span></span>
+<span class="ln" id="L111"><a id="w_eq"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> w_eq (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) (hb : b x ≠ 0) :</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    -2 * (u x / b x) = -2 * x - deriv b x / b x := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">rw</span> [(h.deriv_b x hx).deriv]; field_simp; ring</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a><span class="lc">/-- If `c = 0`, then `v = 0`, `z = -κ` and `κ² = ν²`. -/</span></span>
+<span class="ln" id="L116"><a id="of_c_eq_zero"></a><a class="no" href="#L116">116</a><span class="lk">theorem</span> of_c_eq_zero (h : IsPIVSystem κ ν V b c z u v) (hV : IsOpen V) (hc : ∀ x ∈ V, c x = 0)</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    (hx : x ∈ V) : v x = 0 ∧ z x = -κ ∧ κ ^ 2 = ν ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> h1 : c =ᶠ[𝓝 x] <span class="lk">fun</span> _ ↦ 0 := <span class="lk">by</span> filter_upwards [hV.mem_nhds hx] <span class="lk">with</span> t ht using hc t ht</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> h2 := (h.deriv_c x hx).unique ((hasDerivAt_const x (0 : ℂ)).congr_of_eventuallyEq h1)</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> h3 := h.integral' x hx</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">have</span> h4 := h.integral x hx</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">rw</span> [hc x hx] at h2 h3</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">have</span> hv : v x = 0 := <span class="lk">by</span> linear_combination -h2 / 2</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">have</span> hz : z x = -κ := <span class="lk">by</span> linear_combination h3 / 2</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">refine</span> ⟨hv, hz, ?_⟩</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">rw</span> [hv, hz] at h4</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  linear_combination h4</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a><span class="lk">end</span> IsPIVSystem</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a><span class="lc">/-! ### The Hamiltonian -/</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a><span class="lc">/-- `H = 2 w p² + (w² + 2 x w - 4ν) p + (κ - ν) w`. -/</span></span>
+<span class="ln" id="L134"><a id="pivHamiltonian"></a><a class="no" href="#L134">134</a><span class="lk">def</span> pivHamiltonian (κ ν w p x : ℂ) : ℂ :=</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  2 * w * p ^ 2 + (w ^ 2 + 2 * x * w - 4 * ν) * p + (κ - ν) * w</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a><span class="lc">/-- The Hamiltonian of Jimbo and Miwa with the parameters `θ₀`, `θ∞`. -/</span></span>
+<span class="ln" id="L138"><a id="pivHamiltonianJM"></a><a class="no" href="#L138">138</a><span class="lk">def</span> pivHamiltonianJM (θ₀ θi w P x : ℂ) : ℂ :=</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  2 * w * P ^ 2 - (w ^ 2 + 2 * x * w + 2 * θ₀) * P + (θ₀ + θi) * w</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a><span class="lc">/-- The canonical shift `P = p + w/2 + x`, with `θ₀ = 2ν` and `θ∞ = κ - ν - 1`. -/</span></span>
+<span class="ln" id="L142"><a id="pivHamiltonianJM_eq"></a><a class="no" href="#L142">142</a><span class="lk">theorem</span> pivHamiltonianJM_eq (κ ν w p x : ℂ) :</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    pivHamiltonianJM (2 * ν) (κ - ν - 1) w (p + w / 2 + x) x =</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>      pivHamiltonian κ ν w p x - w - 4 * ν * x := <span class="lk">by</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">rw</span> [pivHamiltonianJM, pivHamiltonian]; ring</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a><span class="lc">/-- The partial derivatives of the Hamiltonian. -/</span></span>
+<span class="ln" id="L148"><a id="hasDerivAt_pivHamiltonian"></a><a class="no" href="#L148">148</a><span class="lk">theorem</span> hasDerivAt_pivHamiltonian (κ ν w p x : ℂ) :</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    HasDerivAt (<span class="lk">fun</span> p ↦ pivHamiltonian κ ν w p x) (4 * w * p + (w ^ 2 + 2 * x * w - 4 * ν)) p ∧</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      HasDerivAt (<span class="lk">fun</span> w ↦ pivHamiltonian κ ν w p x)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>        (2 * p ^ 2 + (2 * w + 2 * x) * p + (κ - ν)) w := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  unfold pivHamiltonian</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  constructor</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  · <span class="lk">refine</span> ((((hasDerivAt_pow 2 p).const_mul (2 * w)).add ((hasDerivAt_id p).const_mul</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      (w ^ 2 + 2 * x * w - 4 * ν))).add_const ((κ - ν) * w)).congr_deriv ?_</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    push_cast; ring</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  · <span class="lk">refine</span> ((((((hasDerivAt_id w).const_mul 2).mul_const (p ^ 2))).add</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      ((((hasDerivAt_pow 2 w).add ((hasDerivAt_id w).const_mul (2 * x))).sub_const</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>        (4 * ν)).mul_const p)).add ((hasDerivAt_id w).const_mul (κ - ν))).congr_deriv ?_</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    push_cast; ring</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a><span class="lk">namespace</span> IsPIVSystem</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a><span class="lc">/-- **Hamilton's equations** `w' = ∂H/∂p`, `p' = -∂H/∂w` for `p = (z + ν) / w`. -/</span></span>
+<span class="ln" id="L165"><a id="hamilton"></a><a class="no" href="#L165">165</a><span class="lk">theorem</span> hamilton (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) (hb : b x ≠ 0)</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    (hw : -2 * (u x / b x) ≠ 0) :</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    HasDerivAt (<span class="lk">fun</span> x ↦ -2 * (u x / b x)) (deriv (<span class="lk">fun</span> p ↦ pivHamiltonian κ ν (-2 * (u x / b x)) p x)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>        ((z x + ν) / (-2 * (u x / b x)))) x ∧</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      HasDerivAt (<span class="lk">fun</span> x ↦ (z x + ν) / (-2 * (u x / b x)))</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>        (-deriv (<span class="lk">fun</span> w ↦ pivHamiltonian κ ν w ((z x + ν) / (-2 * (u x / b x))) x)</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>          (-2 * (u x / b x))) x := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">rw</span> [(hasDerivAt_pivHamiltonian κ ν _ _ x).1.deriv, (hasDerivAt_pivHamiltonian κ ν _ _ x).2.deriv]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> h1 := h.hasDerivAt_w hx hb</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">have</span> h3 := h.w_mul_deriv_z hx hb</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> h2 := ((h.deriv_z x hx).add_const ν).div h1 hw</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  constructor</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  · <span class="lk">refine</span> h1.congr_deriv ?_</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    generalize -2 * (u x / b x) = W at hw ⊢</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    field_simp; ring</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  · <span class="lk">refine</span> h2.congr_deriv ?_</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    generalize -2 * (u x / b x) = W at hw h3 ⊢</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    field_simp</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    linear_combination h3</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a><span class="lc">/-- The value of the Hamiltonian: `b v + c u + 2 x z + 2 ν x`. -/</span></span>
+<span class="ln" id="L186"><a id="hamiltonian_eq"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> hamiltonian_eq (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) (hb : b x ≠ 0)</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    (hw : -2 * (u x / b x) ≠ 0) :</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    pivHamiltonian κ ν (-2 * (u x / b x)) ((z x + ν) / (-2 * (u x / b x))) x =</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      b x * v x + c x * u x + 2 * x * z x + 2 * ν * x := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> h1 := h.integral' x hx</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> h3 := h.w_mul_deriv_z hx hb</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> h4 : c x * u x = -2 * (u x / b x) * (z x + κ) := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    field_simp; linear_combination u x * h1</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">have</span> h5 : -2 * (u x / b x) * (b x * v x) = 2 * (z x ^ 2 - ν ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    linear_combination h3 + (-2 * (u x / b x)) * h4</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">rw</span> [h4, pivHamiltonian]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  generalize -2 * (u x / b x) = W at hw h5 ⊢</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  field_simp</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  linear_combination -h5</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a><span class="lc">/-! ### The sigma form -/</span></span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a><span class="lc">/-- The derivative of `σ = b v + c u + 2 x (z + κ)` is `2 (z + κ)`. -/</span></span>
+<span class="ln" id="L204"><a id="hasDerivAt_sigma"></a><a class="no" href="#L204">204</a><span class="lk">theorem</span> hasDerivAt_sigma (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) :</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    HasDerivAt (<span class="lk">fun</span> x ↦ b x * v x + c x * u x + 2 * x * (z x + κ)) (2 * (z x + κ)) x := <span class="lk">by</span></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ 2 * x) 2 x := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul 2</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">refine</span> ((((h.deriv_b x hx).mul (h.deriv_v x hx)).add ((h.deriv_c x hx).mul (h.deriv_u x hx))).add</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    (h2.mul ((h.deriv_z x hx).add_const κ))).congr_deriv ?_</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  ring</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a><span class="lc">/-- **The sigma form** of Painlevé IV:</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a><span class="lc">`(σ'')² = 4 (x σ' - σ)² - 4 σ' (σ' - 2κ - 2ν) (σ' - 2κ + 2ν)`. It holds without assumptions on</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a><span class="lc">zeros. -/</span></span>
+<span class="ln" id="L214"><a id="sigma_form"></a><a class="no" href="#L214">214</a><span class="lk">theorem</span> sigma_form (h : IsPIVSystem κ ν V b c z u v) (hx : x ∈ V) :</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">let</span> σ := b x * v x + c x * u x + 2 * x * (z x + κ)</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">let</span> σ' := 2 * (z x + κ)</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    HasDerivAt (<span class="lk">fun</span> x ↦ 2 * (z x + κ)) (2 * (b x * v x - c x * u x)) x ∧</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      (2 * (b x * v x - c x * u x)) ^ 2 =</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>        4 * (x * σ' - σ) ^ 2 - 4 * σ' * (σ' - 2 * κ - 2 * ν) * (σ' - 2 * κ + 2 * ν) := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">refine</span> ⟨((h.deriv_z x hx).add_const κ).const_mul 2, ?_⟩</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">have</span> h1 := h.integral x hx</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">have</span> h2 := h.integral' x hx</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  linear_combination (-16 * (u x * v x)) * h2 + 32 * (z x + κ) * h1</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a><span class="lc">/-- **The sigma form of Jimbo and Miwa**, for `h = H_JM` with `θ₀ = 2ν`, `θ∞ = κ - ν - 1`:</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a><span class="lc">`(h'')² = 4 (x h' - h)² - 4 h' (h' + 2θ₀) (h' + 2θ₀ + 2θ∞)`. -/</span></span>
+<span class="ln" id="L227"><a id="sigma_form_JM"></a><a class="no" href="#L227">227</a><span class="lk">theorem</span> sigma_form_JM (h : IsPIVSystem κ ν V b c z u v) (hV : IsOpen V) (hb : ∀ x ∈ V, b x ≠ 0)</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    (hw : ∀ x ∈ V, -2 * (u x / b x) ≠ 0) (hx : x ∈ V) :</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    <span class="lk">let</span> H := <span class="lk">fun</span> x ↦ pivHamiltonianJM (2 * ν) (κ - ν - 1) (-2 * (u x / b x))</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>      ((z x + ν) / (-2 * (u x / b x)) + -2 * (u x / b x) / 2 + x) x</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">let</span> H' := <span class="lk">fun</span> x ↦ -2 * (-2 * (u x / b x)) *</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>      ((z x + ν) / (-2 * (u x / b x)) + -2 * (u x / b x) / 2 + x)</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    HasDerivAt H (H' x) x ∧ ∃ H₂, HasDerivAt H' H₂ x ∧ H₂ ^ 2 = 4 * (x * H' x - H x) ^ 2 -</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>      4 * H' x * (H' x + 2 * (2 * ν)) * (H' x + 2 * (2 * ν) + 2 * (κ - ν - 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  intro H H'</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">have</span> eH : ∀ t ∈ V, H t = b t * v t + c t * u t + 2 * t * (z t + κ) - -2 * (u t / b t) -</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      2 * (κ + ν) * t := <span class="lk">fun</span> t ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">simp</span> only [H]</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">rw</span> [pivHamiltonianJM_eq, h.hamiltonian_eq ht (hb t ht) (hw t ht)]; ring</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> eH' : ∀ t ∈ V, H' t = -2 * z t - 2 * ν - (-2 * (u t / b t)) ^ 2 -</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      2 * t * (-2 * (u t / b t)) := <span class="lk">fun</span> t ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">have</span> := hw t ht</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">simp</span> only [H']</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    generalize -2 * (u t / b t) = W at this ⊢</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    field_simp; ring</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> h1 := h.hasDerivAt_w hx (hb x hx)</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> hid : ∀ a : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ a * x) a x := <span class="lk">fun</span> a ↦ <span class="lk">by</span></span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul a</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> h2 := (((h.hasDerivAt_sigma hx).sub h1).sub (hid (2 * (κ + ν))))</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> h3 := (((h.deriv_z x hx).const_mul (-2)).sub_const (2 * ν)).sub (h1.pow 2) |&gt;.sub</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    ((hid 2).mul h1)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">refine</span> ⟨(h2.congr_of_eventuallyEq ?_).congr_deriv ?_, _, h3.congr_of_eventuallyEq ?_, ?_⟩</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  · filter_upwards [hV.mem_nhds hx] <span class="lk">with</span> t ht using eH t ht</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  · <span class="lk">rw</span> [eH' x hx]; ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  · filter_upwards [hV.mem_nhds hx] <span class="lk">with</span> t ht using eH' t ht</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  · <span class="lk">rw</span> [eH x hx, eH' x hx]</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">have</span> h4 : c x * u x = -2 * (u x / b x) * (z x + κ) := <span class="lk">by</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      <span class="lk">have</span> := hb x hx</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>      field_simp; linear_combination u x * h.integral' x hx</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">have</span> h5 : -2 * (u x / b x) * (b x * v x) = 2 * (z x ^ 2 - ν ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      linear_combination h.w_mul_deriv_z hx (hb x hx) + (-2 * (u x / b x)) * h4</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    <span class="lk">rw</span> [h4]</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    generalize b x * v x = r at h5 ⊢</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    generalize -2 * (u x / b x) = W at h5 ⊢</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    push_cast</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    linear_combination (8 * W ^ 2 + 16 * W * x + 16 * z x - 16 * κ + 16) * h5</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a><span class="lk">end</span> IsPIVSystem</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a><span class="lc">/-! ### Special solutions -/</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a><span class="lc">/-- **Riccati solutions**, `β = -2 (1 + α)²`: `w = -2x - φ' / φ` with `φ'' + 2x φ' - 2α φ = 0`. -/</span></span>
+<span class="ln" id="L273"><a id="isP4Solution_riccati"></a><a class="no" href="#L273">273</a><span class="lk">theorem</span> isP4Solution_riccati (h : ∀ x ∈ V, HasDerivAt φ (φ' x) x)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    (h' : ∀ x ∈ V, HasDerivAt φ' (-2 * x * φ' x + 2 * α * φ x) x) (h0 : ∀ x ∈ V, φ x ≠ 0) :</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    IsP4Solution α (-2 * (1 + α) ^ 2) V (<span class="lk">fun</span> x ↦ -2 * x - φ' x / φ x) <span class="lk">fun</span> x ↦</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>      (-2 * x - φ' x / φ x) ^ 2 + 2 * x * (-2 * x - φ' x / φ x) - 2 * (1 + α) := <span class="lk">by</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  intro x hx</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> hx0 := h0 x hx</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">have</span> hid : ∀ a : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ a * x) a x := <span class="lk">fun</span> a ↦ <span class="lk">by</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul a</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x ↦ -2 * x - φ' x / φ x)</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      ((-2 * x - φ' x / φ x) ^ 2 + 2 * x * (-2 * x - φ' x / φ x) - 2 * (1 + α)) x := <span class="lk">by</span></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">refine</span> ((hid (-2)).sub ((h' x hx).div (h x hx) hx0)).congr_deriv ?_</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    field_simp; ring</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">refine</span> ⟨h1, _, ((h1.pow 2).add ((hid 2).mul h1)).sub_const _, ?_⟩</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  beta_reduce</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  generalize -2 * x - φ' x / φ x = W</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  push_cast; ring</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a><span class="lc">/-- **Riccati solutions**, `β = -2 (1 - α)²`: `w = φ' / φ` with `φ'' + 2x φ' - 2 (α - 1) φ = 0`. -/</span></span>
+<span class="ln" id="L291"><a id="isP4Solution_riccati&#x27;"></a><a class="no" href="#L291">291</a><span class="lk">theorem</span> isP4Solution_riccati' (h : ∀ x ∈ V, HasDerivAt φ (φ' x) x)</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    (h' : ∀ x ∈ V, HasDerivAt φ' (-2 * x * φ' x + 2 * (α - 1) * φ x) x)</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    (h0 : ∀ x ∈ V, φ x ≠ 0) : IsP4Solution α (-2 * (1 - α) ^ 2) V (<span class="lk">fun</span> x ↦ φ' x / φ x) <span class="lk">fun</span> x ↦</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      -(φ' x / φ x) ^ 2 - 2 * x * (φ' x / φ x) + 2 * (α - 1) := <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  intro x hx</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> hx0 := h0 x hx</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">have</span> hid : ∀ a : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ a * x) a x := <span class="lk">fun</span> a ↦ <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul a</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x ↦ φ' x / φ x)</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>      (-(φ' x / φ x) ^ 2 - 2 * x * (φ' x / φ x) + 2 * (α - 1)) x := <span class="lk">by</span></span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">refine</span> ((h' x hx).div (h x hx) hx0).congr_deriv ?_</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    field_simp; ring</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">refine</span> ⟨h1, _, ((h1.pow 2).neg.sub ((hid 2).mul h1)).add_const _, ?_⟩</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  beta_reduce</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  generalize φ' x / φ x = W</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  push_cast; ring</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a></span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a><span class="lc">/-- The linear equation of the Riccati solutions, from a solution of `f'' = t f' + (1 + α) f`:</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a><span class="lc">`φ (x) = exp (-x²) f (√2 x)`. -/</span></span>
+<span class="ln" id="L310"><a id="riccati_of_isWeber"></a><a class="no" href="#L310">310</a><span class="lk">theorem</span> riccati_of_isWeber {f f' : ℂ → ℂ} {r : ℂ} (hr : r ^ 2 = 2) (h : IsWeber (1 + α) f f') :</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    (∀ x, HasDerivAt (<span class="lk">fun</span> x ↦ exp (-x ^ 2) * f (r * x))</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      (exp (-x ^ 2) * (r * f' (r * x) - 2 * x * f (r * x))) x) ∧</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    ∀ x, HasDerivAt (<span class="lk">fun</span> x ↦ exp (-x ^ 2) * (r * f' (r * x) - 2 * x * f (r * x)))</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>      (-2 * x * (exp (-x ^ 2) * (r * f' (r * x) - 2 * x * f (r * x))) +</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>        2 * α * (exp (-x ^ 2) * f (r * x))) x := <span class="lk">by</span></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> hid : ∀ a x : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ a * x) a x := <span class="lk">fun</span> a x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul a</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">have</span> he : ∀ x : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ exp (-x ^ 2)) (exp (-x ^ 2) * -(2 * x)) x := <span class="lk">fun</span> x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">simpa</span> using (hasDerivAt_pow 2 x).neg.cexp</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  <span class="lk">have</span> h1 : ∀ x, HasDerivAt (<span class="lk">fun</span> x ↦ f (r * x)) (f' (r * x) * r) x := <span class="lk">fun</span> x ↦</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    (h.1 (r * x)).comp x (hid r x)</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  <span class="lk">have</span> h2 : ∀ x, HasDerivAt (<span class="lk">fun</span> x ↦ f' (r * x)) ((r * x * f' (r * x) + (1 + α) * f (r * x)) * r) x</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    := <span class="lk">fun</span> x ↦ (h.2 (r * x)).comp x (hid r x)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> x ↦ ((he x).mul (h1 x)).congr_deriv (<span class="lk">by</span> ring), <span class="lk">fun</span> x ↦ ?_⟩</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">have</span> h3 : HasDerivAt (<span class="lk">fun</span> x ↦ r * f' (r * x) - 2 * x * f (r * x))</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      (r * ((r * x * f' (r * x) + (1 + α) * f (r * x)) * r) -</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>        (2 * f (r * x) + 2 * x * (f' (r * x) * r))) x :=</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    ((h2 x).const_mul r).sub ((hid 2 x).mul (h1 x))</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">refine</span> ((he x).mul h3).congr_deriv ?_</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  linear_combination exp (-x ^ 2) * (r * x * f' (r * x) + (1 + α) * f (r * x)) * hr</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a></span>
+<span class="ln" id="L332"><a id="isWeber_combination"></a><a class="no" href="#L332">332</a><span class="lk">theorem</span> isWeber_combination {s c₁ c₂ : ℂ} {f f' g g' : ℂ → ℂ} (h : IsWeber s f f')</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    (h' : IsWeber s g g') : IsWeber s (<span class="lk">fun</span> t ↦ c₁ * f t + c₂ * g t) <span class="lk">fun</span> t ↦ c₁ * f' t + c₂ * g' t :=</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  ⟨<span class="lk">fun</span> t ↦ ((h.1 t).const_mul c₁).add ((h'.1 t).const_mul c₂), <span class="lk">fun</span> t ↦</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    (((h.2 t).const_mul c₁).add ((h'.2 t).const_mul c₂)).congr_deriv (<span class="lk">by</span> ring)⟩</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a></span>
+<span class="ln" id="L337"><a id="isWeber_neg"></a><a class="no" href="#L337">337</a><span class="lk">theorem</span> isWeber_neg {s : ℂ} {f f' : ℂ → ℂ} (h : IsWeber s f f') :</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    IsWeber s (<span class="lk">fun</span> t ↦ f (-t)) <span class="lk">fun</span> t ↦ -f' (-t) :=</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  ⟨<span class="lk">fun</span> t ↦ ((h.1 (-t)).comp t (hasDerivAt_neg t)).congr_deriv (<span class="lk">by</span> ring), <span class="lk">fun</span> t ↦</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    (((h.2 (-t)).comp t (hasDerivAt_neg t)).neg).congr_deriv (<span class="lk">by</span> ring)⟩</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a><span class="lc">/-- `exp (-x²/2) U (α + 1/2, √2 x)` in terms of `weberH`. -/</span></span>
+<span class="ln" id="L343"><a id="exp_mul_parabolicU"></a><a class="no" href="#L343">343</a><span class="lk">theorem</span> exp_mul_parabolicU (α x : ℂ) : exp (-x ^ 2 / 2) * parabolicU (α + 1 / 2) (√2 * x) =</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    exp (-x ^ 2) * weberH (1 + α) (√2 * x) := <span class="lk">by</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">have</span> h2 : (√2 : ℂ) ^ 2 = 2 := <span class="lk">by</span> <span class="lk">rw</span> [sq]; <span class="lk">exact</span> sqrt_two_mul_self'</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  <span class="lk">rw</span> [parabolicU, ← mul_assoc, ← exp_add, mul_pow, h2]</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  congr 2 &lt;;&gt; ring</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a><span class="lc">/-- **Solutions in terms of parabolic cylinder functions**, `β = -2 (1 + α)²`:</span></span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a><span class="lc">`w = -2x - φ' / φ` with `φ = exp (-x²/2) (c₁ U(α + 1/2, √2 x) + c₂ U(α + 1/2, -√2 x))`. -/</span></span>
+<span class="ln" id="L351"><a id="isP4Solution_weber"></a><a class="no" href="#L351">351</a><span class="lk">theorem</span> isP4Solution_weber (α c₁ c₂ : ℂ) :</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    <span class="lk">let</span> φ : ℂ → ℂ := <span class="lk">fun</span> x ↦ exp (-x ^ 2 / 2) *</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>      (c₁ * parabolicU (α + 1 / 2) (√2 * x) + c₂ * parabolicU (α + 1 / 2) (-(√2 * x)))</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    IsP4Solution α (-2 * (1 + α) ^ 2) {x | φ x ≠ 0} (<span class="lk">fun</span> x ↦ -2 * x - deriv φ x / φ x) <span class="lk">fun</span> x ↦</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      (-2 * x - deriv φ x / φ x) ^ 2 + 2 * x * (-2 * x - deriv φ x / φ x) - 2 * (1 + α) := <span class="lk">by</span></span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  intro φ</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  <span class="lk">have</span> h2 : (√2 : ℂ) ^ 2 = 2 := <span class="lk">by</span> <span class="lk">rw</span> [sq]; <span class="lk">exact</span> sqrt_two_mul_self'</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">have</span> h := isWeber_combination (c₁ := c₁) (c₂ := c₂) (isWeber_weberH (1 + α))</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    (isWeber_neg (isWeber_weberH (1 + α)))</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  <span class="lk">obtain</span> ⟨h3, h4⟩ := riccati_of_isWeber h2 h</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  <span class="lk">have</span> e : φ = <span class="lk">fun</span> x ↦ exp (-x ^ 2) *</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>      (c₁ * weberH (1 + α) (√2 * x) + c₂ * weberH (1 + α) (-(√2 * x))) := <span class="lk">by</span></span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    funext x</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    <span class="lk">have</span> h5 := exp_mul_parabolicU α x</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    <span class="lk">have</span> h6 := exp_mul_parabolicU α (-x)</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">rw</span> [neg_sq, mul_neg] at h6</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    <span class="lk">simp</span> only [φ]</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    linear_combination c₁ * h5 + c₂ * h6</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">obtain</span> ⟨φ', h5, h6⟩ : ∃ φ' : ℂ → ℂ, (∀ x, HasDerivAt φ (φ' x) x) ∧</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      ∀ x, HasDerivAt φ' (-2 * x * φ' x + 2 * α * φ x) x := <span class="lk">by</span></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>    <span class="lk">rw</span> [e]; <span class="lk">exact</span> ⟨_, h3, h4⟩</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> e' : deriv φ = φ' := funext <span class="lk">fun</span> x ↦ (h5 x).deriv</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">rw</span> [e']</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">exact</span> isP4Solution_riccati (<span class="lk">fun</span> x _ ↦ h5 x) (<span class="lk">fun</span> x _ ↦ h6 x) <span class="lk">fun</span> x hx ↦ hx</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a></span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a><span class="lc">/-- **The error function family**, `α = 0`, `β = -2`: `w = -2x - φ' / φ`, where `φ` is any</span></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a><span class="lc">function with `φ' = k exp (-x²)`. -/</span></span>
+<span class="ln" id="L378"><a id="isP4Solution_erfc"></a><a class="no" href="#L378">378</a><span class="lk">theorem</span> isP4Solution_erfc {k : ℂ} (h : ∀ x ∈ V, HasDerivAt φ (k * exp (-x ^ 2)) x)</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    (h0 : ∀ x ∈ V, φ x ≠ 0) : IsP4Solution 0 (-2) V (<span class="lk">fun</span> x ↦ -2 * x - k * exp (-x ^ 2) / φ x)</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>      <span class="lk">fun</span> x ↦ (-2 * x - k * exp (-x ^ 2) / φ x) ^ 2 +</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>        2 * x * (-2 * x - k * exp (-x ^ 2) / φ x) - 2 := <span class="lk">by</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  <span class="lk">have</span> h1 := isP4Solution_riccati (α := 0) h (<span class="lk">fun</span> x _ ↦ ?_) h0</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  · <span class="lk">simpa</span> using h1</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  · <span class="lk">have</span> he : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ exp (-x ^ 2)) (exp (-x ^ 2) * -(2 * x)) x := <span class="lk">by</span></span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>      <span class="lk">simpa</span> using (hasDerivAt_pow 2 x).neg.cexp</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>    <span class="lk">exact</span> (he.const_mul k).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a></span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a><span class="lc">/-- **The imaginary error function family**, `α = -1`, `β = 0`:</span></span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a><span class="lc">`w = -k exp (x²) / E`, where `E` is any function with `E' = k exp (x²)`. -/</span></span>
+<span class="ln" id="L390"><a id="isP4Solution_erfi"></a><a class="no" href="#L390">390</a><span class="lk">theorem</span> isP4Solution_erfi {k : ℂ} {E : ℂ → ℂ} (h : ∀ x ∈ V, HasDerivAt E (k * exp (x ^ 2)) x)</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    (h0 : ∀ x ∈ V, E x ≠ 0) : IsP4Solution (-1) 0 V (<span class="lk">fun</span> x ↦ -(k * exp (x ^ 2) / E x))</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>      <span class="lk">fun</span> x ↦ (k * exp (x ^ 2) / E x) ^ 2 - 2 * x * (k * exp (x ^ 2) / E x) := <span class="lk">by</span></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  intro x hx</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> hx0 := h0 x hx</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  <span class="lk">have</span> hid : ∀ a : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ a * x) a x := <span class="lk">fun</span> a ↦ <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul a</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ k * exp (x ^ 2)) (2 * x * (k * exp (x ^ 2))) x := <span class="lk">by</span></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    <span class="lk">refine</span> ((hasDerivAt_pow 2 x).cexp.const_mul k).congr_deriv ?_</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    push_cast; ring</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x ↦ k * exp (x ^ 2) / E x)</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      (2 * x * (k * exp (x ^ 2) / E x) - (k * exp (x ^ 2) / E x) ^ 2) x := <span class="lk">by</span></span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    <span class="lk">refine</span> (h2.div (h x hx) hx0).congr_deriv ?_</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    field_simp</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  <span class="lk">refine</span> ⟨h1.neg.congr_deriv (<span class="lk">by</span> ring), _, (h1.pow 2).sub ((hid 2).mul h1), ?_⟩</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  beta_reduce</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  generalize k * exp (x ^ 2) / E x = W</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  push_cast; ring</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a></span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a><span class="lc">/-- **Rational solutions** [DLMF 32.8(iv)]. -/</span></span>
+<span class="ln" id="L410"><a id="isP4Solution_rational"></a><a class="no" href="#L410">410</a><span class="lk">theorem</span> isP4Solution_rational :</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    IsP4Solution 0 (-2) univ (<span class="lk">fun</span> x ↦ -2 * x) (<span class="lk">fun</span> _ ↦ -2) ∧</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    IsP4Solution 0 (-2 / 9) univ (<span class="lk">fun</span> x ↦ -2 / 3 * x) (<span class="lk">fun</span> _ ↦ -2 / 3) ∧</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    IsP4Solution 2 (-2) {0}ᶜ (<span class="lk">fun</span> x ↦ x⁻¹) (<span class="lk">fun</span> x ↦ -(x ^ 2)⁻¹) ∧</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    IsP4Solution 1 (-8) {0}ᶜ (<span class="lk">fun</span> x ↦ -2 * x - x⁻¹) (<span class="lk">fun</span> x ↦ -2 + (x ^ 2)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  <span class="lk">have</span> hid : ∀ a x : ℂ, HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ a * x) a x := <span class="lk">fun</span> a x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul a</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">have</span> hsq : ∀ x : ℂ, x ≠ 0 → HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ (x ^ 2)⁻¹) (-2 * (x ^ 3)⁻¹) x :=</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">fun</span> x hx ↦ <span class="lk">by</span></span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>      <span class="lk">refine</span> ((hasDerivAt_pow 2 x).inv (pow_ne_zero 2 hx)).congr_deriv ?_</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>      push_cast; field_simp</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> x _ ↦ ⟨hid _ x, 0, hasDerivAt_const _ _, <span class="lk">by</span> ring⟩,</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    <span class="lk">fun</span> x _ ↦ ⟨hid _ x, 0, hasDerivAt_const _ _, <span class="lk">by</span> ring⟩, <span class="lk">fun</span> x hx ↦ ?_, <span class="lk">fun</span> x hx ↦ ?_⟩</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>  · <span class="lk">have</span> hx0 : x ≠ 0 := hx</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    <span class="lk">refine</span> ⟨hasDerivAt_inv hx0, _, (hsq x hx0).neg, ?_⟩</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    field_simp; ring</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>  · <span class="lk">have</span> hx0 : x ≠ 0 := hx</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">refine</span> ⟨((hid _ x).sub (hasDerivAt_inv hx0)).congr_deriv (<span class="lk">by</span> ring), _,</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>      (hsq x hx0).const_add (-2), ?_⟩</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    field_simp; ring</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a><span class="lc">/-! ### The model problem -/</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a></span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a><span class="lc">/-- `exp (iπ/4)`, the constant of the rotation `s = exp (iπ/4) x`. -/</span></span>
+<span class="ln" id="L434"><a id="pivRot"></a><a class="no" href="#L434">434</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivRot : ℂ := exp (π / 4 * I)</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a></span>
+<span class="ln" id="L436"><a id="pivRot_sq"></a><a class="no" href="#L436">436</a><span class="lk">theorem</span> pivRot_sq : pivRot ^ 2 = I := exp_quarter_sq</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a></span>
+<span class="ln" id="L438"><a id="pivRot_ne_zero"></a><a class="no" href="#L438">438</a><span class="lk">theorem</span> pivRot_ne_zero : pivRot ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a></span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a><span class="lk">variable</span> {q : PIVParam} {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a></span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a><span class="lc">/-- The model problem gives a solution of the system, in the variable `x = exp (-iπ/4) s`. -/</span></span>
+<span class="ln" id="L444"><a id="piv_isPIVSystem"></a><a class="no" href="#L444">444</a><span class="lk">theorem</span> piv_isPIVSystem (h : IsPIVFamily q U N Ψ C) :</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    IsPIVSystem q.κ q.ν {x | pivRot * x ∈ U} (<span class="lk">fun</span> x ↦ pivRot * pivb C (pivRot * x))</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      (<span class="lk">fun</span> x ↦ pivRot * pivc C (pivRot * x)) (<span class="lk">fun</span> x ↦ pivz q.κ C (pivRot * x))</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      (<span class="lk">fun</span> x ↦ pivu C (pivRot * x)) <span class="lk">fun</span> x ↦ pivv C (pivRot * x) := <span class="lk">by</span></span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  <span class="lk">have</span> hr := pivRot_sq</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  <span class="lk">have</span> key : ∀ {f : ℂ → ℂ} {f' x : ℂ}, HasDerivAt f f' (pivRot * x) →</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      HasDerivAt (<span class="lk">fun</span> x ↦ f (pivRot * x)) (f' * pivRot) x := <span class="lk">fun</span> {f f' x} hf ↦ <span class="lk">by</span></span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x ↦ pivRot * x) pivRot x := <span class="lk">by</span></span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>      <span class="lk">simpa</span> using (hasDerivAt_id x).const_mul pivRot</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    <span class="lk">exact</span> HasDerivAt.comp x hf h1</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  constructor</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  · <span class="lk">refine</span> <span class="lk">fun</span> x hx ↦ ((key (hasDerivAt_pivb h hx)).const_mul pivRot).congr_deriv ?_</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    linear_combination (2 * I * (pivRot * x * pivb C (pivRot * x) - pivu C (pivRot * x))) * hr +</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>      2 * (pivRot * x * pivb C (pivRot * x) - pivu C (pivRot * x)) * I_sq</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>  · <span class="lk">refine</span> <span class="lk">fun</span> x hx ↦ ((key (hasDerivAt_pivc h hx)).const_mul pivRot).congr_deriv ?_</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    linear_combination (-2 * I * (pivRot * x * pivc C (pivRot * x) - pivv C (pivRot * x))) * hr -</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>      2 * (pivRot * x * pivc C (pivRot * x) - pivv C (pivRot * x)) * I_sq</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  · <span class="lk">exact</span> <span class="lk">fun</span> x hx ↦ (key (hasDerivAt_pivz h hx)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  · <span class="lk">exact</span> <span class="lk">fun</span> x hx ↦ (key (hasDerivAt_pivu h hx)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  · <span class="lk">exact</span> <span class="lk">fun</span> x hx ↦ (key (hasDerivAt_pivv h hx)).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  · <span class="lk">exact</span> <span class="lk">fun</span> x hx ↦ piv_integral h hx</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>  · intro x _</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    linear_combination pivb C (pivRot * x) * pivc C (pivRot * x) * hr +</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      I * piv_integral' q.κ C (pivRot * x) + 2 * (pivz q.κ C (pivRot * x) + q.κ) * I_sq</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a></span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a><span class="lc">/-- `w (x) = -2 exp (-iπ/4) u (s) / b (s)`, `s = exp (iπ/4) x`. -/</span></span>
+<span class="ln" id="L470"><a id="pivw"></a><a class="no" href="#L470">470</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivw (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (x : ℂ) : ℂ :=</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>  -2 * pivRot⁻¹ * (pivu C (pivRot * x) / pivb C (pivRot * x))</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a></span>
+<span class="ln" id="L473"><a id="pivw_eq"></a><a class="no" href="#L473">473</a><span class="lk">theorem</span> pivw_eq (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (x : ℂ) :</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    pivw C x = -2 * (pivu C (pivRot * x) / (pivRot * pivb C (pivRot * x))) := <span class="lk">by</span></span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  <span class="lk">rw</span> [pivw, div_eq_mul_inv, div_eq_mul_inv, mul_inv]; ring</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a></span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a><span class="lc">/-- **The Painlevé IV equation**, where `b ≠ 0`, that is `p₁₂ ≠ 0`. -/</span></span>
+<span class="ln" id="L478"><a id="piv_isP4Solution"></a><a class="no" href="#L478">478</a><span class="lk">theorem</span> piv_isP4Solution (h : IsPIVFamily q U N Ψ C) (hb : ∀ s ∈ U, C 1 s 0 1 ≠ 0) :</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    IsP4Solution (2 * q.κ - 1) (-8 * q.ν ^ 2) {x | pivRot * x ∈ U} (pivw C) <span class="lk">fun</span> x ↦</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      pivw C x ^ 2 + 2 * x * pivw C x + 4 * pivz q.κ C (pivRot * x) := <span class="lk">by</span></span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>  <span class="lk">have</span> h1 := (piv_isPIVSystem h).isP4Solution (<span class="lk">fun</span> x hx ↦ mul_ne_zero pivRot_ne_zero</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    (mul_ne_zero (mul_ne_zero two_ne_zero I_ne_zero) (hb _ hx)))</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>  <span class="lk">simpa</span> only [← pivw_eq] using h1</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a></span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a><span class="lc">/-- `w = -2x - (d/dx p₁₂) / p₁₂`. -/</span></span>
+<span class="ln" id="L486"><a id="pivw_eq_logDeriv"></a><a class="no" href="#L486">486</a><span class="lk">theorem</span> pivw_eq_logDeriv (h : IsPIVFamily q U N Ψ C) (hx : pivRot * x ∈ U)</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>    (hb : C 1 (pivRot * x) 0 1 ≠ 0) : pivw C x =</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>      -2 * x - deriv (<span class="lk">fun</span> x ↦ C 1 (pivRot * x) 0 1) x / C 1 (pivRot * x) 0 1 := <span class="lk">by</span></span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  <span class="lk">have</span> h0 : pivRot * (2 * I) ≠ 0 :=</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>    mul_ne_zero pivRot_ne_zero (mul_ne_zero two_ne_zero I_ne_zero)</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>  <span class="lk">have</span> e : (<span class="lk">fun</span> x ↦ pivRot * pivb C (pivRot * x)) =</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>      <span class="lk">fun</span> x ↦ pivRot * (2 * I) * C 1 (pivRot * x) 0 1 := <span class="lk">by</span></span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    funext x; <span class="lk">rw</span> [pivb]; ring</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>  <span class="lk">have</span> h1 := (piv_isPIVSystem h).w_eq hx (mul_ne_zero pivRot_ne_zero</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    (mul_ne_zero (mul_ne_zero two_ne_zero I_ne_zero) hb))</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  <span class="lk">rw</span> [pivw_eq, h1, e, deriv_const_mul_field, congrFun e x, mul_div_mul_left _ _ h0]</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a></span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a><span class="lc">/-- **The tau function**: `σ = 2i exp (iπ/4) p₁₁` equals `b v + c u + 2x (z + κ)`, if the expansion</span></span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a><span class="lc">has one more term. The integration constant is zero. -/</span></span>
+<span class="ln" id="L500"><a id="piv_sigma_eq"></a><a class="no" href="#L500">500</a><span class="lk">theorem</span> piv_sigma_eq (h : IsPIVFamily q U (N + 1) Ψ C) (hx : pivRot * x ∈ U) :</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    2 * I * pivRot * C 1 (pivRot * x) 0 0 =</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>      pivRot * pivb C (pivRot * x) * pivv C (pivRot * x) +</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>        pivRot * pivc C (pivRot * x) * pivu C (pivRot * x) +</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>        2 * x * (pivz q.κ C (pivRot * x) + q.κ) := <span class="lk">by</span></span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>  <span class="lk">have</span> h1 := piv_p_eq h hx</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>  <span class="lk">have</span> hr := pivRot_sq</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>  <span class="lk">rw</span> [pivb, pivc, pivu, pivv, pivz]</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>  generalize C 1 (pivRot * x) 0 0 = p₁₁ at h1 ⊢</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>  generalize C 1 (pivRot * x) 0 1 = p₁₂ at h1 ⊢</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>  generalize C 1 (pivRot * x) 1 0 = p₂₁ at h1 ⊢</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>  generalize C 2 (pivRot * x) 0 1 = q₁₂ at h1 ⊢</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>  generalize C 2 (pivRot * x) 1 0 = q₂₁ at h1 ⊢</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>  linear_combination 2 * I * pivRot * h1 + 4 * x * p₁₂ * p₂₁ * I ^ 2 * hr +</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>    4 * x * p₁₂ * p₂₁ * I * I_sq</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a></span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

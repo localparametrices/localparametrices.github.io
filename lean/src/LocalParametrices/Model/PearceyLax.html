@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PearceyLax.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PearceyLax.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PearceyLax.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PearceyAsymptotics</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.RealAxis</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIISymmetry</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># Chapter 15: the Lax pair and the symmetries of the Pearcey parametrix</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">* `pearceyPsi_hasDerivAt`, `pearceyPsi_hasDerivAt_param`: the two equations</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">  `∂ Ψ / ∂ ζ = 𝒜 Ψ` and `∂ Ψ / ∂ ρ = ℬ Ψ`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `pearcey_zero_curvature`: the compatibility condition.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `pearceyPsi_neg`: the parity symmetry.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `conj_pearceyPsi`: the Schwarz reflection symmetry.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">-/</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">/-! ### The Lax pair -/</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-- The matrix `𝒜` of the equation in `ζ`. -/</span></span>
+<span class="ln" id="L27"><a id="pearceyA"></a><a class="no" href="#L27">27</a><span class="lk">noncomputable</span> <span class="lk">def</span> pearceyA (ρ ζ : ℂ) : Matrix (Fin 3) (Fin 3) ℂ :=</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  !![0, 1, 0; ρ / 2 + ρ ^ 3 / 54, 0, 1; ζ, ρ / 2 - ρ ^ 3 / 54, 0]</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- The matrix `ℬ` of the equation in `ρ`. -/</span></span>
+<span class="ln" id="L31"><a id="pearceyB"></a><a class="no" href="#L31">31</a><span class="lk">noncomputable</span> <span class="lk">def</span> pearceyB (ρ ζ : ℂ) : Matrix (Fin 3) (Fin 3) ℂ :=</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  !![-ρ / 12 + ρ ^ 3 / 108, 0, 1 / 2;</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    ζ / 2, ρ / 6, 0;</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    5 * ρ ^ 2 / 72 - ρ ^ 6 / 5832, ζ / 2, -ρ / 12 - ρ ^ 3 / 108]</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="trace_pearceyA"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> trace_pearceyA (ρ ζ : ℂ) : (pearceyA ρ ζ).trace = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lk">simp</span> [pearceyA, Matrix.trace_fin_three]</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a id="trace_pearceyB"></a><a class="no" href="#L39">39</a><span class="lk">theorem</span> trace_pearceyB (ρ ζ : ℂ) : (pearceyB ρ ζ).trace = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">simp</span> [pearceyB, Matrix.trace_fin_three]; ring</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a><span class="lc">/-- The fourth derivative. -/</span></span>
+<span class="ln" id="L43"><a id="pearceyD_four"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> pearceyD_four (j : Fin 6) (ρ ζ : ℂ) :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    pearceyD 4 j ρ ζ = ρ * pearceyD 2 j ρ ζ + ζ * pearceyD 1 j ρ ζ + pearceyD 0 j ρ ζ := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">have</span> h1 := hasDerivAt_pearceyD 3 j ρ ζ</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">have</span> h2 := ((hasDerivAt_pearceyD 1 j ρ ζ).const_mul ρ).add</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    ((hasDerivAt_id ζ).mul (hasDerivAt_pearceyD 0 j ρ ζ))</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">have</span> e : pearceyD 3 j ρ = <span class="lk">fun</span> ζ ↦ ρ * pearceyD 1 j ρ ζ + ζ * pearceyD 0 j ρ ζ :=</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    funext (pearceyD_three j ρ)</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">rw</span> [e] at h1</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">refine</span> (h1.unique h2).trans ?_</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">simp</span> only [id]; ring</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L55"><a id="pearceyPiece_apply"></a><a class="no" href="#L55">55</a><span class="lk">theorem</span> pearceyPiece_apply (k : Fin 6) (ρ ζ : ℂ) (m j : Fin 3) :</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    pearceyPiece k ρ ζ m j = pearceyScale ρ * (pearceySign k j *</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      (pearceyD m (pearceyIdx k j) ρ ζ -</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>        <span class="lk">if</span> m = 2 <span class="lk">then</span> pearceyC ρ * pearceyD 0 (pearceyIdx k j) ρ ζ <span class="lk">else</span> 0)) := <span class="lk">by</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">rw</span> [pearceyPiece, pearceyC0_inv, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_three,</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    ← pearceyScale, smul_eq_mul]</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  fin_cases m &lt;;&gt; <span class="lk">simp</span> [pearceyPhi]</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">exact</span> Or.inl (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a id="hasDerivAt_pearceyPiece"></a><a class="no" href="#L64">64</a><span class="lk">theorem</span> hasDerivAt_pearceyPiece (k : Fin 6) (ρ ζ : ℂ) :</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    HasDerivAt (pearceyPiece k ρ) (pearceyA ρ ζ * pearceyPiece k ρ ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> m j ↦ ?_</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> h : ∀ n, HasDerivAt (pearceyD n (pearceyIdx k j) ρ) (pearceyD (n + 1) (pearceyIdx k j) ρ ζ)</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    ζ := <span class="lk">fun</span> n ↦ hasDerivAt_pearceyD n _ ρ ζ</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> h3 := pearceyD_three (pearceyIdx k j) ρ ζ</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">simp</span> only [pearceyPiece_apply]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">rw</span> [Matrix.mul_apply, Fin.sum_univ_three]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">simp</span> only [pearceyPiece_apply]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  fin_cases m</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  · <span class="lk">refine</span> (((h 0).const_mul (pearceySign k j)).const_mul (pearceyScale ρ)).congr_deriv</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      ?_ |&gt;.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">simp</span> [pearceyA]</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  · <span class="lk">refine</span> (((h 1).const_mul (pearceySign k j)).const_mul (pearceyScale ρ)).congr_deriv</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      ?_ |&gt;.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">simp</span> [pearceyA, pearceyC]; ring</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  · <span class="lk">refine</span> ((((h 2).sub ((h 0).const_mul (pearceyC ρ))).const_mul (pearceySign k j)).const_mul</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>      (pearceyScale ρ)).congr_deriv ?_ |&gt;.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    <span class="lk">simp</span> [pearceyA, pearceyC, h3]; ring</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a><span class="lc">/-- **The equation in `ζ`.** -/</span></span>
+<span class="ln" id="L85"><a id="pearceyPsi_hasDerivAt"></a><a class="no" href="#L85">85</a><span class="lk">theorem</span> pearceyPsi_hasDerivAt (ρ : ℂ) {ζ : ℂ} (h : ζ ∈ (pearceyRHP ρ).contourᶜ) :</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    HasDerivAt (pearceyPsi ρ) (pearceyA ρ ζ * pearceyPsi ρ ζ) ζ :=</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  (pearceyPsi_isSectorial ρ).hasDerivAt pearceyAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    (<span class="lk">fun</span> k z ↦ hasDerivAt_pearceyPiece k ρ z) h</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a id="hasDerivAt_pearceyScale"></a><a class="no" href="#L90">90</a><span class="lk">theorem</span> hasDerivAt_pearceyScale (ρ : ℂ) :</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    HasDerivAt pearceyScale (-(ρ / 3) * pearceyScale ρ) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ρ : ℂ ↦ -ρ ^ 2 / 6) (-(ρ / 3)) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">refine</span> ((hasDerivAt_pow 2 ρ).neg.div_const 6).congr_deriv ?_</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    norm_num; ring</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">refine</span> ((h1.cexp.div_const _).neg).congr_deriv ?_</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">rw</span> [pearceyScale]; ring</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a id="hasDerivAt_pearceyC"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> hasDerivAt_pearceyC (ρ : ℂ) : HasDerivAt pearceyC (1 / 2 + ρ ^ 2 / 18) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> (((hasDerivAt_id ρ).div_const 2).add</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    ((hasDerivAt_pow 3 ρ).div_const 54)).congr_deriv ?_</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  norm_num; ring</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a id="hasDerivAt_pearceyPiece_param"></a><a class="no" href="#L103">103</a><span class="lk">theorem</span> hasDerivAt_pearceyPiece_param (k : Fin 6) (ρ ζ : ℂ) :</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    HasDerivAt (<span class="lk">fun</span> ρ ↦ pearceyPiece k ρ ζ) (pearceyB ρ ζ * pearceyPiece k ρ ζ) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> m j ↦ ?_</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h : ∀ n, HasDerivAt (<span class="lk">fun</span> ρ ↦ pearceyD n (pearceyIdx k j) ρ ζ)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    (1 / 2 * pearceyD (n + 2) (pearceyIdx k j) ρ ζ) ρ := <span class="lk">fun</span> n ↦ hasDerivAt_pearceyD_param n _ ρ ζ</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">have</span> h3 := pearceyD_three (pearceyIdx k j) ρ ζ</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">have</span> h4 := pearceyD_four (pearceyIdx k j) ρ ζ</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> hs := hasDerivAt_pearceyScale ρ</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">simp</span> only [pearceyPiece_apply]</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">rw</span> [Matrix.mul_apply, Fin.sum_univ_three]</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">simp</span> only [pearceyPiece_apply]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  fin_cases m</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  · <span class="lk">refine</span> (hs.mul ((h 0).const_mul (pearceySign k j))).congr_deriv ?_ |&gt;.congr_of_eventuallyEq</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>      (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">simp</span> [pearceyB, pearceyC]; ring</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  · <span class="lk">refine</span> (hs.mul ((h 1).const_mul (pearceySign k j))).congr_deriv ?_ |&gt;.congr_of_eventuallyEq</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>      (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">simp</span> [pearceyB, pearceyC, h3]; ring</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  · <span class="lk">refine</span> (hs.mul (((h 2).sub ((hasDerivAt_pearceyC ρ).mul (h 0))).const_mul</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>      (pearceySign k j))).congr_deriv ?_ |&gt;.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">simp</span> [pearceyB, pearceyC, h4]; ring</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a><span class="lc">/-- **The equation in `ρ`.** -/</span></span>
+<span class="ln" id="L126"><a id="pearceyPsi_hasDerivAt_param"></a><a class="no" href="#L126">126</a><span class="lk">theorem</span> pearceyPsi_hasDerivAt_param (ρ : ℂ) {ζ : ℂ} (h : ζ ∈ (pearceyRHP ρ).contourᶜ) :</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    HasDerivAt (<span class="lk">fun</span> ρ ↦ pearceyPsi ρ ζ) (pearceyB ρ ζ * pearceyPsi ρ ζ) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := pearceyAngle_isSectorAngles.exists_sector (D := (pearceyRHP ρ).toJumpData)</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    (<span class="lk">fun</span> _ ↦ rfl) h</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> e : ∀ ρ, pearceyPsi ρ ζ = pearceyPiece k ρ ζ := <span class="lk">fun</span> ρ ↦</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    pearceyPsi_isSectorial ρ k ζ h0 hk</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">simp</span> only [e]</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">exact</span> hasDerivAt_pearceyPiece_param k ρ ζ</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a><span class="lc">/-- **The zero-curvature condition** `∂_ρ 𝒜 - ∂_ζ ℬ + [𝒜, ℬ] = 0`. -/</span></span>
+<span class="ln" id="L136"><a id="pearcey_zero_curvature"></a><a class="no" href="#L136">136</a><span class="lk">theorem</span> pearcey_zero_curvature (ρ ζ : ℂ) : ∃ A' B' : Matrix (Fin 3) (Fin 3) ℂ,</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    HasDerivAt (<span class="lk">fun</span> ρ ↦ pearceyA ρ ζ) A' ρ ∧ HasDerivAt (pearceyB ρ) B' ζ ∧</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      A' - B' + (pearceyA ρ ζ * pearceyB ρ ζ - pearceyB ρ ζ * pearceyA ρ ζ) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">refine</span> ⟨!![0, 0, 0; 1 / 2 + ρ ^ 2 / 18, 0, 0; 0, 1 / 2 - ρ ^ 2 / 18, 0],</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    !![0, 0, 0; 1 / 2, 0, 0; 0, 1 / 2, 0], hasDerivAt_matrix <span class="lk">fun</span> m j ↦ ?_,</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    hasDerivAt_matrix <span class="lk">fun</span> m j ↦ ?_, ?_⟩</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  · <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ρ : ℂ ↦ ρ / 2 - ρ ^ 3 / 54) (1 / 2 - ρ ^ 2 / 18) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      <span class="lk">refine</span> (((hasDerivAt_id ρ).div_const 2).sub</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>        ((hasDerivAt_pow 3 ρ).div_const 54)).congr_deriv ?_</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      norm_num; ring</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">have</span> h2 := hasDerivAt_pearceyC ρ</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    fin_cases m &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [pearceyA] &lt;;&gt;</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      first | <span class="lk">exact</span> hasDerivAt_const _ _ | <span class="lk">exact</span> h1 | <span class="lk">exact</span> h2</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  · <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ζ : ℂ ↦ ζ / 2) (1 / 2) ζ := (hasDerivAt_id ζ).div_const 2</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    fin_cases m &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [pearceyB] &lt;;&gt;</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      first | <span class="lk">exact</span> hasDerivAt_const _ _ | <span class="lk">exact</span> h1</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  · ext i j</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      <span class="lk">simp</span> [pearceyA, pearceyB] &lt;;&gt; ring</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a><span class="lc">/-! ### The symmetries -/</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a></span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a><span class="lc">/-- The contour `-Γ j`, up to orientation. -/</span></span>
+<span class="ln" id="L159"><a id="pearceyNegIdx"></a><a class="no" href="#L159">159</a><span class="lk">def</span> pearceyNegIdx : Fin 6 → Fin 6 := ![0, 3, 4, 1, 2, 5]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a><span class="lc">/-- The orientation of `-Γ j`. -/</span></span>
+<span class="ln" id="L162"><a id="pearceyNegSign"></a><a class="no" href="#L162">162</a><span class="lk">def</span> pearceyNegSign : Fin 6 → ℂ := ![1, -1, -1, -1, -1, 1]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a id="pearceyD_neg"></a><a class="no" href="#L164">164</a><span class="lk">theorem</span> pearceyD_neg (m : ℕ) (j : Fin 6) (ρ ζ : ℂ) :</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    pearceyD m j ρ (-ζ) = (-1) ^ m * pearceyNegSign j * pearceyD m (pearceyNegIdx j) ρ ζ := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> h : ∀ u, quarticAxis m ρ (I * -ζ) u = (-1) ^ (m + 1) * quarticAxis m ρ (I * ζ) (-u) :=</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">fun</span> u ↦ <span class="lk">by</span> <span class="lk">simpa</span> using quarticAxis_neg m ρ (I * ζ) (-u)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">rw</span> [pearceyD, pearceyD, h, h]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  fin_cases j &lt;;&gt; <span class="lk">simp</span> [pearceyNegSign, pearceyNegIdx, pearceyStart, pearceyEnd] &lt;;&gt; ring</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a><span class="lc">/-- The matrix `S_par`. -/</span></span>
+<span class="ln" id="L172"><a id="pearceySpar"></a><a class="no" href="#L172">172</a><span class="lk">def</span> pearceySpar : Matrix (Fin 3) (Fin 3) ℂ := !![1, 0, 0; 0, 0, -1; 0, -1, 0]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L175"><a id="pearceyPiece_neg"></a><a class="no" href="#L175">175</a><span class="lk">theorem</span> pearceyPiece_neg (k : Fin 6) (ρ ζ : ℂ) :</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    pearceyPiece (k + 3) ρ (-ζ) =</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      Matrix.diagonal ![1, -1, 1] * pearceyPiece k ρ ζ * pearceySpar := <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  ext m j</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">rw</span> [Matrix.mul_apply, Fin.sum_univ_three]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">simp</span> only [Matrix.diagonal_mul, pearceyPiece_apply, pearceyD_neg]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  fin_cases k &lt;;&gt; fin_cases j &lt;;&gt; fin_cases m &lt;;&gt;</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">simp</span> [pearceySign, pearceyIdx, pearceyNegSign, pearceyNegIdx, pearceySpar] &lt;;&gt;</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    first | <span class="lk">exact</span> Or.inl (<span class="lk">by</span> ring) | ring</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a><span class="lc">/-- **The parity symmetry.** -/</span></span>
+<span class="ln" id="L186"><a id="pearceyPsi_neg"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> pearceyPsi_neg (ρ : ℂ) {ζ : ℂ} (h : ζ ∈ (pearceyRHP ρ).contourᶜ) :</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    pearceyPsi ρ (-ζ) = Matrix.diagonal ![1, -1, 1] * pearceyPsi ρ ζ * pearceySpar := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := pearceyAngle_isSectorAngles.exists_sector (D := (pearceyRHP ρ).toJumpData)</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    (<span class="lk">fun</span> _ ↦ rfl) h</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">rw</span> [pearceyPsi_isSectorial ρ k ζ h0 hk, ← pearceyPiece_neg]</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">refine</span> pearceyPsi_isSectorial ρ (k + 3) (-ζ) (neg_ne_zero.2 h0) ?_</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := hk</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  fin_cases k</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  · change arg ζ &lt; -(3 * π / 4) at h2; change -π &lt; arg ζ at h1</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">rw</span> [arg_neg_of_nonpos h0 (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    change _ ∈ Ioo 0 (π / 4)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  · change arg ζ &lt; -(π / 4) at h2; change -(3 * π / 4) &lt; arg ζ at h1</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">rw</span> [arg_neg_of_nonpos h0 (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    change _ ∈ Ioo (π / 4) (3 * π / 4)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  · change arg ζ &lt; 0 at h2; change -(π / 4) &lt; arg ζ at h1</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">rw</span> [arg_neg_of_nonpos h0 (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    change _ ∈ Ioo (3 * π / 4) π</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  · change arg ζ &lt; π / 4 at h2; change 0 &lt; arg ζ at h1</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">rw</span> [arg_neg_of_pos (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    change _ ∈ Ioo (-π) (-(3 * π / 4))</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  · change arg ζ &lt; 3 * π / 4 at h2; change π / 4 &lt; arg ζ at h1</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    <span class="lk">rw</span> [arg_neg_of_pos (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    change _ ∈ Ioo (-(3 * π / 4)) (-(π / 4))</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  · change arg ζ &lt; π at h2; change 3 * π / 4 &lt; arg ζ at h1</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">rw</span> [arg_neg_of_pos (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    change _ ∈ Ioo (-(π / 4)) 0</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-- The reflection of `Γ j` at the imaginary axis, up to orientation. -/</span></span>
+<span class="ln" id="L221"><a id="pearceyConjIdx"></a><a class="no" href="#L221">221</a><span class="lk">def</span> pearceyConjIdx : Fin 6 → Fin 6 := ![0, 2, 1, 4, 3, 5]</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a><span class="lc">/-- The orientation of the reflected contours. -/</span></span>
+<span class="ln" id="L224"><a id="pearceyConjSign"></a><a class="no" href="#L224">224</a><span class="lk">def</span> pearceyConjSign : Fin 6 → ℂ := ![1, -1, -1, -1, -1, -1]</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a></span>
+<span class="ln" id="L226"><a id="conj_pearceyD"></a><a class="no" href="#L226">226</a><span class="lk">theorem</span> conj_pearceyD (m : ℕ) (j : Fin 6) (ρ ζ : ℂ) :</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    conj (pearceyD m j ρ (conj ζ)) =</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>      pearceyConjSign j * pearceyD m (pearceyConjIdx j) (conj ρ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> h : ∀ u, conj (quarticAxis m ρ (I * conj ζ) u) =</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>      (-1) ^ (m + 1) * quarticAxis m (conj ρ) (I * ζ) (-conj u) := <span class="lk">fun</span> u ↦ <span class="lk">by</span></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">have</span> := quarticAxis_neg m (conj ρ) (I * ζ) (-conj u)</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">rw</span> [neg_neg] at this</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    <span class="lk">rw</span> [conj_quarticAxis, map_mul, conj_I, conj_conj, neg_mul, this]</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> hm : ((-1 : ℂ) ^ m) * (-1) ^ m = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← mul_pow]; norm_num</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">have</span> key : ∀ X Y : ℂ, (-I) ^ m * ((-1) ^ (m + 1) * X - (-1) ^ (m + 1) * Y) =</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      I ^ m * (Y - X) := <span class="lk">fun</span> X Y ↦ <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    <span class="lk">rw</span> [neg_pow, pow_succ]; linear_combination I ^ m * (Y - X) * hm</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">rw</span> [pearceyD, pearceyD, map_mul, map_sub, map_pow, conj_I, h, h, key]</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  fin_cases j &lt;;&gt; <span class="lk">simp</span> [pearceyConjSign, pearceyConjIdx, pearceyStart, pearceyEnd] &lt;;&gt; ring</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a></span>
+<span class="ln" id="L241"><a id="conj_pearceyScale"></a><a class="no" href="#L241">241</a><span class="lk">theorem</span> conj_pearceyScale (ρ : ℂ) : conj (pearceyScale ρ) = pearceyScale (conj ρ) := <span class="lk">by</span></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">simp</span> [pearceyScale, ← exp_conj, map_ofNat]</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lc">/-- **The Schwarz reflection symmetry**, for complex `ρ`. -/</span></span>
+<span class="ln" id="L246"><a id="conj_pearceyPsi"></a><a class="no" href="#L246">246</a><span class="lk">theorem</span> conj_pearceyPsi (ρ : ℂ) {ζ : ℂ} (h : ζ ∈ (pearceyRHP ρ).contourᶜ) :</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    (pearceyPsi ρ (conj ζ)).map conj =</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      pearceyPsi (conj ρ) ζ * Matrix.diagonal ![1, -1, -1] := <span class="lk">by</span></span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := pearceyAngle_isSectorAngles.exists_sector (D := (pearceyRHP ρ).toJumpData)</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    (<span class="lk">fun</span> _ ↦ rfl) h</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">have</span> hk' : arg (conj ζ) ∈ Ioo (sectorLo pearceyAngle (5 - k)) (pearceyAngle (5 - k)) := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">obtain</span> ⟨h1, h2⟩ := hk</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">have</span> h3 : arg ζ &lt; π := lt_of_lt_of_le h2 (pearceyAngle_isSectorAngles.mem k).2</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    <span class="lk">rw</span> [arg_conj, ite_eq_right h3.ne]</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    fin_cases k</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    · change arg ζ &lt; -(3 * π / 4) at h2; change -π &lt; arg ζ at h1</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      change _ ∈ Ioo (3 * π / 4) π</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    · change arg ζ &lt; -(π / 4) at h2; change -(3 * π / 4) &lt; arg ζ at h1</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      change _ ∈ Ioo (π / 4) (3 * π / 4)</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    · change arg ζ &lt; 0 at h2; change -(π / 4) &lt; arg ζ at h1</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      change _ ∈ Ioo 0 (π / 4)</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    · change arg ζ &lt; π / 4 at h2; change 0 &lt; arg ζ at h1</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      change _ ∈ Ioo (-(π / 4)) 0</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    · change arg ζ &lt; 3 * π / 4 at h2; change π / 4 &lt; arg ζ at h1</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>      change _ ∈ Ioo (-(3 * π / 4)) (-(π / 4))</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    · change arg ζ &lt; π at h2; change 3 * π / 4 &lt; arg ζ at h1</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>      change _ ∈ Ioo (-π) (-(3 * π / 4))</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">rw</span> [pearceyPsi_isSectorial (conj ρ) k ζ h0 hk,</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    pearceyPsi_isSectorial ρ (5 - k) (conj ζ) ((map_ne_zero _).2 h0) hk']</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> hC : conj (pearceyC ρ) = pearceyC (conj ρ) := <span class="lk">by</span> <span class="lk">simp</span> [pearceyC, map_ofNat]</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  beta_reduce</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  ext m j</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">rw</span> [Matrix.map_apply, Matrix.mul_diagonal, pearceyPiece_apply, pearceyPiece_apply, map_mul,</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    conj_pearceyScale, map_mul, map_sub, conj_pearceyD, apply_ite conj, map_mul, conj_pearceyD, hC,</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    map_zero]</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  fin_cases k &lt;;&gt; fin_cases j &lt;;&gt; fin_cases m &lt;;&gt;</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">simp</span> [pearceySign, pearceyIdx, pearceyConjSign, pearceyConjIdx] &lt;;&gt;</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    first | <span class="lk">exact</span> Or.inl (<span class="lk">by</span> ring) | ring</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a><span class="lc">/-- The Schwarz reflection symmetry for real `ρ`. -/</span></span>
+<span class="ln" id="L288"><a id="conj_pearceyPsi_of_real"></a><a class="no" href="#L288">288</a><span class="lk">theorem</span> conj_pearceyPsi_of_real (ρ : ℝ) {ζ : ℂ} (h : ζ ∈ (pearceyRHP ρ).contourᶜ) :</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    (pearceyPsi ρ (conj ζ)).map conj = pearceyPsi ρ ζ * Matrix.diagonal ![1, -1, -1] := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">simpa</span> using conj_pearceyPsi (ρ : ℂ) h</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

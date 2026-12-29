@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/TricomiIntegral.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/TricomiIntegral.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/TricomiIntegral.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.BesselK</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.GaussLaplace</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.HolomorphicIntegral</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Gamma.Beta</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.MeasureTheory.Function.JacobianOneDim</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">/-!</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc"># The integral behind Tricomi's function</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">`tricomiIntegral c a s x = ∫ p in (0, ∞), exp (-c p) p^(a-1) (1 + p / x)^s`, for `re c &gt; 0`,</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">`re a &gt; 0` and `x` in the sector `besselSector`, which contains `|arg x| ≤ 3π/4`. For `x = 1` it is</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">the integral in [DLMF 13.4.4]. The parameter `c` allows to rotate the path of integration.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `hasDerivAt_tricomiIntegral`, `tricomiIntegral_by_parts`, `tricomiIntegral_add_one`: the relations</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  which give Kummer's equation.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `differentiableAt_tricomiIntegral_right`, `differentiable_tricomiIntegral_exponent`: the integral</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  is holomorphic in `x` and in `s`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `exists_tricomiIntegral_asymptotics`: two terms for large `x`, uniformly in the sector.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `tendsto_tricomiIntegral_zero`, `tendsto_cpow_mul_tricomiIntegral_zero`: the behaviour as `c → 0`.</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">-/</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-! ### Powers of `1 + x` -/</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a id="norm_cpow_le_of_ne_zero"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> norm_cpow_le_of_ne_zero {z : ℂ} (hz : z ≠ 0) (s : ℂ) :</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    ‖z ^ s‖ ≤ ‖z‖ ^ s.re * Real.exp (π * |s.im|) := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">rw</span> [norm_cpow_of_ne_zero hz, div_eq_mul_inv, ← Real.exp_neg]</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  gcongr</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  calc -(arg z * s.im) ≤ |arg z * s.im| := neg_le_abs _</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    _ = |arg z| * |s.im| := abs_mul _ _</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    _ ≤ _ := <span class="lk">by</span> gcongr; <span class="lk">exact</span> abs_arg_le_pi z</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lc">/-- The constant in the estimate of `(1 + x)^s`. -/</span></span>
+<span class="ln" id="L42"><a id="powBound"></a><a class="no" href="#L42">42</a><span class="lk">noncomputable</span> <span class="lk">def</span> powBound (s : ℂ) : ℝ := Real.exp (π * |s.im|) * 2 ^ (|s.re| + 1)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a id="powBound_nonneg"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> powBound_nonneg (s : ℂ) : 0 ≤ powBound s := <span class="lk">by</span> unfold powBound; positivity</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a id="one_le_powBound"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> one_le_powBound (s : ℂ) : 1 ≤ powBound s :=</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  one_le_mul_of_one_le_of_one_le (Real.one_le_exp (<span class="lk">by</span> positivity))</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    (Real.one_le_rpow (<span class="lk">by</span> norm_num) (<span class="lk">by</span> positivity))</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a id="norm_one_add_cpow_le&#x27;"></a><a class="no" href="#L50">50</a><span class="lk">theorem</span> norm_one_add_cpow_le' (s : ℂ) {x : ℂ} (h : x ∈ besselSector) :</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    ‖(1 + x) ^ s‖ ≤ powBound s * (1 + ‖x‖) ^ |s.re| := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">have</span> h0 := slitPlane_ne_zero (one_add_mem h).1</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">have</span> h1 := norm_one_add_cpow_le s.re h</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">rw</span> [norm_cpow_real] at h1</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  calc _ ≤ _ := norm_cpow_le_of_ne_zero h0 s</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    _ ≤ 2 ^ (|s.re| + 1) * (1 + ‖x‖) ^ |s.re| * Real.exp (π * |s.im|) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [powBound]; ring</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a id="hasDerivAt_segment"></a><a class="no" href="#L59">59</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_segment (b : ℂ) {x : ℂ} (h : x ∈ besselSector) {t : ℝ} (ht : 0 ≤ t) :</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    HasDerivAt (<span class="lk">fun</span> t : ℝ ↦ (1 + t * x) ^ b) (b * (1 + t * x) ^ (b - 1) * x) t := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">have</span> h1 : (1 + (t : ℂ) * x) ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    rcases ht.eq_or_lt <span class="lk">with</span> rfl | ht</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    · <span class="lk">exact</span> (one_add_mem (smul_mem_besselSector h ht)).1</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ 1 + z * x) x (t : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    <span class="lk">simpa</span> using ((hasDerivAt_id (t : ℂ)).mul_const x).const_add 1</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">exact</span> (h2.cpow_const h1).comp_ofReal</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a id="norm_segment_le"></a><a class="no" href="#L69">69</a><span class="lk">private</span> <span class="lk">theorem</span> norm_segment_le (b : ℂ) {x : ℂ} (h : x ∈ besselSector) {t : ℝ}</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    (ht : t ∈ Icc (0 : ℝ) 1) : ‖(1 + t * x) ^ b‖ ≤ powBound b * (1 + ‖x‖) ^ |b.re| := <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> hx : 0 ≤ ‖x‖ := norm_nonneg x</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  rcases ht.1.eq_or_lt <span class="lk">with</span> rfl | h0</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  · <span class="lk">have</span> h7 : 1 ≤ (1 + ‖x‖) ^ |b.re| := Real.one_le_rpow (<span class="lk">by</span> linarith) (abs_nonneg _)</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    <span class="lk">simpa</span> using one_le_mul_of_one_le_of_one_le (one_le_powBound b) h7</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  · <span class="lk">refine</span> (norm_one_add_cpow_le' b (smul_mem_besselSector h h0)).trans ?_</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">have</span> := powBound_nonneg b</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    gcongr</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg h0.le]</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    nlinarith [ht.2]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a><span class="lc">/-- Second order Taylor estimate for `(1 + x)^b` with complex `b`, uniform in the sector. -/</span></span>
+<span class="ln" id="L82"><a id="exists_one_add_cpow_taylor&#x27;"></a><a class="no" href="#L82">82</a><span class="lk">theorem</span> exists_one_add_cpow_taylor' (b : ℂ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ x ∈ besselSector,</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    ‖(1 + x) ^ b - 1 - b * x‖ ≤ C * ‖x‖ ^ 2 * (1 + ‖x‖) ^ |(b - 2).re| := <span class="lk">by</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">set</span> D : ℝ := powBound (b - 2)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> hD : 0 ≤ D := powBound_nonneg _</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">refine</span> ⟨‖b‖ * (‖b - 1‖ * D), <span class="lk">by</span> positivity, <span class="lk">fun</span> x hx ↦ ?_⟩</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">set</span> M := (1 + ‖x‖) ^ |(b - 2).re|</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">have</span> hM : 0 ≤ M := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">have</span> hx0 := norm_nonneg x</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> step1 : ∀ s ∈ Icc (0 : ℝ) 1, ‖(1 + s * x) ^ (b - 1) - 1‖ ≤ ‖b - 1‖ * D * M * ‖x‖ := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    intro s hs</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> hb : ∀ t ∈ Ico (0 : ℝ) 1, ‖(b - 1) * (1 + t * x) ^ (b - 1 - 1) * x‖ ≤</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>        ‖b - 1‖ * D * M * ‖x‖ := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      intro t ht</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>      <span class="lk">rw</span> [norm_mul, norm_mul, <span class="lk">show</span> b - 1 - 1 = b - 2 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>        <span class="lk">show</span> ‖b - 1‖ * D * M * ‖x‖ = ‖b - 1‖ * (D * M) * ‖x‖ <span class="lk">by</span> ring]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      gcongr</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      <span class="lk">exact</span> norm_segment_le _ hx (Ico_subset_Icc_self ht)</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">have</span> h := norm_image_sub_le_of_norm_deriv_le_segment'</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>      (<span class="lk">fun</span> t ht ↦ (hasDerivAt_segment (b - 1) hx ht.1).hasDerivWithinAt) hb s hs</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    <span class="lk">simp</span> only [ofReal_zero, zero_mul, add_zero, one_cpow, sub_zero] at h</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">refine</span> h.trans ?_</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    <span class="lk">have</span> : 0 ≤ ‖b - 1‖ * D * M * ‖x‖ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    nlinarith [hs.2]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">have</span> hd : ∀ t ∈ Icc (0 : ℝ) 1, HasDerivWithinAt</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>      (<span class="lk">fun</span> t : ℝ ↦ (1 + t * x) ^ b - 1 - b * (t * x))</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      (b * ((1 + t * x) ^ (b - 1) - 1) * x) (Icc 0 1) t := <span class="lk">by</span></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    intro t ht</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> t : ℝ ↦ b * (t * x)) (b * (1 * x)) t :=</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>      ((ofRealCLM.hasDerivAt (x := t)).mul_const x).const_mul _</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    <span class="lk">exact</span> (((hasDerivAt_segment _ hx ht.1).sub_const 1).sub</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>      h1).hasDerivWithinAt.congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">have</span> hb : ∀ t ∈ Ico (0 : ℝ) 1, ‖b * ((1 + t * x) ^ (b - 1) - 1) * x‖ ≤</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      ‖b‖ * (‖b - 1‖ * D * M * ‖x‖) * ‖x‖ := <span class="lk">by</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    intro t ht</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">rw</span> [norm_mul, norm_mul]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    gcongr</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    <span class="lk">exact</span> step1 t (Ico_subset_Icc_self ht)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> h := norm_image_sub_le_of_norm_deriv_le_segment_01' hd hb</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">simp</span> only [ofReal_zero, zero_mul, add_zero, one_cpow, sub_self, mul_zero, sub_zero, ofReal_one,</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    one_mul] at h</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">exact</span> h.trans (le_of_eq (<span class="lk">by</span> ring))</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a><span class="lc">/-! ### The integral -/</span></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a><span class="lc">/-- The integral `∫ p in (0, ∞), exp (-c p) p^(a-1) (1 + p / x)^s`. -/</span></span>
+<span class="ln" id="L127"><a id="tricomiIntegral"></a><a class="no" href="#L127">127</a><span class="lk">noncomputable</span> <span class="lk">def</span> tricomiIntegral (c a s x : ℂ) : ℂ :=</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  ∫ p <span class="lk">in</span> Ioi (0 : ℝ), exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / x) ^ s</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a><span class="lk">variable</span> {c a s x : ℂ}</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a></span>
+<span class="ln" id="L132"><a id="ofReal_div_mem_besselSector"></a><a class="no" href="#L132">132</a><span class="lk">theorem</span> ofReal_div_mem_besselSector (hx : x ∈ besselSector) {p : ℝ} (hp : 0 &lt; p) :</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    (p : ℂ) / x ∈ besselSector := <span class="lk">by</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">rw</span> [div_eq_mul_inv]; <span class="lk">exact</span> smul_mem_besselSector (inv_mem_besselSector hx) hp</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a></span>
+<span class="ln" id="L136"><a id="one_mem_besselSector"></a><a class="no" href="#L136">136</a><span class="lk">theorem</span> one_mem_besselSector : (1 : ℂ) ∈ besselSector := mem_besselSector_of_re_pos (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a id="exists_one_add_rpow_le_exp"></a><a class="no" href="#L138">138</a><span class="lk">theorem</span> exists_one_add_rpow_le_exp (B : ℝ) {δ : ℝ} (hδ : 0 &lt; δ) :</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    ∃ C : ℝ, 0 ≤ C ∧ ∀ p : ℝ, 0 ≤ p → (1 + p) ^ B ≤ C * Real.exp (δ * p) := <span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">obtain</span> ⟨n, hn⟩ := exists_nat_ge B</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  <span class="lk">refine</span> ⟨n.factorial / δ ^ n * Real.exp δ, <span class="lk">by</span> positivity, <span class="lk">fun</span> p hp ↦ ?_⟩</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> h1 : (1 + p) ^ B ≤ (1 + p) ^ n := <span class="lk">by</span></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">rw</span> [← Real.rpow_natCast]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">exact</span> Real.rpow_le_rpow_of_exponent_le (<span class="lk">by</span> linarith) hn</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> h2 := Real.pow_div_factorial_le_exp (δ * (1 + p)) (<span class="lk">by</span> positivity) n</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">rw</span> [mul_pow, mul_add, mul_one, Real.exp_add, div_le_iff₀ (<span class="lk">by</span> positivity)] at h2</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">refine</span> h1.trans ?_</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">rw</span> [div_mul_eq_mul_div, div_mul_eq_mul_div, le_div_iff₀ (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  linarith</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a></span>
+<span class="ln" id="L151"><a id="integrableOn_rpow_mul_exp"></a><a class="no" href="#L151">151</a><span class="lk">theorem</span> integrableOn_rpow_mul_exp {A B δ : ℝ} (hA : 0 &lt; A) (hδ : 0 &lt; δ) :</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    IntegrableOn (<span class="lk">fun</span> p : ℝ ↦ p ^ (A - 1) * (1 + p) ^ B * Real.exp (-(δ * p))) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">obtain</span> ⟨C, hC0, hC⟩ := exists_one_add_rpow_le_exp B (half_pos hδ)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">have</span> h1 : IntegrableOn (<span class="lk">fun</span> p : ℝ ↦ p ^ (A - 1) * Real.exp (-(δ / 2) * p)) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">simpa</span> using integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := A - 1) (b := δ / 2)</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      (<span class="lk">by</span> linarith) one_pos (half_pos hδ)</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">refine</span> (h1.const_mul C).mono' ?_ ?_</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  · <span class="lk">refine</span> ContinuousOn.aestronglyMeasurable (<span class="lk">fun</span> p hp ↦ ContinuousAt.continuousWithinAt ?_)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      measurableSet_Ioi</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">have</span> hp' : 0 &lt; p := hp</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    <span class="lk">exact</span> ((Real.continuousAt_rpow_const _ _ (Or.inl hp'.ne')).mul</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      ((<span class="lk">by</span> fun_prop : ContinuousAt (<span class="lk">fun</span> p : ℝ ↦ 1 + p) p).rpow_const</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>        (Or.inl (<span class="lk">by</span> positivity)))).mul (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    <span class="lk">have</span> hp' : 0 &lt; p := hp</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">have</span> h2 : Real.exp (δ / 2 * p) * Real.exp (-(δ * p)) = Real.exp (-(δ / 2) * p) := <span class="lk">by</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      <span class="lk">rw</span> [← Real.exp_add]; congr 1; ring</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    calc _ ≤ p ^ (A - 1) * (C * Real.exp (δ / 2 * p)) * Real.exp (-(δ * p)) := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>          gcongr; <span class="lk">exact</span> hC p hp'.le</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [← h2]; ring</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a></span>
+<span class="ln" id="L173"><a id="norm_tricomi_integrand_le"></a><a class="no" href="#L173">173</a><span class="lk">theorem</span> norm_tricomi_integrand_le (hx : x ∈ besselSector) {δ r B : ℝ} (hc : δ ≤ c.re)</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    (hr : 0 &lt; r) (hrx : r ≤ ‖x‖) (hB : |s.re| ≤ B) {p : ℝ} (hp : 0 &lt; p) :</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    ‖exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / x) ^ s‖ ≤ powBound s * (1 + r⁻¹) ^ B *</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      (p ^ (a.re - 1) * (1 + p) ^ B * Real.exp (-(δ * p))) := <span class="lk">by</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  <span class="lk">have</span> h1 := norm_one_add_cpow_le' s (ofReal_div_mem_besselSector hx hp)</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">have</span> h2 : 1 + ‖(p : ℂ) / x‖ ≤ (1 + r⁻¹) * (1 + p) := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    <span class="lk">rw</span> [norm_div, norm_real, Real.norm_of_nonneg hp.le]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">have</span> h3 : p / ‖x‖ ≤ p * r⁻¹ := <span class="lk">by</span> <span class="lk">rw</span> [div_eq_mul_inv]; gcongr</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    <span class="lk">have</span> h4 : 0 &lt; r⁻¹ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    nlinarith</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">have</span> h3 : (1 + ‖(p : ℂ) / x‖) ^ |s.re| ≤ ((1 + r⁻¹) * (1 + p)) ^ B :=</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    (Real.rpow_le_rpow (<span class="lk">by</span> positivity) h2 (abs_nonneg _)).trans</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      (Real.rpow_le_rpow_of_exponent_le (<span class="lk">by</span> <span class="lk">have</span> : 0 &lt; r⁻¹ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>                                            nlinarith) hB)</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">rw</span> [Real.mul_rpow (<span class="lk">by</span> positivity) (<span class="lk">by</span> positivity)] at h3</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> h4 : ‖exp (-(c * p))‖ ≤ Real.exp (-(δ * p)) := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">rw</span> [norm_exp, neg_re, re_mul_ofReal]; gcongr</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> h5 := powBound_nonneg s</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">rw</span> [norm_mul, norm_mul, norm_ofReal_cpow hp, sub_re, one_re]</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  calc _ ≤ Real.exp (-(δ * p)) * p ^ (a.re - 1) * (powBound s * ((1 + r⁻¹) ^ B * (1 + p) ^ B)) := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>        gcongr</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>        <span class="lk">exact</span> h1.trans (<span class="lk">by</span> gcongr)</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a></span>
+<span class="ln" id="L197"><a id="continuousOn_tricomi_integrand"></a><a class="no" href="#L197">197</a><span class="lk">theorem</span> continuousOn_tricomi_integrand (c a s : ℂ) (hx : x ∈ besselSector) :</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    ContinuousOn (<span class="lk">fun</span> p : ℝ ↦ exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / x) ^ s) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  intro p hp</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">refine</span> ContinuousAt.continuousWithinAt (ContinuousAt.mul (ContinuousAt.mul (<span class="lk">by</span> fun_prop) ?_) ?_)</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  · <span class="lk">exact</span> continuousAt_ofReal_cpow_const _ _ (Or.inr (ne_of_gt hp))</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  · <span class="lk">exact</span> ContinuousAt.cpow (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      (one_add_mem (ofReal_div_mem_besselSector hx hp)).1</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a></span>
+<span class="ln" id="L205"><a id="integrableOn_tricomi"></a><a class="no" href="#L205">205</a><span class="lk">theorem</span> integrableOn_tricomi (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (s : ℂ) (hx : x ∈ besselSector) :</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    IntegrableOn (<span class="lk">fun</span> p : ℝ ↦ exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / x) ^ s) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">refine</span> ((integrableOn_rpow_mul_exp (B := |s.re|) ha hc).const_mul</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    (powBound s * (1 + ‖x‖⁻¹) ^ |s.re|)).mono'</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    ((continuousOn_tricomi_integrand c a s hx).aestronglyMeasurable measurableSet_Ioi) ?_</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">exact</span> norm_tricomi_integrand_le hx le_rfl (norm_pos_iff.2 (ne_zero_of_mem_besselSector hx))</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    le_rfl le_rfl hp</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a><span class="lc">/-- The derivative in `c` raises `a` by one. -/</span></span>
+<span class="ln" id="L215"><a id="hasDerivAt_tricomiIntegral"></a><a class="no" href="#L215">215</a><span class="lk">theorem</span> hasDerivAt_tricomiIntegral (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (s : ℂ) (hx : x ∈ besselSector) :</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    HasDerivAt (<span class="lk">fun</span> c ↦ tricomiIntegral c a s x) (-tricomiIntegral c (a + 1) s x) c := <span class="lk">by</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">have</span> ha1 : 0 &lt; (a + 1).re := <span class="lk">by</span> <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> key := (hasDerivAt_integral_of_dominated_loc_of_deriv_le</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    (μ := volume.restrict (Ioi (0 : ℝ)))</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    (F := <span class="lk">fun</span> (c : ℂ) (p : ℝ) ↦ exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / x) ^ s)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    (F' := <span class="lk">fun</span> c p ↦ -(exp (-(c * p)) * (p : ℂ) ^ (a + 1 - 1) * (1 + p / x) ^ s))</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    (bound := <span class="lk">fun</span> p ↦ powBound s * (1 + ‖x‖⁻¹) ^ |s.re| *</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      (p ^ ((a + 1).re - 1) * (1 + p) ^ |s.re| * Real.exp (-(c.re / 2 * p))))</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    (Metric.ball_mem_nhds c (half_pos hc)) (.of_forall <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>      (continuousOn_tricomi_integrand z a s hx).aestronglyMeasurable measurableSet_Ioi)</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    (integrableOn_tricomi hc ha s hx)</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    ((continuousOn_tricomi_integrand c (a + 1) s hx).aestronglyMeasurable measurableSet_Ioi).neg</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    ?_ ((integrableOn_rpow_mul_exp ha1 (half_pos hc)).const_mul _) ?_).2</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  · <span class="lk">exact</span> key.congr_deriv (integral_neg _)</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp z hz</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">rw</span> [norm_neg]</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">refine</span> norm_tricomi_integrand_le hx ?_ (norm_pos_iff.2 (ne_zero_of_mem_besselSector hx))</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      le_rfl le_rfl hp</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    <span class="lk">have</span> h1 := (abs_re_le_norm (z - c)).trans (mem_ball_iff_norm.1 hz).le</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">rw</span> [sub_re, abs_le] at h1</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    linarith [h1.1]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp z _</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">have</span> hp0 : (p : ℂ) ≠ 0 := ofReal_ne_zero.2 (ne_of_gt hp)</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ -(z * p)) (-(p : ℂ)) z := <span class="lk">by</span></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      <span class="lk">simpa</span> using ((hasDerivAt_id z).mul_const (p : ℂ)).fun_neg</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">refine</span> ((h1.cexp.mul_const ((p : ℂ) ^ (a - 1))).mul_const _).congr_deriv ?_</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">rw</span> [<span class="lk">show</span> a + 1 - 1 = a - 1 + 1 <span class="lk">by</span> ring, cpow_add _ _ hp0, cpow_one]; ring</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a><span class="lc">/-- `1 + p / x` times the integrand. -/</span></span>
+<span class="ln" id="L245"><a id="tricomiIntegral_add_one"></a><a class="no" href="#L245">245</a><span class="lk">theorem</span> tricomiIntegral_add_one (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (s : ℂ) (hx : x ∈ besselSector) :</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    tricomiIntegral c a (s + 1) x =</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      tricomiIntegral c a s x + x⁻¹ * tricomiIntegral c (a + 1) s x := <span class="lk">by</span></span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> ha1 : 0 &lt; (a + 1).re := <span class="lk">by</span> <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">simp</span> only [tricomiIntegral]</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">rw</span> [← integral_const_mul, ← integral_add (integrableOn_tricomi hc ha s hx)</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    ((integrableOn_tricomi hc ha1 s hx).const_mul _)]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> p hp ↦ ?_</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> hp0 : (p : ℂ) ≠ 0 := ofReal_ne_zero.2 (ne_of_gt hp)</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">have</span> h1 := slitPlane_ne_zero (one_add_mem (ofReal_div_mem_besselSector hx hp)).1</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">rw</span> [<span class="lk">show</span> a + 1 - 1 = a - 1 + 1 <span class="lk">by</span> ring, cpow_add _ _ hp0, cpow_add _ _ h1, cpow_one, cpow_one]</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  ring</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a><span class="lc">/-- Integration by parts. -/</span></span>
+<span class="ln" id="L259"><a id="tricomiIntegral_by_parts"></a><a class="no" href="#L259">259</a><span class="lk">theorem</span> tricomiIntegral_by_parts (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (s : ℂ) (hx : x ∈ besselSector) :</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    c * tricomiIntegral c (a + 1) (s + 1) x = a * tricomiIntegral c a (s + 1) x +</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      (s + 1) * x⁻¹ * tricomiIntegral c (a + 1) s x := <span class="lk">by</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">have</span> ha1 : 0 &lt; (a + 1).re := <span class="lk">by</span> <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  <span class="lk">have</span> i1 := (integrableOn_tricomi hc ha1 (s + 1) hx).const_mul c</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>  <span class="lk">have</span> i2 := (integrableOn_tricomi hc ha (s + 1) hx).const_mul a</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">have</span> i3 := (integrableOn_tricomi hc ha1 s hx).const_mul ((s + 1) * x⁻¹)</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">have</span> i23 := IntegrableOn.fun_add i2 i3</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">have</span> hint := IntegrableOn.fun_sub i23 i1</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> hd : ∀ p ∈ Ioi (0 : ℝ), HasDerivAt</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      (<span class="lk">fun</span> p : ℝ ↦ exp (-(c * p)) * (p : ℂ) ^ (a + 1 - 1) * (1 + p / x) ^ (s + 1))</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>      (a * (exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / x) ^ (s + 1)) +</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>        (s + 1) * x⁻¹ * (exp (-(c * p)) * (p : ℂ) ^ (a + 1 - 1) * (1 + p / x) ^ s) -</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>        c * (exp (-(c * p)) * (p : ℂ) ^ (a + 1 - 1) * (1 + p / x) ^ (s + 1))) p := <span class="lk">by</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    intro p hp</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ -(c * z)) (-c) (p : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>      <span class="lk">simpa</span> using ((hasDerivAt_id (p : ℂ)).const_mul c).fun_neg</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ 1 + z / x) x⁻¹ (p : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>      <span class="lk">simpa</span> using ((hasDerivAt_id (p : ℂ)).div_const x).const_add 1</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">have</span> h3 := ((h1.cexp.mul (hasStrictDerivAt_cpow_const (c := a)</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      (ofReal_mem_slitPlane.2 hp)).hasDerivAt).mul (h2.cpow_const (c := s + 1)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>        (one_add_mem (ofReal_div_mem_besselSector hx hp)).1)).comp_ofReal</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    <span class="lk">rw</span> [add_sub_cancel_right]</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">refine</span> h3.congr_deriv ?_</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">simp</span> only [Pi.mul_apply, add_sub_cancel_right]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    ring</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> hcont : ContinuousWithinAt</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>      (<span class="lk">fun</span> p : ℝ ↦ exp (-(c * p)) * (p : ℂ) ^ (a + 1 - 1) * (1 + p / x) ^ (s + 1)) (Ici 0) 0 := <span class="lk">by</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">refine</span> ContinuousAt.continuousWithinAt (ContinuousAt.mul (ContinuousAt.mul (<span class="lk">by</span> fun_prop) ?_) ?_)</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    · <span class="lk">exact</span> continuousAt_ofReal_cpow_const _ _ (Or.inl (<span class="lk">by</span> <span class="lk">simpa</span> using ha))</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    · <span class="lk">exact</span> ContinuousAt.cpow (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> h3 := integral_Ioi_of_hasDerivAt_of_tendsto hcont hd hint</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    (tendsto_zero_of_hasDerivAt_of_integrableOn_Ioi hd hint</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>      (integrableOn_tricomi hc ha1 (s + 1) hx))</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">have</span> ha0 : a ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at ha</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">rw</span> [integral_sub i23 i1, integral_add i2 i3, integral_const_mul, integral_const_mul,</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    integral_const_mul] at h3</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">simp</span> only [ofReal_zero, add_sub_cancel_right, zero_cpow ha0, mul_zero, zero_mul, sub_zero] at h3</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">simp</span> only [tricomiIntegral, add_sub_cancel_right]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  linear_combination -h3</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a><span class="lc">/-- For real `x` the parameter `x` can be removed by scaling. -/</span></span>
+<span class="ln" id="L301"><a id="tricomiIntegral_ofReal"></a><a class="no" href="#L301">301</a><span class="lk">theorem</span> tricomiIntegral_ofReal (c a s : ℂ) {r : ℝ} (hr : 0 &lt; r) :</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    tricomiIntegral c a s r = (r : ℂ) ^ a * tricomiIntegral (c * r) a s 1 := <span class="lk">by</span></span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">have</span> hr0 : (r : ℂ) ≠ 0 := ofReal_ne_zero.2 hr.ne'</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">have</span> h := integral_comp_mul_left_Ioi'</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    (<span class="lk">fun</span> p : ℝ ↦ exp (-(c * p)) * (p : ℂ) ^ (a - 1) * (1 + p / r) ^ s) 0 hr</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">rw</span> [mul_zero] at h</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">rw</span> [tricomiIntegral, ← h, tricomiIntegral, real_smul, ← integral_const_mul, ← integral_const_mul]</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> p hp ↦ ?_</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> hp' : 0 &lt; p := hp</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> e1 : ((r * p : ℝ) : ℂ) ^ (a - 1) = (r : ℂ) ^ (a - 1) * (p : ℂ) ^ (a - 1) := <span class="lk">by</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    push_cast; <span class="lk">exact</span> ofReal_mul_cpow hr.le _ _</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">have</span> e2 : (r : ℂ) ^ a = (r : ℂ) ^ (a - 1) * r := <span class="lk">by</span></span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    <span class="lk">rw</span> [cpow_sub _ _ hr0, cpow_one, div_mul_cancel₀ _ hr0]</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> e3 : ((r * p : ℝ) : ℂ) / r = p := <span class="lk">by</span> push_cast; field_simp</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">simp</span> only [e1, e2, e3, div_one]</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  push_cast</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">rw</span> [← mul_assoc c]</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  ring</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a><span class="lc">/-! ### Holomorphic dependence -/</span></span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a></span>
+<span class="ln" id="L322"><a id="differentiableAt_tricomiIntegral_right"></a><a class="no" href="#L322">322</a><span class="lk">theorem</span> differentiableAt_tricomiIntegral_right (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (s : ℂ)</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    (hx : x ∈ besselSector) : DifferentiableAt ℂ (tricomiIntegral c a s) x := <span class="lk">by</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">have</span> hn : 0 &lt; ‖x‖ := norm_pos_iff.2 (ne_zero_of_mem_besselSector hx)</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">obtain</span> ⟨ε, hε, hball⟩ := Metric.mem_nhds_iff.1 (inter_mem (isOpen_besselSector.mem_nhds hx)</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    ((isOpen_lt continuous_const continuous_norm).mem_nhds (<span class="lk">show</span> ‖x‖ / 2 &lt; ‖x‖ <span class="lk">by</span> linarith)))</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  <span class="lk">rw</span> [<span class="lk">show</span> ε = 2 * (ε / 2) <span class="lk">by</span> ring] at hball</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">refine</span> differentiableAt_integral_of_bound (half_pos hε)</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    (bound := <span class="lk">fun</span> p ↦ powBound s * (1 + (‖x‖ / 2)⁻¹) ^ |s.re| *</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      (p ^ (a.re - 1) * (1 + p) ^ |s.re| * Real.exp (-(c.re * p))))</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>    (<span class="lk">fun</span> z hz ↦ (continuousOn_tricomi_integrand c a s (hball hz).1).aestronglyMeasurable</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      measurableSet_Ioi) ?_ ?_ ((integrableOn_rpow_mul_exp ha hc).const_mul _)</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp z hz</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    <span class="lk">have</span> h0 := ne_zero_of_mem_besselSector (hball hz).1</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    <span class="lk">refine</span> DifferentiableAt.differentiableWithinAt (DifferentiableAt.const_mul ?_ _)</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    <span class="lk">exact</span> DifferentiableAt.cpow_const (<span class="lk">by</span> fun_prop (disch := <span class="lk">exact</span> h0))</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      (one_add_mem (ofReal_div_mem_besselSector (hball hz).1 hp)).1</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp z hz</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    <span class="lk">exact</span> norm_tricomi_integrand_le (hball hz).1 le_rfl (<span class="lk">by</span> positivity) (hball hz).2.le le_rfl hp</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a></span>
+<span class="ln" id="L341"><a id="differentiable_tricomiIntegral_exponent"></a><a class="no" href="#L341">341</a><span class="lk">theorem</span> differentiable_tricomiIntegral_exponent (hc : 0 &lt; c.re) (ha : 0 &lt; a.re)</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    (hx : x ∈ besselSector) : Differentiable ℂ <span class="lk">fun</span> s ↦ tricomiIntegral c a s x := <span class="lk">by</span></span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  intro s</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">have</span> hre : ∀ z ∈ Metric.ball s (2 * 1), |z.re| ≤ |s.re| + 2 ∧ |z.im| ≤ |s.im| + 2 := <span class="lk">by</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    intro z hz</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">have</span> h1 : ‖z - s‖ &lt; 2 := <span class="lk">by</span> <span class="lk">simpa</span> using mem_ball_iff_norm.1 hz</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">have</span> h2 := (abs_re_le_norm (z - s)).trans h1.le</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">have</span> h3 := (abs_im_le_norm (z - s)).trans h1.le</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    <span class="lk">rw</span> [sub_re] at h2; <span class="lk">rw</span> [sub_im] at h3</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    constructor</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    · linarith [abs_sub_abs_le_abs_sub z.re s.re]</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    · linarith [abs_sub_abs_le_abs_sub z.im s.im]</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lk">set</span> K : ℝ := Real.exp (π * (|s.im| + 2)) * 2 ^ (|s.re| + 2 + 1)</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">refine</span> differentiableAt_integral_of_bound one_pos</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    (bound := <span class="lk">fun</span> p ↦ K * (1 + ‖x‖⁻¹) ^ (|s.re| + 2) *</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>      (p ^ (a.re - 1) * (1 + p) ^ (|s.re| + 2) * Real.exp (-(c.re * p))))</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    (<span class="lk">fun</span> z hz ↦ (continuousOn_tricomi_integrand c a z hx).aestronglyMeasurable</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      measurableSet_Ioi) ?_ ?_ ((integrableOn_rpow_mul_exp ha hc).const_mul _)</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp z hz</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">have</span> h1 := slitPlane_ne_zero</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>      (one_add_mem (ofReal_div_mem_besselSector hx hp)).1</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    <span class="lk">exact</span> ((hasStrictDerivAt_const_cpow (Or.inl h1)).hasDerivAt.differentiableAt.const_mul</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>      _).differentiableWithinAt</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp z hz</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    <span class="lk">have</span> hp' : 0 &lt; p := hp</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">refine</span> (norm_tricomi_integrand_le hx le_rfl (norm_pos_iff.2 (ne_zero_of_mem_besselSector hx))</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>      le_rfl</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>      (hre z hz).1 hp).trans ?_</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">have</span> : powBound z ≤ K := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      unfold powBound</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>      <span class="lk">obtain</span> ⟨h2, h3⟩ := hre z hz</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>      <span class="lk">simp</span> only [K]</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>      gcongr</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>      norm_num</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    gcongr</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a><span class="lc">/-! ### Large `x` -/</span></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a><span class="lc">/-- Two terms of the expansion for large `x`, uniformly in the sector. -/</span></span>
+<span class="ln" id="L380"><a id="exists_tricomiIntegral_asymptotics"></a><a class="no" href="#L380">380</a><span class="lk">theorem</span> exists_tricomiIntegral_asymptotics (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (s : ℂ) :</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    ∃ C : ℝ, 0 ≤ C ∧ ∀ x ∈ besselSector, 1 ≤ ‖x‖ → ‖tricomiIntegral c a s x -</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      (c ^ (-a) * Gamma a + s * x⁻¹ * (c ^ (-(a + 1)) * Gamma (a + 1)))‖ ≤ C / ‖x‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">obtain</span> ⟨C, hC0, hC⟩ := exists_one_add_cpow_taylor' s</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  <span class="lk">have</span> ha1 : 0 &lt; (a + 1).re := <span class="lk">by</span> <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">set</span> N := |(s - 2).re|</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">have</span> hi := integrableOn_rpow_mul_exp (A := a.re + 2) (B := N) (<span class="lk">by</span> linarith) hc</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">set</span> A := ∫ p <span class="lk">in</span> Ioi (0 : ℝ), p ^ (a.re + 2 - 1) * (1 + p) ^ N * Real.exp (-(c.re * p))</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> hA0 : 0 ≤ A := setIntegral_nonneg measurableSet_Ioi <span class="lk">fun</span> p hp ↦ <span class="lk">by</span></span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">have</span> : 0 &lt; p := hp</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    positivity</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  <span class="lk">refine</span> ⟨C * A, <span class="lk">by</span> positivity, <span class="lk">fun</span> x hx hx1 ↦ ?_⟩</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">have</span> hx0 := ne_zero_of_mem_besselSector hx</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">have</span> hG : ∀ a : ℂ, 0 &lt; a.re →</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>      IntegrableOn (<span class="lk">fun</span> p : ℝ ↦ exp (-(c * p)) * (p : ℂ) ^ (a - 1)) (Ioi 0) ∧</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      ∫ p <span class="lk">in</span> Ioi (0 : ℝ), exp (-(c * p)) * (p : ℂ) ^ (a - 1) = c ^ (-a) * Gamma a := <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    intro a ha</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    constructor</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    · <span class="lk">simpa</span> using integrableOn_tricomi hc ha 0 hx</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    · <span class="lk">rw</span> [← gaussLaplace_zero_left hc ha, gaussLaplace]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>      <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> p _ ↦ ?_</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      <span class="lk">simp</span> [mul_comm]</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  <span class="lk">obtain</span> ⟨g1, g2⟩ := hG a ha</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>  <span class="lk">obtain</span> ⟨g3, g4⟩ := hG (a + 1) ha1</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  <span class="lk">have</span> i0 := integrableOn_tricomi hc ha s hx</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">have</span> i2 := g3.const_mul (s * x⁻¹)</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">have</span> e : tricomiIntegral c a s x -</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>      (c ^ (-a) * Gamma a + s * x⁻¹ * (c ^ (-(a + 1)) * Gamma (a + 1))) =</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>      ∫ p <span class="lk">in</span> Ioi (0 : ℝ), exp (-(c * p)) * (p : ℂ) ^ (a - 1) *</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>        ((1 + p / x) ^ s - 1 - s * (p / x)) := <span class="lk">by</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    <span class="lk">rw</span> [← g2, ← g4, ← integral_const_mul, ← integral_add g1 i2, tricomiIntegral,</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>      ← integral_sub i0 (g1.fun_add i2)]</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> p hp ↦ ?_</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    <span class="lk">have</span> hp0 : (p : ℂ) ≠ 0 := ofReal_ne_zero.2 (ne_of_gt hp)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    <span class="lk">rw</span> [<span class="lk">show</span> a + 1 - 1 = a - 1 + 1 <span class="lk">by</span> ring, cpow_add _ _ hp0, cpow_one]</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    ring</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">rw</span> [e, div_eq_mul_inv, mul_right_comm, ← integral_const_mul (C * (‖x‖ ^ 2)⁻¹)]</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">refine</span> norm_integral_le_of_norm_le (hi.const_mul _) ?_</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  <span class="lk">have</span> h1 := hC _ (ofReal_div_mem_besselSector hx hp)</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">have</span> hnx : ‖(p : ℂ) / x‖ = p / ‖x‖ := <span class="lk">by</span> <span class="lk">rw</span> [norm_div, norm_real, Real.norm_of_nonneg hp.le]</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  <span class="lk">have</span> hle : p / ‖x‖ ≤ p := div_le_self hp.le hx1</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>  <span class="lk">rw</span> [hnx] at h1</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  <span class="lk">have</span> h4 : ‖exp (-(c * p))‖ = Real.exp (-(c.re * p)) := <span class="lk">by</span> <span class="lk">rw</span> [norm_exp, neg_re, re_mul_ofReal]</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>  <span class="lk">have</span> h7 : p ^ (a.re + 2 - 1) = p ^ (a.re - 1) * p ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>    <span class="lk">rw</span> [<span class="lk">show</span> a.re + 2 - 1 = a.re - 1 + 2 <span class="lk">by</span> ring, Real.rpow_add hp]; norm_cast</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  <span class="lk">rw</span> [norm_mul, norm_mul, norm_ofReal_cpow hp, h4, sub_re, one_re]</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  calc _ ≤ Real.exp (-(c.re * p)) * p ^ (a.re - 1) * (C * (p / ‖x‖) ^ 2 * (1 + p) ^ N) := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>        gcongr</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>        <span class="lk">refine</span> h1.trans ?_</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>        gcongr</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [h7, div_pow, div_eq_mul_inv]; ring</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a></span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a><span class="lc">/-! ### Small `c` -/</span></span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a></span>
+<span class="ln" id="L436"><a id="beta_change"></a><a class="no" href="#L436">436</a><span class="lk">private</span> <span class="lk">theorem</span> beta_change (ha : 0 &lt; a.re) (hs : (a + s).re &lt; 0) :</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    IntegrableOn (<span class="lk">fun</span> p : ℝ ↦ (p : ℂ) ^ (a - 1) * (1 + p) ^ s) (Ioi 0) ∧</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    ∫ p <span class="lk">in</span> Ioi (0 : ℝ), (p : ℂ) ^ (a - 1) * (1 + p) ^ s =</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>      Gamma a * Gamma (-(a + s)) / Gamma (-s) := <span class="lk">by</span></span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  <span class="lk">have</span> hv : 0 &lt; (-(a + s)).re := <span class="lk">by</span> <span class="lk">rw</span> [neg_re]; linarith</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  <span class="lk">set</span> f : ℝ → ℝ := <span class="lk">fun</span> u ↦ u / (1 - u)</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">set</span> f' : ℝ → ℝ := <span class="lk">fun</span> u ↦ ((1 - u) ^ 2)⁻¹</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">have</span> himg : f '' Ioo 0 1 = Ioi 0 := <span class="lk">by</span></span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    ext p</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    constructor</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    · rintro ⟨u, ⟨h0, h1⟩, rfl⟩</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      <span class="lk">exact</span> div_pos h0 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    · intro hp</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>      <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      <span class="lk">refine</span> ⟨p / (1 + p), ⟨<span class="lk">by</span> positivity, <span class="lk">by</span> <span class="lk">rw</span> [div_lt_one (<span class="lk">by</span> positivity)]; linarith⟩, ?_⟩</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      <span class="lk">simp</span> only [f]</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>      <span class="lk">have</span> : 1 + p ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      <span class="lk">have</span> h2 : 1 - p / (1 + p) = 1 / (1 + p) := <span class="lk">by</span> field_simp; ring</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      <span class="lk">rw</span> [h2]; field_simp</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">have</span> hf' : ∀ u ∈ Ioo (0 : ℝ) 1, HasDerivWithinAt f (f' u) (Ioo 0 1) u := <span class="lk">by</span></span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    intro u hu</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    <span class="lk">have</span> h0 : 1 - u ≠ 0 := <span class="lk">by</span> linarith [hu.2]</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    <span class="lk">refine</span> (((hasDerivAt_id u).div ((hasDerivAt_id u).const_sub 1) h0).congr_deriv</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      ?_).hasDerivWithinAt</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    <span class="lk">simp</span> only [id, f']; field_simp; ring</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  <span class="lk">have</span> hmono : MonotoneOn f (Ioo 0 1) := <span class="lk">by</span></span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    intro u hu v hv huv</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    <span class="lk">simp</span> only [f]</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    <span class="lk">rw</span> [div_le_div_iff₀ (<span class="lk">by</span> linarith [hu.2]) (<span class="lk">by</span> linarith [hv.2])]</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    nlinarith</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">have</span> hcongr : ∀ u ∈ Ioo (0 : ℝ) 1, f' u • ((f u : ℂ) ^ (a - 1) * (1 + f u) ^ s) =</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      (u : ℂ) ^ (a - 1) * (1 - u) ^ (-(a + s) - 1) := <span class="lk">by</span></span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    intro u hu</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>    <span class="lk">have</span> h1 : 0 &lt; 1 - u := <span class="lk">by</span> linarith [hu.2]</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    <span class="lk">have</span> h1c : ((1 - u : ℝ) : ℂ) ≠ 0 := ofReal_ne_zero.2 h1.ne'</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    <span class="lk">have</span> e1 : (f u : ℂ) ^ (a - 1) = (u : ℂ) ^ (a - 1) * ((1 - u : ℝ) : ℂ) ^ (-(a - 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>      <span class="lk">have</span> : (f u : ℂ) = (u : ℂ) * (((1 - u)⁻¹ : ℝ) : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>        <span class="lk">rw</span> [← ofReal_mul]; rfl</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>      <span class="lk">rw</span> [this, ofReal_mul_cpow hu.1.le, ofReal_inv, inv_cpow, cpow_neg]</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>      <span class="lk">rw</span> [arg_ofReal_of_nonneg h1.le]; <span class="lk">exact</span> Real.pi_pos.ne</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>    <span class="lk">have</span> e2 : (1 + (f u : ℂ)) ^ s = ((1 - u : ℝ) : ℂ) ^ (-s) := <span class="lk">by</span></span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>      <span class="lk">have</span> : 1 + (f u : ℂ) = ((1 - u : ℝ) : ℂ)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>        <span class="lk">have</span> h : 1 + f u = (1 - u)⁻¹ := <span class="lk">by</span> <span class="lk">simp</span> only [f]; field_simp; ring</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>        <span class="lk">rw</span> [← ofReal_inv, ← h]; push_cast; rfl</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      <span class="lk">rw</span> [this, inv_cpow, cpow_neg]</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>      <span class="lk">rw</span> [arg_ofReal_of_nonneg h1.le]; <span class="lk">exact</span> Real.pi_pos.ne</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    <span class="lk">have</span> e3 : (f' u : ℂ) = ((1 - u : ℝ) : ℂ) ^ (-2 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>      <span class="lk">rw</span> [cpow_neg, cpow_ofNat]; <span class="lk">simp</span> only [f']; push_cast; rfl</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    <span class="lk">rw</span> [e1, e2, real_smul, e3, <span class="lk">show</span> (1 - (u : ℂ)) = ((1 - u : ℝ) : ℂ) <span class="lk">by</span> push_cast; rfl,</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      <span class="lk">show</span> -(a + s) - 1 = -2 + (-(a - 1) + -s) <span class="lk">by</span> ring, cpow_add _ _ h1c, cpow_add _ _ h1c]</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>    ring</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>  <span class="lk">have</span> hB := betaIntegral_convergent ha hv</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  <span class="lk">rw</span> [intervalIntegrable_iff_integrableOn_Ioo_of_le zero_le_one] at hB</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  constructor</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  · <span class="lk">rw</span> [← himg, integrableOn_image_iff_integrableOn_deriv_smul_of_monotoneOn measurableSet_Ioo</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>      hf' hmono]</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>    <span class="lk">exact</span> hB.congr_fun (<span class="lk">fun</span> u hu ↦ (hcongr u hu).symm) measurableSet_Ioo</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>  · <span class="lk">rw</span> [← himg, integral_image_eq_integral_deriv_smul_of_monotoneOn measurableSet_Ioo hf' hmono,</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>      setIntegral_congr_fun measurableSet_Ioo hcongr, ← integral_Ioc_eq_integral_Ioo,</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>      ← intervalIntegral.integral_of_le zero_le_one]</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    <span class="lk">have</span> h := Gamma_mul_Gamma_eq_betaIntegral ha hv</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    <span class="lk">rw</span> [<span class="lk">show</span> a + -(a + s) = -s <span class="lk">by</span> ring] at h</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>    <span class="lk">have</span> hG : Gamma (-s) ≠ 0 := Gamma_ne_zero_of_re_pos (<span class="lk">by</span></span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>      <span class="lk">simp</span> only [neg_re, add_re] at hv ⊢; linarith)</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>    <span class="lk">rw</span> [eq_div_iff hG, h, mul_comm]; rfl</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a></span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a><span class="lc">/-- The limit `c → 0` when the integral converges for `c = 0`. -/</span></span>
+<span class="ln" id="L503"><a id="tendsto_tricomiIntegral_zero"></a><a class="no" href="#L503">503</a><span class="lk">theorem</span> tendsto_tricomiIntegral_zero (ha : 0 &lt; a.re) (hs : (a + s).re &lt; 0) :</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>    Tendsto (<span class="lk">fun</span> r : ℝ ↦ tricomiIntegral r a s 1) (𝓝[&gt;] 0)</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>      (𝓝 (Gamma a * Gamma (-(a + s)) / Gamma (-s))) := <span class="lk">by</span></span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := beta_change ha hs</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>  <span class="lk">rw</span> [← h2]</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>  <span class="lk">refine</span> tendsto_integral_filter_of_dominated_convergence _ (.of_forall <span class="lk">fun</span> r ↦</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>    (continuousOn_tricomi_integrand r a s one_mem_besselSector).aestronglyMeasurable</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>      measurableSet_Ioi) ?_ h1.norm ?_</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>  · filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> r hr</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>    filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>    <span class="lk">have</span> hr : 0 &lt; r := hr</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>    <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>    <span class="lk">rw</span> [mul_assoc, norm_mul, div_one]</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>    <span class="lk">refine</span> mul_le_of_le_one_left (norm_nonneg _) ?_</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>    <span class="lk">rw</span> [norm_exp, ← ofReal_mul, ← ofReal_neg, ofReal_re, Real.exp_le_one_iff]</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>    <span class="lk">have</span> := mul_pos hr hp</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>    linarith</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>  · filter_upwards <span class="lk">with</span> p</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>    <span class="lk">have</span> h3 : Continuous <span class="lk">fun</span> r : ℝ ↦</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>        exp (-((r : ℂ) * p)) * (p : ℂ) ^ (a - 1) * (1 + (p : ℂ) / 1) ^ s := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    <span class="lk">have</span> h4 := (h3.tendsto 0).mono_left (nhdsWithin_le_nhds (s := Ioi 0))</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>    <span class="lk">simpa</span> using h4</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a></span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a><span class="lc">/-- The limit `c → 0` when the integral diverges for `c = 0`. -/</span></span>
+<span class="ln" id="L527"><a id="tendsto_cpow_mul_tricomiIntegral_zero"></a><a class="no" href="#L527">527</a><span class="lk">theorem</span> tendsto_cpow_mul_tricomiIntegral_zero (hs : s.re &lt; 0) (has : 0 &lt; (a + s).re) :</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ) ^ (a + s) * tricomiIntegral r a s 1) (𝓝[&gt;] 0)</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>      (𝓝 (Gamma (a + s))) := <span class="lk">by</span></span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>  <span class="lk">have</span> h1 := GammaIntegral_convergent has</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>  <span class="lk">rw</span> [Gamma_eq_integral has, GammaIntegral]</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>  <span class="lk">have</span> key : ∀ r : ℝ, 0 &lt; r → (r : ℂ) ^ (a + s) * tricomiIntegral r a s 1 =</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>      ∫ p <span class="lk">in</span> Ioi (0 : ℝ), exp (-p) * (p : ℂ) ^ (a - 1) * ((r + p : ℝ) : ℂ) ^ s := <span class="lk">by</span></span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>    intro r hr</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>    <span class="lk">have</span> hr0 : (r : ℂ) ≠ 0 := ofReal_ne_zero.2 hr.ne'</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>    <span class="lk">have</span> h2 := tricomiIntegral_ofReal 1 a s hr</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>    <span class="lk">rw</span> [one_mul] at h2</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>    <span class="lk">rw</span> [cpow_add _ _ hr0, mul_right_comm, ← h2, mul_comm, tricomiIntegral, ← integral_const_mul]</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>    <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> p hp ↦ ?_</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>    <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>    <span class="lk">have</span> e1 : ((r + p : ℝ) : ℂ) ^ s = (r : ℂ) ^ s * (1 + (p : ℂ) / r) ^ s := <span class="lk">by</span></span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>      <span class="lk">have</span> : 1 + (p : ℂ) / r = ((1 + p / r : ℝ) : ℂ) := <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>      <span class="lk">rw</span> [this, ← ofReal_mul_cpow hr.le, ← ofReal_mul]</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>      congr 2; field_simp</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>    <span class="lk">simp</span> only [e1, one_mul]; ring</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>  <span class="lk">refine</span> Tendsto.congr' (f₁ := <span class="lk">fun</span> r : ℝ ↦</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>    ∫ p <span class="lk">in</span> Ioi (0 : ℝ), exp (-p) * (p : ℂ) ^ (a - 1) * ((r + p : ℝ) : ℂ) ^ s) ?_ ?_</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>  · filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> r hr using (key r hr).symm</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>  <span class="lk">refine</span> tendsto_integral_filter_of_dominated_convergence _ ?_ ?_ h1.norm ?_</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>  · filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> r hr</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>    <span class="lk">have</span> hr : 0 &lt; r := hr</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>    <span class="lk">refine</span> ContinuousOn.aestronglyMeasurable (<span class="lk">fun</span> p hp ↦ ContinuousAt.continuousWithinAt</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>      (ContinuousAt.mul (ContinuousAt.mul (<span class="lk">by</span> fun_prop) ?_) ?_)) measurableSet_Ioi</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>    · <span class="lk">exact</span> continuousAt_ofReal_cpow_const _ _ (Or.inr (ne_of_gt hp))</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>    · <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>      <span class="lk">exact</span> ContinuousAt.cpow (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> fun_prop) (ofReal_mem_slitPlane.2 (<span class="lk">by</span> positivity))</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>  · filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> r hr</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>    filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>    <span class="lk">have</span> hr : 0 &lt; r := hr</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>    <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>    <span class="lk">rw</span> [norm_mul, norm_mul, norm_mul, norm_ofReal_cpow hp, norm_ofReal_cpow hp,</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>      norm_ofReal_cpow (<span class="lk">by</span> positivity), mul_assoc]</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>    <span class="lk">have</span> h3 : (r + p) ^ s.re ≤ p ^ s.re :=</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>      Real.rpow_le_rpow_of_nonpos hp (<span class="lk">by</span> linarith) hs.le</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>    <span class="lk">have</span> h4 : p ^ (a + s - 1).re = p ^ (a - 1).re * p ^ s.re := <span class="lk">by</span></span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>      <span class="lk">rw</span> [← Real.rpow_add hp]; congr 1; <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>    <span class="lk">have</span> h5 : ‖exp (-(p : ℂ))‖ = ‖((Real.exp (-p) : ℝ) : ℂ)‖ := <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>    <span class="lk">rw</span> [h4, h5]</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>    gcongr</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>  · filter_upwards [ae_restrict_mem measurableSet_Ioi] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>    <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>    <span class="lk">have</span> hp0 : (p : ℂ) ≠ 0 := ofReal_ne_zero.2 hp.ne'</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>    <span class="lk">have</span> h3 : ContinuousAt (<span class="lk">fun</span> r : ℝ ↦ exp (-(p : ℂ)) * (p : ℂ) ^ (a - 1) * ((r + p : ℝ) : ℂ) ^ s)</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>        0 := <span class="lk">by</span></span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>      <span class="lk">refine</span> ContinuousAt.mul (<span class="lk">by</span> fun_prop) (ContinuousAt.cpow (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> fun_prop) ?_)</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>      <span class="lk">rw</span> [zero_add]; <span class="lk">exact</span> ofReal_mem_slitPlane.2 hp</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>    <span class="lk">have</span> h4 := h3.tendsto.mono_left (nhdsWithin_le_nhds (s := Ioi 0))</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>    convert! h4 using 2</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>    <span class="lk">rw</span> [zero_add, mul_assoc, ← cpow_add _ _ hp0, <span class="lk">show</span> a - 1 + s = a + s - 1 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>    push_cast; rfl</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a></span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

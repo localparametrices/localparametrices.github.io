@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/Sectors.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/Sectors.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/Sectors.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.RealAxis</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Problems whose solution is given sector by sector</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">Let `θ 0 &lt; θ 1 &lt; ⋯ &lt; θ n = π` be angles in `(-π, π]`. The rays at these angles, all oriented away</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">from the origin, cut the plane into the sectors `arg z ∈ (sectorLo θ k, θ k)`, where</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`sectorLo θ 0 = -π` and `sectorLo θ (k + 1) = θ k`. For a function `Ψ` which is given by `M k` in</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">the `k`-th sector, this file reduces the conditions of a model Riemann-Hilbert problem to conditions</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">on the `M k`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsSectorial`: `Ψ` is given by `M k` in the `k`-th sector.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsSectorial.hasJump`, `IsSectorial.differentiableOn`, `IsSectorial.isBigO_one`,</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  `IsSectorial.isBigO_atInfinity`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">variable</span> {n : ℕ}</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- The lower end of the `k`-th sector. -/</span></span>
+<span class="ln" id="L29"><a id="sectorLo"></a><a class="no" href="#L29">29</a><span class="lk">noncomputable</span> <span class="lk">def</span> sectorLo (θ : Fin (n + 1) → ℝ) : Fin (n + 1) → ℝ :=</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  Fin.cases (-π) <span class="lk">fun</span> j ↦ θ j.castSucc</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a id="sectorLo_zero"></a><a class="no" href="#L32">32</a>@[<span class="lk">simp</span>] <span class="lk">theorem</span> sectorLo_zero (θ : Fin (n + 1) → ℝ) : sectorLo θ 0 = -π := rfl</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="sectorLo_succ"></a><a class="no" href="#L34">34</a>@[<span class="lk">simp</span>] <span class="lk">theorem</span> sectorLo_succ (θ : Fin (n + 1) → ℝ) (j : Fin n) :</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    sectorLo θ j.succ = θ j.castSucc := rfl</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- Increasing angles in `(-π, π]`, the last one being `π`. -/</span></span>
+<span class="ln" id="L38"><a id="IsSectorAngles"></a><a class="no" href="#L38">38</a><span class="lk">structure</span> IsSectorAngles (θ : Fin (n + 1) → ℝ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  strictMono : StrictMono θ</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  neg_pi_lt : -π &lt; θ 0</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  last : θ (Fin.last n) = π</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lk">namespace</span> IsSectorAngles</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lk">variable</span> {θ : Fin (n + 1) → ℝ}</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a id="mem"></a><a class="no" href="#L47">47</a><span class="lk">theorem</span> mem (h : IsSectorAngles θ) (k : Fin (n + 1)) : θ k ∈ Ioc (-π) π :=</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  ⟨h.neg_pi_lt.trans_le (h.strictMono.monotone (Fin.zero_le k)),</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    h.last ▸ h.strictMono.monotone (Fin.le_last k)⟩</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a id="lt_pi"></a><a class="no" href="#L51">51</a><span class="lk">theorem</span> lt_pi (h : IsSectorAngles θ) (j : Fin n) : θ j.castSucc &lt; π :=</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  h.last ▸ h.strictMono (Fin.castSucc_lt_last j)</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a id="sectorLo_lt"></a><a class="no" href="#L54">54</a><span class="lk">theorem</span> sectorLo_lt (h : IsSectorAngles θ) (k : Fin (n + 1)) : sectorLo θ k &lt; θ k := <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  induction k using Fin.cases <span class="lk">with</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  | zero =&gt; <span class="lk">exact</span> h.neg_pi_lt</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  | succ j =&gt; <span class="lk">exact</span> h.strictMono j.castSucc_lt_succ</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a id="disjoint"></a><a class="no" href="#L59">59</a><span class="lk">theorem</span> disjoint (h : IsSectorAngles θ) : Pairwise <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    Disjoint (Ray.ofAngle (θ j)).carrier (Ray.ofAngle (θ k)).carrier := <span class="lk">fun</span> _ _ hjk ↦</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  Ray.disjoint_ofAngle (h.mem _) (h.mem _) (h.strictMono.injective.ne hjk)</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a id="mem_contour_compl"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> mem_contour_compl {m : Type*} {D : JumpData m (Fin (n + 1))} (h : IsSectorAngles θ)</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) {z : ℂ} :</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    z ∈ D.contourᶜ ↔ z ≠ 0 ∧ ∀ k, arg z ≠ θ k := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">simp</span> only [JumpData.contour, mem_compl_iff, mem_iUnion, not_exists, hD,</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    Ray.mem_closedCarrier_ofAngle (h.mem _), not_or]</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">exact</span> ⟨<span class="lk">fun</span> H ↦ ⟨(H 0).1, <span class="lk">fun</span> k ↦ (H k).2⟩, <span class="lk">fun</span> H k ↦ ⟨H.1, H.2 k⟩⟩</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lc">/-- Off the contour, every point lies in one of the sectors. -/</span></span>
+<span class="ln" id="L71"><a id="exists_sector"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> exists_sector {m : Type*} {D : JumpData m (Fin (n + 1))} (h : IsSectorAngles θ)</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) {z : ℂ} (hz : z ∈ D.contourᶜ) :</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    z ≠ 0 ∧ ∃ k, arg z ∈ Ioo (sectorLo θ k) (θ k) := <span class="lk">by</span></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">obtain</span> ⟨h0, h1⟩ := (h.mem_contour_compl hD).1 hz</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">refine</span> ⟨h0, ?_⟩</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  by_contra! H</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> key : ∀ k, θ k &lt; arg z := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    intro k</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    induction k using Fin.induction <span class="lk">with</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    | zero =&gt;</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>      <span class="lk">exact</span> ((not_lt.1 <span class="lk">fun</span> h2 ↦ H 0 ⟨neg_pi_lt_arg z, h2⟩)).lt_of_ne (h1 0).symm</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    | succ j ih =&gt;</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>      <span class="lk">exact</span> ((not_lt.1 <span class="lk">fun</span> h2 ↦ H j.succ ⟨ih, h2⟩)).lt_of_ne (h1 _).symm</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">have</span> h2 := key (Fin.last n)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">rw</span> [h.last] at h2</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">exact</span> absurd (arg_le_pi z) (not_le.2 h2)</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a><span class="lk">end</span> IsSectorAngles</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a><span class="lk">variable</span> {m : Type*} [Fintype m] [DecidableEq m]</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a><span class="lc">/-- `Ψ` is given by `M k` in the sector `arg z ∈ (sectorLo θ k, θ k)`. -/</span></span>
+<span class="ln" id="L93"><a id="IsSectorial"></a><a class="no" href="#L93">93</a><span class="lk">def</span> IsSectorial (θ : Fin (n + 1) → ℝ) (Ψ : ℂ → Matrix m m ℂ) (M : Fin (n + 1) → ℂ → Matrix m m ℂ) :</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    Prop :=</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  ∀ k z, z ≠ 0 → arg z ∈ Ioo (sectorLo θ k) (θ k) → Ψ z = M k z</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a><span class="lk">namespace</span> IsSectorial</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a><span class="lk">variable</span> {θ : Fin (n + 1) → ℝ} {Ψ : ℂ → Matrix m m ℂ} {M : Fin (n + 1) → ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  {D : JumpData m (Fin (n + 1))}</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a><span class="lk">omit</span> [Fintype m] [DecidableEq m] <span class="lk">in</span></span>
+<span class="ln" id="L103"><a id="differentiableOn"></a><a class="no" href="#L103">103</a><span class="lk">theorem</span> differentiableOn (hΨ : IsSectorial θ Ψ M) (h : IsSectorAngles θ)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    (hM : ∀ k z, z ≠ 0 → arg z ∈ Ioo (sectorLo θ k) (θ k) → DifferentiableAt ℂ (M k) z) :</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    DifferentiableOn ℂ Ψ D.contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  intro z hz</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hz</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">refine</span> DifferentiableAt.differentiableWithinAt ((hM k z h0 hk).congr_of_eventuallyEq ?_)</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  filter_upwards [eventually_arg_mem (h.mem k).2 h0 hk] <span class="lk">with</span> w hw using hΨ k w hw.1 hw.2</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a><span class="lk">omit</span> [DecidableEq m] <span class="lk">in</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lc">/-- A differential equation which holds in each sector holds off the contour. -/</span></span>
+<span class="ln" id="L114"><a id="hasDerivAt"></a><a class="no" href="#L114">114</a><span class="lk">theorem</span> hasDerivAt (hΨ : IsSectorial θ Ψ M) (h : IsSectorAngles θ)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) {A : ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    (hM : ∀ k z, HasDerivAt (M k) (A z * M k z) z) {z : ℂ} (hz : z ∈ D.contourᶜ) :</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    HasDerivAt Ψ (A z * Ψ z) z := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hz</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">rw</span> [hΨ k z h0 hk]</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">refine</span> (hM k z).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  filter_upwards [eventually_arg_mem (h.mem k).2 h0 hk] <span class="lk">with</span> w hw using hΨ k w hw.1 hw.2</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a><span class="lk">omit</span> [DecidableEq m] <span class="lk">in</span></span>
+<span class="ln" id="L124"><a id="hasJump"></a><a class="no" href="#L124">124</a><span class="lk">theorem</span> hasJump (hΨ : IsSectorial θ Ψ M) (h : IsSectorAngles θ)</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    (hr : ∀ k z, z ≠ 0 → arg z = θ k → ContinuousAt (M k) z)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    (hl : ∀ (j : Fin n) z, z ≠ 0 → arg z = θ j.castSucc → ContinuousAt (M j.succ) z)</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    (hl0 : ∀ z, z ≠ 0 → arg z = π → ContinuousAt (M 0) z)</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    (hJ : ∀ (j : Fin n) z, z ≠ 0 → arg z = θ j.castSucc →</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      M j.succ z = M j.castSucc z * D.jump j.castSucc z)</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    (hJ0 : ∀ z, z ≠ 0 → arg z = π → M 0 z = M (Fin.last n) z * D.jump (Fin.last n) z) :</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    D.HasJump Ψ := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  intro k z hz _</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">rw</span> [hD] at hz ⊢</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">obtain</span> ⟨h0, ha⟩ := (Ray.mem_carrier_ofAngle (h.mem k)).1 hz</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  induction k using Fin.lastCases <span class="lk">with</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  | last =&gt;</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">rw</span> [h.last] at hz ha ⊢</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">refine</span> exists_boundaryValues (M := M (Fin.last n)) (M' := M 0) ?_ ?_</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      ((hr _ z h0 (<span class="lk">by</span> <span class="lk">rw</span> [ha, h.last])).tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      ((hl0 z h0 ha).tendsto.mono_left nhdsWithin_le_nhds) (hJ0 z h0 ha)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    · <span class="lk">have</span> h1 := h.sectorLo_lt (Fin.last n)</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>      <span class="lk">rw</span> [h.last] at h1</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      filter_upwards [Ray.eventually_right_pi (sub_pos.2 h1) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      <span class="lk">exact</span> hΨ _ w hw.1 (<span class="lk">by</span> <span class="lk">rw</span> [h.last]; <span class="lk">simpa</span> using hw.2)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    · <span class="lk">have</span> h1 := h.neg_pi_lt</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      filter_upwards [Ray.eventually_left_pi (sub_pos.2 h1) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      <span class="lk">exact</span> hΨ _ w hw.1 (<span class="lk">by</span> <span class="lk">simpa</span> using hw.2)</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  | cast j =&gt;</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">have</span> hθ : θ j.castSucc ∈ Ioo (-π) π := ⟨(h.mem _).1, h.lt_pi j⟩</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">refine</span> exists_boundaryValues (M := M j.castSucc) (M' := M j.succ) ?_ ?_</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      ((hr _ z h0 ha).tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      ((hl j z h0 ha).tendsto.mono_left nhdsWithin_le_nhds) (hJ j z h0 ha)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    · filter_upwards [Ray.eventually_right_ofAngle hθ (sub_pos.2 (h.sectorLo_lt j.castSucc)) hz]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>        <span class="lk">with</span> w hw</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      <span class="lk">exact</span> hΨ _ w hw.1 (<span class="lk">by</span> <span class="lk">simpa</span> using hw.2)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    · filter_upwards [Ray.eventually_left_ofAngle hθ</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>        (sub_pos.2 (h.strictMono j.castSucc_lt_succ)) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>      <span class="lk">exact</span> hΨ _ w hw.1 (<span class="lk">by</span> <span class="lk">simpa</span> using hw.2)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a><span class="lc">/-- If all the `M k` are continuous at the origin, then `Ψ` is bounded there. -/</span></span>
+<span class="ln" id="L163"><a id="isBigO_one"></a><a class="no" href="#L163">163</a><span class="lk">theorem</span> isBigO_one (hΨ : IsSectorial θ Ψ M) (h : IsSectorAngles θ)</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) (hM : ∀ k, ContinuousAt (M k) 0) :</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    Ψ =O[𝓝[D.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> h1 : ∀ᶠ z <span class="lk">in</span> 𝓝[D.contourᶜ] (0 : ℂ), ∀ k, ‖M k z‖ ≤ ‖M k 0‖ + 1 :=</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    eventually_all.2 <span class="lk">fun</span> k ↦ (((hM k).tendsto.norm).eventually</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      (Iic_mem_nhds (lt_add_one _))).filter_mono nhdsWithin_le_nhds</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">refine</span> IsBigO.of_bound (∑ k, (‖M k 0‖ + 1)) ?_</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  filter_upwards [h1, self_mem_nhdsWithin] <span class="lk">with</span> z hz hzc</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hzc</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">rw</span> [hΨ k z h0 hk, norm_one, mul_one]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">exact</span> (hz k).trans (Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖M k 0‖ + 1)</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    (<span class="lk">fun</span> _ _ ↦ <span class="lk">by</span> positivity) (Finset.mem_univ k))</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a><span class="lk">omit</span> [Fintype m] [DecidableEq m] <span class="lk">in</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a><span class="lc">/-- Estimates at infinity can be checked sector by sector. -/</span></span>
+<span class="ln" id="L178"><a id="_root_.RiemannHilbert.IsSectorAngles.isBigO_atInfinity"></a><a class="no" href="#L178">178</a><span class="lk">theorem</span> _root_.RiemannHilbert.IsSectorAngles.isBigO_atInfinity {E : Type*} [NormedAddCommGroup E]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    (h : IsSectorAngles θ) (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) {F : ℂ → E} {g : ℂ → ℝ}</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    (hF : ∀ k, ∃ C : ℝ, ∀ z, 1 ≤ ‖z‖ → arg z ∈ Ioo (sectorLo θ k) (θ k) → ‖F z‖ ≤ C * ‖g z‖) :</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    F =O[cobounded ℂ ⊓ 𝓟 D.contourᶜ] g := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  choose C hC using hF</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">refine</span> IsBigO.of_bound (∑ k, |C k|) ?_</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">rw</span> [eventually_inf_principal]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  filter_upwards [tendsto_norm_cobounded_atTop.eventually_ge_atTop 1] <span class="lk">with</span> z hz hzc</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hzc</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">refine</span> (hC k z hz hk).trans (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _))</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">exact</span> (le_abs_self _).trans (Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ |C k|)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    (<span class="lk">fun</span> _ _ ↦ abs_nonneg _) (Finset.mem_univ k))</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a><span class="lk">end</span> IsSectorial</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

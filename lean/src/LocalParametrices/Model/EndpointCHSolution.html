@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/EndpointCHSolution.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/EndpointCHSolution.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/EndpointCHSolution.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.EndpointCH</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The endpoint confluent hypergeometric parametrix: existence and uniqueness</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">* `endpointMid_frobenius`, `endpointH₀`: the behaviour at the origin, with an explicit entire `H₀`.</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `endpointP_expansion`: two terms of the expansion at infinity, with the matrix `P^[1]`.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">* `endpoint_existsUnique`: existence and uniqueness; `endpoint_det_eq_one`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `endpoint_frobenius_det`: the factor `H₀` of a solution has determinant one.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `hasDerivAt_endpointP`: the differential equation.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `endpointP_neg`, `endpointP_gauge`: the symmetries `ν ↦ -ν` and `(s₊, s₋) ↦ (c s₊, s₋ / c)`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">-/</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">variable</span> {κ ν sp sm α β ξ L : ℂ}</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-! ### Uniqueness -/</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a id="det_endpointExp"></a><a class="no" href="#L27">27</a><span class="lk">theorem</span> det_endpointExp (ξ : ℂ) : (endpointExp ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  <span class="lk">rw</span> [endpointExp, Matrix.det_fin_two_of, ← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a id="det_endpointPow"></a><a class="no" href="#L30">30</a><span class="lk">theorem</span> det_endpointPow (ν L : ℂ) : (endpointPow ν L).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  <span class="lk">rw</span> [endpointPow, Matrix.det_fin_two_of, ← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a id="det_endpointC"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> det_endpointC (sp sm ξ : ℂ) : (endpointC sp sm ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  unfold endpointC; split_ifs &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="det_endpointV_ne"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> det_endpointV_ne (h : EndpointCoeff κ ν sp sm) : (endpointV κ ν sp).det ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lk">rw</span> [endpointV, Matrix.det_fin_two_of]</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  intro h0</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">have</span> h1 : exp (-(2 * π * I * (κ + ν))) = exp (-(2 * π * I * (κ - ν))) := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">refine</span> mul_left_cancel₀ h.sp_ne ?_</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    linear_combination -h0</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">obtain</span> ⟨n, hn⟩ := exp_eq_exp_iff_exists_int.1 h1</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> h2 : (2 * π * I : ℂ) ≠ 0 := two_pi_I_ne_zero</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">refine</span> h.two_nu (-n) (mul_left_cancel₀ h2 ?_)</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  push_cast</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  linear_combination -hn</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lc">/-- The factor next to `H₀` in the condition at the origin has determinant one. -/</span></span>
+<span class="ln" id="L49"><a id="det_endpoint_factor"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> det_endpoint_factor (h : EndpointCoeff κ ν sp sm) (ξ : ℂ) :</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    ((endpointV κ ν sp * endpointPow ν (log ξ) * (endpointV κ ν sp)⁻¹) * endpointC sp sm ξ *</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      endpointExp ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">rw</span> [Matrix.det_mul, Matrix.det_mul, Matrix.det_mul, Matrix.det_mul, det_endpointExp,</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    det_endpointC, det_endpointPow, mul_one, mul_one, mul_one, ← Matrix.det_mul,</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    Matrix.mul_nonsing_inv _ (det_endpointV_ne h).isUnit, Matrix.det_one]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="det_endpointRight"></a><a class="no" href="#L56">56</a><span class="lk">theorem</span> det_endpointRight (h : ξ ≠ 0) : (endpointRight κ ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">rw</span> [endpointRight, Matrix.det_fin_two_of, ← cpow_add _ _ h]; <span class="lk">simp</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a id="endpointRight_inv"></a><a class="no" href="#L59">59</a><span class="lk">theorem</span> endpointRight_inv (h : ξ ≠ 0) :</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    (endpointRight κ ξ)⁻¹ = !![ξ ^ κ, 0; 0, ξ ^ (-κ)] := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">rw</span> [inv_eq_of_det_one (det_endpointRight h), endpointRight]; <span class="lk">simp</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a id="neBot_origin"></a><a class="no" href="#L63">63</a><span class="lk">private</span> <span class="lk">theorem</span> neBot_origin (κ sp sm : ℂ) :</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    IsPiecewiseLinear (endpointJumpData κ sp sm).contour (endpointJumpData κ sp sm).basePoints ∧</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    (𝓝[(endpointJumpData κ sp sm).contourᶜ] (0 : ℂ)).NeBot := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> hd := (endpointJumpData κ sp sm).isPiecewiseLinear endpointAngle_isSectorAngles.disjoint</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">exact</span> ⟨hd, mem_closure_iff_nhdsWithin_neBot.1 (hd.dense_compl 0)⟩</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a id="endpointRHP_admissible"></a><a class="no" href="#L69">69</a><span class="lk">theorem</span> endpointRHP_admissible (h : EndpointCoeff κ ν sp sm) :</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    (endpointRHP κ ν sp sm).Admissible <span class="lk">where</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  disjoint := endpointAngle_isSectorAngles.disjoint</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  det_jump := <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    intro j z _</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    change ((endpointJumpData κ sp sm).jump j z).det = 1</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [endpointJumpData, Matrix.det_fin_two, ← exp_add]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  det_factor := <span class="lk">by</span></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    filter_upwards [(eventually_ne_cobounded (0 : ℂ)).filter_mono inf_le_left] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    change (1 : Matrix (Fin 2) (Fin 2) ℂ).det * (endpointRight κ z).det = 1</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">rw</span> [det_endpointRight hz, Matrix.det_one, one_mul]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  tendsto_expansion := tendsto_const_nhds</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  decay_pos := one_pos</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  isLittleO_leftFactor := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    <span class="lk">have</span> h1 := isLittleO_norm_rpow (a := 0) (b := 1) one_pos</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>      (l := (endpointRHP κ ν sp sm).atInfinity) inf_le_left</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    <span class="lk">simp</span> only [Real.rpow_zero] at h1</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">refine</span> IsBigO.trans_isLittleO (g := <span class="lk">fun</span> _ ↦ (1 : ℝ)) ?_ h1</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">exact</span> isBigO_const_const (‖(1 : Matrix (Fin 2) (Fin 2) ℂ)‖ *</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>      ‖(1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹‖) one_ne_zero _</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  weak_det := <span class="lk">by</span></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    rintro P ⟨H₀, r, hr, hd, hP⟩ _ ⟨k, rfl⟩</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">obtain</span> ⟨hl, hn⟩ := neBot_origin κ sp sm</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    change HasWeakSingularity _ (endpointJumpData κ sp sm).contour (0 : ℂ)</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">refine</span> HasWeakSingularity.of_isBigO_one (hl.subset ⟨k, rfl⟩) ?_</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    <span class="lk">have</span> hb := Metric.ball_mem_nhds (0 : ℂ) hr</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> z ↦ (H₀ z).det) 0 :=</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>      ModelRHP.differentiable_det.continuous.continuousAt.comp</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>        (hd.continuousOn.continuousAt hb)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">refine</span> IsBigO.congr' (f₁ := <span class="lk">fun</span> z ↦ (H₀ z).det) ?_ ?_ .rfl</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    · <span class="lk">exact</span> (h1.tendsto.isBigO_one ℝ).mono nhdsWithin_le_nhds</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    · filter_upwards [nhdsWithin_le_nhds hb, self_mem_nhdsWithin] <span class="lk">with</span> z hz hzc</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      <span class="lk">rw</span> [hP z ⟨hz, hzc⟩, Matrix.mul_assoc, Matrix.mul_assoc, Matrix.det_mul,</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>        ← Matrix.mul_assoc, det_endpoint_factor h, mul_one]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  weak_mul_adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    rintro P P' ⟨H₀, r, hr, hd, hP⟩ ⟨H₀', r', hr', hd', hP'⟩ _ ⟨k, rfl⟩</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    <span class="lk">obtain</span> ⟨hl, hn⟩ := neBot_origin κ sp sm</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    change HasWeakSingularity _ (endpointJumpData κ sp sm).contour (0 : ℂ)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    <span class="lk">refine</span> HasWeakSingularity.of_isBigO_one (hl.subset ⟨k, rfl⟩) ?_</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    <span class="lk">have</span> hb := Metric.ball_mem_nhds (0 : ℂ) hr</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    <span class="lk">have</span> hb' := Metric.ball_mem_nhds (0 : ℂ) hr'</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> z ↦ H₀ z * (H₀' z).adjugate) 0 :=</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>      (hd.continuousOn.continuousAt hb).mul</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>        (ModelRHP.differentiable_adjugate.continuous.continuousAt.comp</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>          (hd'.continuousOn.continuousAt hb'))</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">refine</span> IsBigO.congr' (f₁ := <span class="lk">fun</span> z ↦ H₀ z * (H₀' z).adjugate) ?_ ?_ .rfl</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    · <span class="lk">exact</span> (h1.tendsto.isBigO_one ℝ).mono nhdsWithin_le_nhds</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    · filter_upwards [nhdsWithin_le_nhds hb, nhdsWithin_le_nhds hb', self_mem_nhdsWithin]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>        <span class="lk">with</span> z hz hz' hzc</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      <span class="lk">have</span> h2 := det_endpoint_factor h z</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>      <span class="lk">have</span> e : P z = H₀ z * ((endpointV κ ν sp * endpointPow ν (log z) * (endpointV κ ν sp)⁻¹) *</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>          endpointC sp sm z * endpointExp z) := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>        <span class="lk">rw</span> [hP z ⟨hz, hzc⟩]; <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>      <span class="lk">have</span> e' : P' z = H₀' z * ((endpointV κ ν sp * endpointPow ν (log z) *</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>          (endpointV κ ν sp)⁻¹) * endpointC sp sm z * endpointExp z) := <span class="lk">by</span></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>        <span class="lk">rw</span> [hP' z ⟨hz', hzc⟩]; <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      <span class="lk">rw</span> [e, e']</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>      generalize (endpointV κ ν sp * endpointPow ν (log z) * (endpointV κ ν sp)⁻¹) *</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>        endpointC sp sm z * endpointExp z = N at h2 ⊢</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      <span class="lk">rw</span> [Matrix.adjugate_mul_distrib, Matrix.mul_assoc, ← Matrix.mul_assoc N,</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>        Matrix.mul_adjugate, h2, one_smul, Matrix.one_mul]</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a><span class="lc">/-! ### The behaviour at the origin -/</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a><span class="lc">/-- The vector in the rank-one matrix `F⁺`, without its factor `exp (-iξ/2)`; the one in `F⁻` is</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a><span class="lc">obtained by `ν ↦ -ν`. Since `Γ(-2ν) Γ(1 + 2ν) = π / sin (π (1 + 2ν))`, this is the vector of the</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a><span class="lc">chapter, written with the regularized function `₁F₁(a; b; z) / Γ(b)`. -/</span></span>
+<span class="ln" id="L136"><a id="endpointVec"></a><a class="no" href="#L136">136</a><span class="lk">noncomputable</span> <span class="lk">def</span> endpointVec (κ ν β ξ : ℂ) : Fin 2 → ℂ :=</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  ![π / sin (π * (1 + 2 * ν)) * exp (π * I * (κ + ν) / 2) *</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      ((Gamma (κ - ν))⁻¹ * regularizedHGFun {κ + ν} {1 + 2 * ν} (I * ξ)),</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    π / sin (π * (1 + 2 * ν)) * exp (π * I * (κ + ν) / 2) *</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      (-β * ((Gamma (κ - ν + 1))⁻¹ * regularizedHGFun {κ + ν + 1} {1 + 2 * ν} (I * ξ)))]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a></span>
+<span class="ln" id="L142"><a id="kummer_congr"></a><a class="no" href="#L142">142</a><span class="lk">private</span> <span class="lk">theorem</span> kummer_congr {a a' b b' : ℂ} (h1 : a = a') (h2 : b = b') (z : ℂ) :</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    regularizedHGFun {a} {b} z = regularizedHGFun {a'} {b'} z := <span class="lk">by</span> <span class="lk">rw</span> [h1, h2]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a></span>
+<span class="ln" id="L145"><a id="endpointColA_eq"></a><a class="no" href="#L145">145</a><span class="lk">theorem</span> endpointColA_eq (hb : sin (π * (1 + 2 * ν)) ≠ 0) (κ β L : ℂ) (i : Fin 2) :</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    endpointColA κ ν β (L + π * I / 2) i =</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    exp (ν * L) * endpointVec κ ν β (exp L) i +</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      exp (-(ν * L)) * endpointVec κ (-ν) β (exp L) i := <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> hs : sin (π * (1 + 2 * -ν)) = -sin (π * (1 + 2 * ν)) := <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">rw</span> [<span class="lk">show</span> π * (1 + 2 * -ν) = 2 * π - π * (1 + 2 * ν) <span class="lk">by</span> ring, sin_two_pi_sub]</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> e1 : exp (π * I * κ / 2) * exp (ν * (L + π * I / 2)) =</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      exp (ν * L) * exp (π * I * (κ + ν) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">have</span> e2 : exp (π * I * κ / 2) * exp (ν * (L + π * I / 2)) *</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      exp ((1 - (1 + 2 * ν)) * (L + π * I / 2)) =</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      exp (-(ν * L)) * exp (π * I * (κ + -ν) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">rw</span> [← exp_add, ← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  | 0 =&gt;</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">simp</span> only [endpointColA, endpointVec, endpointF, tricomi_eq_tricomiLog hb, tricomiLog,</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      Matrix.cons_val_zero]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">rw</span> [exp_add_pi_div_two, hs, <span class="lk">show</span> ν + κ - (1 + 2 * ν) + 1 = κ - ν <span class="lk">by</span> ring,</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>      kummer_congr (<span class="lk">show</span> κ - ν = κ + -ν <span class="lk">by</span> ring) (<span class="lk">show</span> 2 - (1 + 2 * ν) = 1 + 2 * -ν <span class="lk">by</span> ring),</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>      <span class="lk">show</span> κ - -ν = κ + ν <span class="lk">by</span> ring, <span class="lk">show</span> ν + κ = κ + ν <span class="lk">by</span> ring, div_neg]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    generalize π / sin (π * (1 + 2 * ν)) = S</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    linear_combination S * ((Gamma (κ - ν))⁻¹ * regularizedHGFun {κ + ν} {1 + 2 * ν} (I * exp L)) *</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      e1 - S * ((Gamma (κ + ν))⁻¹ * regularizedHGFun {κ + -ν} {1 + 2 * -ν} (I * exp L)) * e2</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  | 1 =&gt;</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">simp</span> only [endpointColA, endpointVec, endpointG, tricomi_eq_tricomiLog hb, tricomiLog,</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">rw</span> [exp_add_pi_div_two, hs, <span class="lk">show</span> ν + κ + 1 - (1 + 2 * ν) + 1 = κ - ν + 1 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      kummer_congr (<span class="lk">show</span> κ - ν + 1 = κ + -ν + 1 <span class="lk">by</span> ring)</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>        (<span class="lk">show</span> 2 - (1 + 2 * ν) = 1 + 2 * -ν <span class="lk">by</span> ring),</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      <span class="lk">show</span> κ - -ν = κ + ν <span class="lk">by</span> ring, <span class="lk">show</span> ν + κ = κ + ν <span class="lk">by</span> ring, div_neg]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    generalize π / sin (π * (1 + 2 * ν)) = S</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    linear_combination -β * S * ((Gamma (κ - ν + 1))⁻¹ *</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      regularizedHGFun {κ + ν + 1} {1 + 2 * ν} (I * exp L)) * e1 +</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>        β * S * ((Gamma (κ + ν + 1))⁻¹ *</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>          regularizedHGFun {κ + -ν + 1} {1 + 2 * -ν} (I * exp L)) * e2</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a><span class="lc">/-- **The holomorphic factor** `H₀ = F⁺ + F⁻` at the origin. It is entire. -/</span></span>
+<span class="ln" id="L182"><a id="endpointH₀"></a><a class="no" href="#L182">182</a><span class="lk">noncomputable</span> <span class="lk">def</span> endpointH₀ (κ ν sp β ξ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  .of <span class="lk">fun</span> i ↦ ![exp (-(I * ξ / 2)) * (endpointVec κ ν β ξ i + endpointVec κ (-ν) β ξ i),</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    exp (-(I * ξ / 2)) / sp * (endpointVec κ ν β ξ i * (exp (-(2 * π * I * (κ + ν))) - 1) +</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      endpointVec κ (-ν) β ξ i * (exp (-(2 * π * I * (κ - ν))) - 1))]</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a></span>
+<span class="ln" id="L187"><a id="differentiable_endpointH₀"></a><a class="no" href="#L187">187</a><span class="lk">theorem</span> differentiable_endpointH₀ (κ ν sp β : ℂ) : Differentiable ℂ (endpointH₀ κ ν sp β) := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> hk : ∀ a b : ℂ, Differentiable ℂ <span class="lk">fun</span> ξ ↦ regularizedHGFun {a} {b} (I * ξ) := <span class="lk">fun</span> a b ξ ↦</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    (hasDerivAt_kummer a b (I * ξ)).differentiableAt.comp ξ (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> hv : ∀ ν i, Differentiable ℂ <span class="lk">fun</span> ξ ↦ endpointVec κ ν β ξ i := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    intro ν i</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    | 0 =&gt; <span class="lk">exact</span> ((hk _ _).const_mul _).const_mul _</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    | 1 =&gt; <span class="lk">exact</span> (((hk _ _).const_mul _).const_mul _).const_mul _</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">have</span> he : Differentiable ℂ <span class="lk">fun</span> ξ : ℂ ↦ exp (-(I * ξ / 2)) := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  intro ξ</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">rw</span> [← differentiableWithinAt_univ]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">refine</span> ModelRHP.differentiableWithinAt_matrix <span class="lk">fun</span> i j ↦</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    DifferentiableAt.differentiableWithinAt ?_</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  | 0 =&gt; <span class="lk">exact</span> (he.mul ((hv _ i).add (hv _ i))) ξ</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  | 1 =&gt; <span class="lk">exact</span> ((he.div_const _).mul (((hv _ i).mul_const _).add ((hv _ i).mul_const _))) ξ</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a><span class="lc">/-- The condition at the origin in the right half-plane. -/</span></span>
+<span class="ln" id="L205"><a id="endpointMid_frobenius"></a><a class="no" href="#L205">205</a><span class="lk">theorem</span> endpointMid_frobenius (h : EndpointCoeff κ ν sp sm) (L : ℂ) :</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    endpointMid κ ν (endpointAlpha κ ν sp) (endpointBeta κ ν sm) L =</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      endpointH₀ κ ν sp (endpointBeta κ ν sm) (exp L) *</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>        (endpointV κ ν sp * endpointPow ν L * (endpointV κ ν sp)⁻¹) * endpointExp (exp L) := <span class="lk">by</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> hV := (det_endpointV_ne h).isUnit</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">have</span> hsp := h.sp_ne</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> hB := endpointColA_jump h.conn L</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">have</span> hA := endpointColA_eq h.sin_ne κ (endpointBeta κ ν sm) L</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">have</span> hA' := endpointColA_eq h.sin_ne κ (endpointBeta κ ν sm) (L - 2 * π * I)</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">set</span> α := endpointAlpha κ ν sp</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">set</span> β := endpointBeta κ ν sm</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">have</span> hexp : exp (L - 2 * π * I) = exp L := <span class="lk">by</span> <span class="lk">rw</span> [exp_sub, exp_two_pi_mul_I, div_one]</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">rw</span> [hexp, <span class="lk">show</span> L - 2 * π * I + π * I / 2 = L - 3 * π * I / 2 <span class="lk">by</span> ring] at hA'</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">set</span> v := endpointVec κ ν β (exp L)</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">set</span> v' := endpointVec κ (-ν) β (exp L)</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">set</span> E := exp (-(2 * π * I * (κ + ν)))</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">set</span> E' := exp (-(2 * π * I * (κ - ν)))</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">set</span> W : Matrix (Fin 2) (Fin 2) ℂ := .of <span class="lk">fun</span> i ↦</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    ![exp (-(I * exp L / 2)) * (exp (ν * L) * v i + exp (-(ν * L)) * v' i),</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>      exp (-(I * exp L / 2)) / sp * (exp (ν * L) * v i * (E - 1) +</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>        exp (-(ν * L)) * v' i * (E' - 1))]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">have</span> k1 : exp (-(I * exp L / 2)) * exp (I * exp L / 2) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> k2 : exp (I * exp L) = exp (I * exp L / 2) * exp (I * exp L / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> k3 : exp (-(2 * π * I * κ)) * exp (ν * (L - 2 * π * I)) = exp (ν * L) * E := <span class="lk">by</span></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    <span class="lk">simp</span> only [E]; <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> k4 : exp (-(2 * π * I * κ)) * exp (-(ν * (L - 2 * π * I))) = exp (-(ν * L)) * E' := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">simp</span> only [E']; <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> c1 : endpointMid κ ν α β L = W * endpointExp (exp L) := <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    ext i j</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">rw</span> [Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    | 0 =&gt;</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      <span class="lk">simp</span> only [endpointMid, W, endpointExp, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>        Matrix.cons_val_one, Matrix.cons_val_fin_one, mul_zero, add_zero]</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      <span class="lk">rw</span> [hA i]</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      linear_combination -(exp (ν * L) * v i + exp (-(ν * L)) * v' i) * k1</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    | 1 =&gt;</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      <span class="lk">simp</span> only [endpointMid, W, endpointExp, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>        Matrix.cons_val_one, Matrix.cons_val_fin_one, mul_zero, zero_add]</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      <span class="lk">have</span> h1 := hB i</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      <span class="lk">rw</span> [hA i, hA' i, k2] at h1</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      generalize exp (I * exp L / 2) = X at k1 h1 ⊢</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      generalize exp (-(I * exp L / 2)) = X' at k1 h1 ⊢</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">refine</span> mul_left_cancel₀ hsp ?_</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      <span class="lk">have</span> h2 : ∀ Q, sp * (X' / sp * Q * X') = X' * Q * X' := <span class="lk">fun</span> Q ↦ <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>      linear_combination -X' ^ 2 * h1 + X' ^ 2 * v i * k3 + X' ^ 2 * v' i * k4 -</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>        sp * endpointColB κ ν α (L - π * I / 2) i * (X' * X + 1) * k1</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">have</span> c2 : W * endpointV κ ν sp = endpointH₀ κ ν sp β (exp L) * endpointV κ ν sp *</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      endpointPow ν L := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    <span class="lk">have</span> eV : endpointV κ ν sp = !![E - 1, E' - 1; -sp, -sp] := rfl</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">have</span> eH : endpointH₀ κ ν sp β (exp L) = .of <span class="lk">fun</span> i ↦ ![exp (-(I * exp L / 2)) * (v i + v' i),</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      exp (-(I * exp L / 2)) / sp * (v i * (E - 1) + v' i * (E' - 1))] := rfl</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">rw</span> [eV, eH]</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    ext i j</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">simp</span> only [Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    <span class="lk">match</span> j <span class="lk">with</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    | 0 =&gt;</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      <span class="lk">simp</span> only [W, endpointPow, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>        Matrix.cons_val_one, Matrix.cons_val_fin_one, mul_zero, add_zero]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>      field_simp</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      ring</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    | 1 =&gt;</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      <span class="lk">simp</span> only [W, endpointPow, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>        Matrix.cons_val_one, Matrix.cons_val_fin_one, mul_zero, zero_add]</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      field_simp</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>      ring</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">have</span> c3 : W = endpointH₀ κ ν sp β (exp L) *</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      (endpointV κ ν sp * endpointPow ν L * (endpointV κ ν sp)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    <span class="lk">rw</span> [← Matrix.mul_assoc, ← Matrix.mul_assoc, ← c2, Matrix.mul_assoc,</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>      Matrix.mul_nonsing_inv _ hV, Matrix.mul_one]</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">rw</span> [c1, c3]</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a><span class="lc">/-- **The condition at the origin**, valid on the whole plane off the contour. -/</span></span>
+<span class="ln" id="L280"><a id="endpointP_frobenius"></a><a class="no" href="#L280">280</a><span class="lk">theorem</span> endpointP_frobenius (h : EndpointCoeff κ ν sp sm) (h0 : ξ ≠ 0) :</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    endpointP κ ν sp sm ξ = endpointH₀ κ ν sp (endpointBeta κ ν sm) ξ *</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      (endpointV κ ν sp * endpointPow ν (log ξ) * (endpointV κ ν sp)⁻¹) * endpointC sp sm ξ *</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>        endpointExp ξ := <span class="lk">by</span></span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">have</span> h1 := endpointMid_frobenius h (log ξ)</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> h2 := endpointUp_eq h.conn (log ξ)</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> h3 := endpointMid_eq h.conn (log ξ)</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">rw</span> [exp_log h0] at h1 h2 h3</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  <span class="lk">have</span> k1 : exp (-(I * ξ / 2)) * exp (I * ξ / 2) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">have</span> k2 : exp (I * ξ) = exp (I * ξ / 2) * exp (I * ξ / 2) := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> k3 : exp (-(I * ξ)) = exp (-(I * ξ / 2)) * exp (-(I * ξ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  unfold endpointP endpointSol endpointC</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  split_ifs</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  · <span class="lk">have</span> h4 : endpointLow κ ν (endpointAlpha κ ν sp) (endpointBeta κ ν sm) (log ξ) =</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        endpointMid κ ν (endpointAlpha κ ν sp) (endpointBeta κ ν sm) (log ξ) *</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>          !![1, -(sm * exp (-(I * ξ))); 0, 1] := <span class="lk">by</span></span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      <span class="lk">rw</span> [h3, Matrix.mul_assoc]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      <span class="lk">simp</span> [← Matrix.one_fin_two]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    <span class="lk">rw</span> [h4, h1, Matrix.mul_assoc, Matrix.mul_assoc _ !![1, -sm; 0, 1]]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    congr 1</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">rw</span> [endpointExp, Matrix.mul_fin_two, Matrix.mul_fin_two, k3]</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    congr! 1</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    ext i j</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    linear_combination (sm * exp (-(I * ξ / 2))) * k1</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  · <span class="lk">rw</span> [h1, Matrix.mul_one]</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  · <span class="lk">rw</span> [h2, h1, Matrix.mul_assoc, Matrix.mul_assoc _ !![1, 0; sp, 1]]</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    congr 1</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    <span class="lk">rw</span> [endpointExp, Matrix.mul_fin_two, Matrix.mul_fin_two, k2]</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    ext i j</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    linear_combination (sp * exp (I * ξ / 2)) * k1</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a></span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a><span class="lc">/-! ### The behaviour at infinity -/</span></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a><span class="lc">/-- The matrix `P^[1]`. -/</span></span>
+<span class="ln" id="L317"><a id="endpointP₁"></a><a class="no" href="#L317">317</a><span class="lk">noncomputable</span> <span class="lk">def</span> endpointP₁ (κ ν α β : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  !![I * (κ ^ 2 - ν ^ 2), -(I * α); I * β, I * (ν ^ 2 - κ ^ 2)]</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a><span class="lc">/-- The expansion of the two building blocks. -/</span></span>
+<span class="ln" id="L321"><a id="exists_endpointFG_bound"></a><a class="no" href="#L321">321</a><span class="lk">theorem</span> exists_endpointFG_bound (κ ν : ℂ) : ∃ C : ℝ, 0 ≤ C ∧</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    ∀ Λ : ℂ, |Λ.im| ≤ π → 0 ≤ Λ.re →</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>      ‖exp (κ * Λ) * endpointF κ ν Λ - (1 + (ν ^ 2 - κ ^ 2) * exp (-Λ))‖ ≤ C * ‖exp (-Λ)‖ ^ 2 ∧</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>      ‖exp (κ * Λ) * endpointG κ ν Λ - exp (-Λ)‖ ≤ C * ‖exp (-Λ)‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">obtain</span> ⟨C₁, h1, h2⟩ := exists_tricomi_asymptotics (ν + κ) (1 + 2 * ν)</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">obtain</span> ⟨C₂, h3, h4⟩ := exists_tricomi_asymptotics (ν + κ + 1) (1 + 2 * ν)</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  <span class="lk">set</span> D := ‖(ν + κ + 1) * (1 + 2 * ν - (ν + κ + 1) - 1)‖</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">refine</span> ⟨C₁ + (D + C₂), <span class="lk">by</span> positivity, <span class="lk">fun</span> Λ hΛ hΛ0 ↦ ⟨?_, ?_⟩⟩</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  · <span class="lk">have</span> e : exp (κ * Λ) * endpointF κ ν Λ - (1 + (ν ^ 2 - κ ^ 2) * exp (-Λ)) =</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>        exp ((ν + κ) * Λ) * tricomi (ν + κ) (1 + 2 * ν) Λ -</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>          (1 + (ν + κ) * (1 + 2 * ν - (ν + κ) - 1) * exp (-Λ)) := <span class="lk">by</span></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      <span class="lk">rw</span> [endpointF, ← mul_assoc, ← exp_add, <span class="lk">show</span> κ * Λ + ν * Λ = (ν + κ) * Λ <span class="lk">by</span> ring]; ring</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    <span class="lk">have</span> : 0 ≤ D + C₂ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    <span class="lk">exact</span> (h2 Λ hΛ hΛ0).trans (mul_le_mul_of_nonneg_right (<span class="lk">by</span> linarith) (<span class="lk">by</span> positivity))</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  · <span class="lk">have</span> k := h4 Λ hΛ hΛ0</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>    <span class="lk">have</span> hne : ‖exp (-Λ)‖ ≤ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>      <span class="lk">rw</span> [norm_exp, neg_re]; <span class="lk">exact</span> Real.exp_le_one_iff.2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    <span class="lk">have</span> e : exp (κ * Λ) * endpointG κ ν Λ - exp (-Λ) = exp (-Λ) *</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>        ((exp ((ν + κ + 1) * Λ) * tricomi (ν + κ + 1) (1 + 2 * ν) Λ -</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>          (1 + (ν + κ + 1) * (1 + 2 * ν - (ν + κ + 1) - 1) * exp (-Λ))) +</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>            (ν + κ + 1) * (1 + 2 * ν - (ν + κ + 1) - 1) * exp (-Λ)) := <span class="lk">by</span></span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>      <span class="lk">have</span> : exp (-Λ) * exp ((ν + κ + 1) * Λ) = exp (κ * Λ) * exp (ν * Λ) := <span class="lk">by</span></span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>        <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>      <span class="lk">rw</span> [endpointG]</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>      linear_combination -tricomi (ν + κ + 1) (1 + 2 * ν) Λ * this</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">rw</span> [e, norm_mul]</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">set</span> q := ‖exp (-Λ)‖</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    <span class="lk">have</span> hq : 0 ≤ q := norm_nonneg _</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    <span class="lk">have</span> h5 := norm_add_le (exp ((ν + κ + 1) * Λ) * tricomi (ν + κ + 1) (1 + 2 * ν) Λ -</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>          (1 + (ν + κ + 1) * (1 + 2 * ν - (ν + κ + 1) - 1) * exp (-Λ)))</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>            ((ν + κ + 1) * (1 + 2 * ν - (ν + κ + 1) - 1) * exp (-Λ))</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    <span class="lk">rw</span> [norm_mul _ (exp (-Λ))] at h5</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">have</span> h6 : C₂ * q ^ 2 ≤ C₂ * q := <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      <span class="lk">rw</span> [sq]; <span class="lk">exact</span> mul_le_mul_of_nonneg_left (mul_le_of_le_one_left hq hne) h3</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    calc _ ≤ q * (C₂ * q + D * q) := <span class="lk">by</span></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>          gcongr</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>          <span class="lk">exact</span> h5.trans (add_le_add (k.trans h6) le_rfl)</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>      _ = (D + C₂) * q ^ 2 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>      _ ≤ _ := mul_le_mul_of_nonneg_right (<span class="lk">by</span> linarith) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a><span class="lc">/-- The first column, normalized. -/</span></span>
+<span class="ln" id="L363"><a id="exists_endpointColA_bound"></a><a class="no" href="#L363">363</a><span class="lk">theorem</span> exists_endpointColA_bound (κ ν β : ℂ) : ∃ C : ℝ, 0 ≤ C ∧</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    ∀ Λ : ℂ, |Λ.im| ≤ π → 0 ≤ Λ.re → ∀ i,</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      ‖exp (κ * Λ - π * I * κ / 2) * endpointColA κ ν β Λ i -</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>        (![1 + (ν ^ 2 - κ ^ 2) * exp (-Λ), -β * exp (-Λ)] : Fin 2 → ℂ) i‖ ≤</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>          C * ‖exp (-Λ)‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">obtain</span> ⟨C, hC, h⟩ := exists_endpointFG_bound κ ν</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">refine</span> ⟨C + ‖β‖ * C, <span class="lk">by</span> positivity, <span class="lk">fun</span> Λ hΛ hΛ0 i ↦ ?_⟩</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := h Λ hΛ hΛ0</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> e : exp (κ * Λ - π * I * κ / 2) * exp (π * I * κ / 2) = exp (κ * Λ) := <span class="lk">by</span></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> hq : 0 ≤ ‖exp (-Λ)‖ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  | 0 =&gt;</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">simp</span> only [endpointColA, Matrix.cons_val_zero]</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">rw</span> [← mul_assoc, e]</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    <span class="lk">refine</span> h1.trans ?_</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    gcongr</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    <span class="lk">have</span> : 0 ≤ ‖β‖ * C := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    linarith</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  | 1 =&gt;</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    <span class="lk">simp</span> only [endpointColA, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">rw</span> [<span class="lk">show</span> exp (κ * Λ - π * I * κ / 2) * (-β * (exp (π * I * κ / 2) * endpointG κ ν Λ)) -</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>      -β * exp (-Λ) = -β * (exp (κ * Λ - π * I * κ / 2) * exp (π * I * κ / 2) *</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>        endpointG κ ν Λ - exp (-Λ)) <span class="lk">by</span> ring, e, norm_mul, norm_neg]</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    calc _ ≤ ‖β‖ * (C * ‖exp (-Λ)‖ ^ 2) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>      _ = ‖β‖ * C * ‖exp (-Λ)‖ ^ 2 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      _ ≤ _ := <span class="lk">by</span> gcongr; linarith</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a><span class="lc">/-- The second column is the first one with `κ` replaced by `-κ`, up to order. -/</span></span>
+<span class="ln" id="L392"><a id="endpointColB_eq"></a><a class="no" href="#L392">392</a><span class="lk">theorem</span> endpointColB_eq (κ ν α Λ : ℂ) : endpointColB κ ν α Λ =</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>    <span class="lk">fun</span> i ↦ exp (π * I * κ) * endpointColA (-κ) ν α Λ (1 - i) := <span class="lk">by</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> e : exp (π * I * κ) * exp (π * I * -κ / 2) = exp (π * I * κ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  funext i</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  | 0 =&gt;</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    change -α * (exp (π * I * κ / 2) * endpointG (-κ) ν Λ) =</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>      exp (π * I * κ) * (-α * (exp (π * I * -κ / 2) * endpointG (-κ) ν Λ))</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    linear_combination α * endpointG (-κ) ν Λ * e</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  | 1 =&gt;</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    change exp (π * I * κ / 2) * endpointF (-κ) ν Λ =</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>      exp (π * I * κ) * (exp (π * I * -κ / 2) * endpointF (-κ) ν Λ)</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    linear_combination -endpointF (-κ) ν Λ * e</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a></span>
+<span class="ln" id="L407"><a id="exists_endpointColB_bound"></a><a class="no" href="#L407">407</a><span class="lk">theorem</span> exists_endpointColB_bound (κ ν α : ℂ) : ∃ C : ℝ, 0 ≤ C ∧</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    ∀ Λ : ℂ, |Λ.im| ≤ π → 0 ≤ Λ.re → ∀ i,</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>      ‖exp (-(κ * Λ) - π * I * κ / 2) * endpointColB κ ν α Λ i -</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>        (![-α * exp (-Λ), 1 + (ν ^ 2 - κ ^ 2) * exp (-Λ)] : Fin 2 → ℂ) i‖ ≤</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>          C * ‖exp (-Λ)‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">obtain</span> ⟨C, hC, h⟩ := exists_endpointColA_bound (-κ) ν α</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">refine</span> ⟨C, hC, <span class="lk">fun</span> Λ hΛ hΛ0 i ↦ ?_⟩</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lk">have</span> e : exp (-(κ * Λ) - π * I * κ / 2) * exp (π * I * κ) =</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      exp (-κ * Λ - π * I * -κ / 2) := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">have</span> h1 := h Λ hΛ hΛ0 (1 - i)</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">rw</span> [endpointColB_eq, ← mul_assoc, e]</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  <span class="lk">rw</span> [neg_sq] at h1</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  | 0 =&gt; <span class="lk">exact</span> h1</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  | 1 =&gt; <span class="lk">exact</span> h1</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a></span>
+<span class="ln" id="L423"><a id="exp_neg_add"></a><a class="no" href="#L423">423</a><span class="lk">private</span> <span class="lk">theorem</span> exp_neg_add {d c : ℂ} (h0 : ξ ≠ 0) (hd : exp (-d) = c) :</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    exp (-(log ξ + d)) = c * ξ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>  <span class="lk">rw</span> [neg_add, exp_add, exp_neg, exp_log h0, hd, mul_comm]</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a></span>
+<span class="ln" id="L427"><a id="exp_shifts"></a><a class="no" href="#L427">427</a><span class="lk">private</span> <span class="lk">theorem</span> exp_shifts : exp (-(π * I / 2)) = -I ∧ exp (-(-(3 * π * I / 2))) = -I ∧</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    exp (-(-(π * I / 2))) = I ∧ exp (-(3 * π * I / 2)) = I := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  <span class="lk">have</span> h1 : exp (π * I / 2) = I := <span class="lk">by</span></span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    <span class="lk">rw</span> [<span class="lk">show</span> π * I / 2 = π / 2 * I <span class="lk">by</span> ring, exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>  <span class="lk">have</span> h2 : exp (3 * π * I / 2) = -I := <span class="lk">by</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    <span class="lk">rw</span> [<span class="lk">show</span> 3 * π * I / 2 = π * I + π * I / 2 <span class="lk">by</span> ring, exp_add, exp_pi_mul_I, h1]; ring</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> <span class="lk">rw</span> [exp_neg, h1, inv_I], <span class="lk">by</span> <span class="lk">rw</span> [neg_neg, h2], <span class="lk">by</span> <span class="lk">rw</span> [neg_neg, h1], ?_⟩</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  <span class="lk">rw</span> [exp_neg, h2, inv_neg, inv_I, neg_neg]</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a></span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a><span class="lc">/-- **The expansion at infinity**, with an error `O(ξ⁻²)`. -/</span></span>
+<span class="ln" id="L437"><a id="endpointSol_expansion"></a><a class="no" href="#L437">437</a><span class="lk">theorem</span> endpointSol_expansion (κ ν sp sm α β : ℂ) :</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    (<span class="lk">fun</span> ξ ↦ endpointSol κ ν α β ξ * (endpointRight κ ξ)⁻¹ - (1 + ξ⁻¹ • endpointP₁ κ ν α β))</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>      =O[cobounded ℂ ⊓ 𝓟 (endpointJumpData κ sp sm).contourᶜ] <span class="lk">fun</span> ξ ↦ ‖ξ‖ ^ (-2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  <span class="lk">obtain</span> ⟨C, hC, hA⟩ := exists_endpointColA_bound κ ν β</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">obtain</span> ⟨C', hC', hB⟩ := exists_endpointColB_bound κ ν α</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">obtain</span> ⟨s1, s2, s3, s4⟩ := exp_shifts</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>  <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    endpointAngle_isSectorAngles.isBigO_atInfinity (<span class="lk">fun</span> _ ↦ rfl) <span class="lk">fun</span> k ↦ ⟨C + C', <span class="lk">fun</span> z hz hk ↦ ?_⟩</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> rintro rfl; norm_num at hz</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  <span class="lk">have</span> hpos : 0 &lt; ‖z‖ := norm_pos_iff.2 h0</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  <span class="lk">have</span> hL : 0 ≤ (log z).re := <span class="lk">by</span> <span class="lk">rw</span> [log_re]; <span class="lk">exact</span> Real.log_nonneg hz</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  <span class="lk">have</span> hp : ‖‖z‖ ^ (-2 : ℝ)‖ = ‖z⁻¹‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    <span class="lk">rw</span> [Real.rpow_neg hpos.le, Real.rpow_ofNat, Real.norm_of_nonneg (<span class="lk">by</span> positivity), norm_inv,</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      inv_pow]</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  <span class="lk">have</span> hn : ∀ c : ℂ, ‖c‖ = 1 → ‖c * z⁻¹‖ ^ 2 = ‖‖z‖ ^ (-2 : ℝ)‖ := <span class="lk">fun</span> c hc ↦ <span class="lk">by</span></span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    <span class="lk">rw</span> [norm_mul, hc, one_mul, hp]</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  <span class="lk">have</span> z1 : z ^ κ = exp (κ * log z) := <span class="lk">by</span> <span class="lk">rw</span> [cpow_def_of_ne_zero h0, mul_comm]</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">have</span> z2 : z ^ (-κ) = exp (-(κ * log z)) := <span class="lk">by</span> <span class="lk">rw</span> [cpow_def_of_ne_zero h0]; congr 1; ring</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  <span class="lc">-- the bounds, for a general shift of the logarithm</span></span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  <span class="lk">have</span> bA : ∀ c d : ℂ, exp (-d) = -I → c * exp (κ * log z) = exp (κ * (log z + d) - π * I * κ / 2) →</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      d.re = 0 → |arg z + d.im| ≤ π →</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      ‖c * endpointColA κ ν β (log z + d) i * z ^ κ -</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>        (1 + z⁻¹ • endpointP₁ κ ν α β) i 0‖ ≤ (C + C') * ‖‖z‖ ^ (-2 : ℝ)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    intro c d hd hc hr hi</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    <span class="lk">have</span> h1 := hA (log z + d) (<span class="lk">by</span> <span class="lk">rw</span> [add_im, log_im]; <span class="lk">exact</span> hi) (<span class="lk">by</span> <span class="lk">rw</span> [add_re, hr]; linarith) i</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    <span class="lk">rw</span> [exp_neg_add h0 hd, hn _ (<span class="lk">by</span> <span class="lk">simp</span>), ← hc] at h1</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    <span class="lk">refine</span> (le_of_eq ?_).trans (h1.trans (<span class="lk">by</span> gcongr; linarith))</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    congr 1</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    <span class="lk">rw</span> [z1]</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>    <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    | 0 =&gt; <span class="lk">simp</span> [endpointP₁]; ring</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>    | 1 =&gt; <span class="lk">simp</span> [endpointP₁]; ring</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  <span class="lk">have</span> bB : ∀ c d : ℂ, exp (-d) = I →</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>      c * exp (-(κ * log z)) = exp (-(κ * (log z + d)) - π * I * κ / 2) →</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>      d.re = 0 → |arg z + d.im| ≤ π →</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>      ‖c * endpointColB κ ν α (log z + d) i * z ^ (-κ) -</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>        (1 + z⁻¹ • endpointP₁ κ ν α β) i 1‖ ≤ (C + C') * ‖‖z‖ ^ (-2 : ℝ)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>    intro c d hd hc hr hi</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>    <span class="lk">have</span> h1 := hB (log z + d) (<span class="lk">by</span> <span class="lk">rw</span> [add_im, log_im]; <span class="lk">exact</span> hi) (<span class="lk">by</span> <span class="lk">rw</span> [add_re, hr]; linarith) i</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>    <span class="lk">rw</span> [exp_neg_add h0 hd, hn _ (<span class="lk">by</span> <span class="lk">simp</span>), ← hc] at h1</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    <span class="lk">refine</span> (le_of_eq ?_).trans (h1.trans (<span class="lk">by</span> gcongr; linarith))</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    congr 1</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>    <span class="lk">rw</span> [z2]</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    | 0 =&gt; <span class="lk">simp</span> [endpointP₁]; ring</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>    | 1 =&gt; <span class="lk">simp</span> [endpointP₁]; ring</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>  <span class="lk">have</span> r1 : (π * I / 2 : ℂ).re = 0 ∧ (π * I / 2 : ℂ).im = π / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    <span class="lk">rw</span> [<span class="lk">show</span> (π * I / 2 : ℂ) = ((π / 2 : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span></span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">have</span> r2 : (3 * π * I / 2 : ℂ).re = 0 ∧ (3 * π * I / 2 : ℂ).im = 3 * π / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>    <span class="lk">rw</span> [<span class="lk">show</span> (3 * π * I / 2 : ℂ) = ((3 * π / 2 : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span></span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  <span class="lk">have</span> r3 : (-(π * I / 2) : ℂ).re = 0 ∧ (-(π * I / 2) : ℂ).im = -(π / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>    <span class="lk">rw</span> [neg_re, neg_im, r1.1, r1.2, neg_zero]; <span class="lk">simp</span></span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  <span class="lk">have</span> r4 : (-(3 * π * I / 2) : ℂ).re = 0 ∧ (-(3 * π * I / 2) : ℂ).im = -(3 * π / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>    <span class="lk">rw</span> [neg_re, neg_im, r2.1, r2.2, neg_zero]; <span class="lk">simp</span></span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  <span class="lk">have</span> hM : ∀ M : Matrix (Fin 2) (Fin 2) ℂ, (M * (endpointRight κ z)⁻¹) i 0 = M i 0 * z ^ κ ∧</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>      (M * (endpointRight κ z)⁻¹) i 1 = M i 1 * z ^ (-κ) := <span class="lk">fun</span> M ↦ <span class="lk">by</span></span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>    <span class="lk">rw</span> [endpointRight_inv h0]; constructor &lt;;&gt; <span class="lk">simp</span> [Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>  <span class="lk">rw</span> [endpointSol_isSectorial κ ν α β k z h0 hk]</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  dsimp only</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>  <span class="lk">rw</span> [endpointLog_eq k h0 (Ioo_subset_Icc_self hk), Matrix.sub_apply]</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>  <span class="lk">have</span> q1 : 1 * exp (κ * log z) = exp (κ * (log z + π * I / 2) - π * I * κ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    <span class="lk">rw</span> [one_mul]; congr 1; ring</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>  <span class="lk">have</span> q2 : exp (-(2 * π * I * κ)) * exp (κ * log z) =</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>      exp (κ * (log z + -(3 * π * I / 2)) - π * I * κ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>  <span class="lk">have</span> q3 : 1 * exp (-(κ * log z)) = exp (-(κ * (log z + -(π * I / 2))) - π * I * κ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>    <span class="lk">rw</span> [one_mul]; congr 1; ring</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>  <span class="lk">have</span> q4 : exp (-(2 * π * I * κ)) * exp (-(κ * log z)) =</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>      exp (-(κ * (log z + 3 * π * I / 2)) - π * I * κ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>  <span class="lk">obtain</span> ⟨a1, a2⟩ := hk</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>  <span class="lk">match</span> k, j <span class="lk">with</span></span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    change -π &lt; _ at a1; change _ &lt; -(π / 2) at a2</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>    <span class="lk">have</span> := bA 1 _ s1 q1 r1.1 (<span class="lk">by</span> <span class="lk">rw</span> [r1.2, abs_le]; constructor &lt;;&gt; linarith)</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>    <span class="lk">rw</span> [one_mul] at this</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>    <span class="lk">rw</span> [(hM _).1]; <span class="lk">exact</span> this</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>    change -π &lt; _ at a1; change _ &lt; -(π / 2) at a2</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>    <span class="lk">have</span> := bB _ _ s4 q4 r2.1 (<span class="lk">by</span> <span class="lk">rw</span> [r2.2, abs_le]; constructor &lt;;&gt; linarith)</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>    <span class="lk">rw</span> [(hM _).2]; <span class="lk">exact</span> this</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>    change -(π / 2) &lt; _ at a1; change _ &lt; π / 2 at a2</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>    <span class="lk">have</span> := bA 1 _ s1 q1 r1.1 (<span class="lk">by</span> <span class="lk">rw</span> [r1.2, abs_le]; constructor &lt;;&gt; linarith)</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>    <span class="lk">rw</span> [one_mul] at this</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    <span class="lk">rw</span> [(hM _).1]; <span class="lk">exact</span> this</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>    change -(π / 2) &lt; _ at a1; change _ &lt; π / 2 at a2</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>    <span class="lk">have</span> := bB 1 _ s3 q3 r3.1 (<span class="lk">by</span> <span class="lk">rw</span> [r3.2, abs_le]; constructor &lt;;&gt; linarith)</span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>    <span class="lk">rw</span> [one_mul] at this</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    <span class="lk">rw</span> [(hM _).2]; <span class="lk">exact</span> this</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>  | 2, 0 =&gt;</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>    change π / 2 &lt; _ at a1; change _ &lt; π at a2</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>    <span class="lk">have</span> := bA _ _ s2 q2 r4.1 (<span class="lk">by</span> <span class="lk">rw</span> [r4.2, abs_le]; constructor &lt;;&gt; linarith)</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>    <span class="lk">rw</span> [(hM _).1]; <span class="lk">exact</span> this</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>  | 2, 1 =&gt;</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>    change π / 2 &lt; _ at a1; change _ &lt; π at a2</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>    <span class="lk">have</span> := bB 1 _ s3 q3 r3.1 (<span class="lk">by</span> <span class="lk">rw</span> [r3.2, abs_le]; constructor &lt;;&gt; linarith)</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>    <span class="lk">rw</span> [one_mul] at this</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>    <span class="lk">rw</span> [(hM _).2]; <span class="lk">exact</span> this</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a></span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a><span class="lc">/-- **The expansion at infinity** of the solution, with the matrix `P^[1]` of the chapter. -/</span></span>
+<span class="ln" id="L540"><a id="endpointP_expansion"></a><a class="no" href="#L540">540</a><span class="lk">theorem</span> endpointP_expansion (κ ν sp sm : ℂ) :</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>    (<span class="lk">fun</span> ξ ↦ endpointP κ ν sp sm ξ * (endpointRight κ ξ)⁻¹ -</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>      (1 + ξ⁻¹ • endpointP₁ κ ν (endpointAlpha κ ν sp) (endpointBeta κ ν sm)))</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>      =O[(endpointRHP κ ν sp sm).atInfinity] <span class="lk">fun</span> ξ ↦ ‖ξ‖ ^ (-2 : ℝ) :=</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>  endpointSol_expansion κ ν sp sm _ _</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a></span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a><span class="lc">/-! ### Existence and uniqueness -/</span></span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a></span>
+<span class="ln" id="L548"><a id="endpointP_isSolution"></a><a class="no" href="#L548">548</a><span class="lk">theorem</span> endpointP_isSolution (h : EndpointCoeff κ ν sp sm) :</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>    (endpointRHP κ ν sp sm).IsSolution (endpointP κ ν sp sm) <span class="lk">where</span></span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>  differentiableOn := (endpointSol_isSectorial κ ν _ _).differentiableOn</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>    endpointAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl) <span class="lk">fun</span> k _ h0 hz ↦</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>      differentiableAt_endpointSheet _ _ _ _ k h0 (Or.inl (Ioo_subset_Icc_self hz))</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>  hasJump := endpointP_hasJump h</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>  localBehavior := <span class="lk">by</span></span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>    <span class="lk">refine</span> ⟨endpointH₀ κ ν sp (endpointBeta κ ν sm), 1, one_pos,</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>      (differentiable_endpointH₀ _ _ _ _).differentiableOn, <span class="lk">fun</span> ξ hξ ↦ ?_⟩</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>    <span class="lk">exact</span> endpointP_frobenius h</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>      ((endpointAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)).1 hξ.2).1</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>  isBigO := <span class="lk">by</span></span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>    <span class="lk">have</span> hl : (endpointRHP κ ν sp sm).atInfinity ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>    <span class="lk">set</span> A := endpointP₁ κ ν (endpointAlpha κ ν sp) (endpointBeta κ ν sm)</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>    <span class="lk">have</span> hA : (<span class="lk">fun</span> z : ℂ ↦ z⁻¹ • A) =O[(endpointRHP κ ν sp sm).atInfinity]</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>        <span class="lk">fun</span> z ↦ ‖z‖ ^ (-1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>      <span class="lk">refine</span> IsBigO.of_bound ‖A‖ (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>      <span class="lk">rw</span> [norm_smul, norm_inv, Real.rpow_neg_one, norm_inv, norm_norm, mul_comm]</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>    <span class="lk">refine</span> (((endpointP_expansion κ ν sp sm).trans</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>      (isLittleO_norm_rpow (<span class="lk">by</span> norm_num) hl).isBigO).add hA).congr_left <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>    <span class="lk">simp</span> only [endpointRHP, inv_one, Matrix.one_mul]</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>    abel</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a></span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a><span class="lc">/-- **Existence and uniqueness.** -/</span></span>
+<span class="ln" id="L572"><a id="endpoint_existsUnique"></a><a class="no" href="#L572">572</a><span class="lk">theorem</span> endpoint_existsUnique (h : EndpointCoeff κ ν sp sm) :</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>    (endpointRHP κ ν sp sm).IsSolution (endpointP κ ν sp sm) ∧</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>      ∀ P, (endpointRHP κ ν sp sm).IsSolution P →</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>        ∀ ξ ∈ (endpointRHP κ ν sp sm).contourᶜ, P ξ = endpointP κ ν sp sm ξ :=</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>  ⟨endpointP_isSolution h, <span class="lk">fun</span> _ hP ↦</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>    (endpointRHP_admissible h).unique hP (endpointP_isSolution h)⟩</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a></span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a><span class="lc">/-- Every solution has determinant one. -/</span></span>
+<span class="ln" id="L580"><a id="endpoint_det_eq_one"></a><a class="no" href="#L580">580</a><span class="lk">theorem</span> endpoint_det_eq_one (h : EndpointCoeff κ ν sp sm) {P : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>    (hP : (endpointRHP κ ν sp sm).IsSolution P) :</span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>    ∀ ξ ∈ (endpointRHP κ ν sp sm).contourᶜ, (P ξ).det = 1 :=</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>  (endpointRHP_admissible h).det_eq_one hP</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a></span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a><span class="lc">/-- The holomorphic factor of a solution at the origin has determinant one; in particular it is</span></span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a><span class="lc">invertible, as the chapter requires. -/</span></span>
+<span class="ln" id="L587"><a id="endpoint_frobenius_det"></a><a class="no" href="#L587">587</a><span class="lk">theorem</span> endpoint_frobenius_det (h : EndpointCoeff κ ν sp sm) {P H₀ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>    (hP : (endpointRHP κ ν sp sm).IsSolution P) {r : ℝ}</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>    (hd : DifferentiableOn ℂ H₀ (Metric.ball 0 r))</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>    (hH : ∀ ξ ∈ Metric.ball 0 r ∩ (endpointJumpData κ sp sm).contourᶜ, P ξ = H₀ ξ *</span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>      (endpointV κ ν sp * endpointPow ν (log ξ) * (endpointV κ ν sp)⁻¹) * endpointC sp sm ξ *</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>        endpointExp ξ) : ∀ ξ ∈ Metric.ball 0 r, (H₀ ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>  intro ξ hξ</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>  <span class="lk">have</span> hl := (neBot_origin κ sp sm).1</span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>  <span class="lk">have</span> hn : (𝓝[(endpointJumpData κ sp sm).contourᶜ] ξ).NeBot :=</span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>    mem_closure_iff_nhdsWithin_neBot.1 (hl.dense_compl ξ)</span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>  <span class="lk">have</span> hb := Metric.isOpen_ball.mem_nhds hξ</span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>  <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z ↦ (H₀ z).det) (𝓝[(endpointJumpData κ sp sm).contourᶜ] ξ)</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>      (𝓝 (H₀ ξ).det) :=</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>    ((ModelRHP.differentiable_det.continuous.continuousAt.comp</span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>      (hd.continuousOn.continuousAt hb)).tendsto).mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>  <span class="lk">refine</span> tendsto_nhds_unique h1 (tendsto_const_nhds.congr' ?_)</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>  filter_upwards [nhdsWithin_le_nhds hb, self_mem_nhdsWithin] <span class="lk">with</span> z hz hzc</span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>  <span class="lk">have</span> h2 := endpoint_det_eq_one h hP z hzc</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>  <span class="lk">rw</span> [hH z ⟨hz, hzc⟩, Matrix.mul_assoc, Matrix.mul_assoc, Matrix.det_mul, ← Matrix.mul_assoc,</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>    det_endpoint_factor h, mul_one] at h2</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>  <span class="lk">exact</span> h2.symm</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a></span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a><span class="lc">/-- The explicit factor `H₀` has determinant one on the whole plane. -/</span></span>
+<span class="ln" id="L610"><a id="det_endpointH₀"></a><a class="no" href="#L610">610</a><span class="lk">theorem</span> det_endpointH₀ (h : EndpointCoeff κ ν sp sm) (ξ : ℂ) :</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>    (endpointH₀ κ ν sp (endpointBeta κ ν sm) ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>  <span class="lk">refine</span> endpoint_frobenius_det h (endpointP_isSolution h) (r := ‖ξ‖ + 1)</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>    (differentiable_endpointH₀ _ _ _ _).differentiableOn (<span class="lk">fun</span> z hz ↦ ?_) ξ (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>  <span class="lk">exact</span> endpointP_frobenius h</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>    ((endpointAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)).1 hz.2).1</span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a></span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a><span class="lc">/-! ### The differential equation -/</span></span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a></span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a><span class="lc">/-- The coefficient matrix `-(i/2) σ₃ + A₀ / ξ`. -/</span></span>
+<span class="ln" id="L620"><a id="endpointA"></a><a class="no" href="#L620">620</a><span class="lk">noncomputable</span> <span class="lk">def</span> endpointA (κ α β ξ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>  !![-(I / 2) - κ / ξ, α / ξ; β / ξ, I / 2 + κ / ξ]</span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a></span>
+<span class="ln" id="L623"><a id="hasDerivAt_colA"></a><a class="no" href="#L623">623</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_colA (hab : α * β = ν ^ 2 - κ ^ 2) (h0 : ξ ∈ slitPlane) (c : ℂ) {d : ℂ}</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>    (hd : exp d = I) (i : Fin 2) :</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>    HasDerivAt (<span class="lk">fun</span> ξ ↦ c * endpointColA κ ν β (log ξ + d) i * exp (-(I * ξ / 2)))</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>      (endpointA κ α β ξ i 0 * (c * endpointColA κ ν β (log ξ + d) 0 * exp (-(I * ξ / 2))) +</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>        endpointA κ α β ξ i 1 * (c * endpointColA κ ν β (log ξ + d) 1 * exp (-(I * ξ / 2)))) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>  <span class="lk">have</span> hξ := slitPlane_ne_zero h0</span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>  <span class="lk">have</span> hl : HasDerivAt (<span class="lk">fun</span> ξ ↦ log ξ + d) ξ⁻¹ ξ := (hasDerivAt_log h0).add_const d</span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>  <span class="lk">have</span> he : exp (log ξ + d) = I * ξ := <span class="lk">by</span> <span class="lk">rw</span> [exp_add, exp_log hξ, hd, mul_comm]</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>  <span class="lk">have</span> hF := (hasDerivAt_endpointF κ ν (log ξ + d)).comp ξ hl</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>  <span class="lk">have</span> hG := (hasDerivAt_endpointG κ ν (log ξ + d)).comp ξ hl</span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>  <span class="lk">rw</span> [he] at hG</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>  <span class="lk">have</span> hE : HasDerivAt (<span class="lk">fun</span> ξ : ℂ ↦ exp (-(I * ξ / 2))) (exp (-(I * ξ / 2)) * -(I / 2)) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>    <span class="lk">have</span> : HasDerivAt (<span class="lk">fun</span> ξ : ℂ ↦ -(I * ξ / 2)) (-(I / 2)) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>      <span class="lk">simpa</span> using (((hasDerivAt_id ξ).const_mul I).div_const 2).fun_neg</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>    <span class="lk">exact</span> this.cexp</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>  | 0 =&gt;</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>    <span class="lk">refine</span> (((hF.const_mul (exp (π * I * κ / 2))).const_mul c).mul hE).congr_deriv ?_</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>    <span class="lk">simp</span> only [endpointA, endpointColA, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>      Matrix.cons_val_fin_one, Function.comp]</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a>    field_simp</span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a>    linear_combination -2 * c * endpointG κ ν (log ξ + d) * -hab</span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a>  | 1 =&gt;</span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a>    <span class="lk">refine</span> ((((hG.const_mul (exp (π * I * κ / 2))).const_mul (-β)).const_mul c).mul</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>      hE).congr_deriv ?_</span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>    <span class="lk">simp</span> only [endpointA, endpointColA, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>      Matrix.cons_val_fin_one, Function.comp]</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>    field_simp</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>    ring</span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a></span>
+<span class="ln" id="L653"><a id="hasDerivAt_colB"></a><a class="no" href="#L653">653</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_colB (hab : α * β = ν ^ 2 - κ ^ 2) (h0 : ξ ∈ slitPlane) (c : ℂ) {d : ℂ}</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>    (hd : exp d = -I) (i : Fin 2) :</span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>    HasDerivAt (<span class="lk">fun</span> ξ ↦ c * endpointColB κ ν α (log ξ + d) i * exp (I * ξ / 2))</span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>      (endpointA κ α β ξ i 0 * (c * endpointColB κ ν α (log ξ + d) 0 * exp (I * ξ / 2)) +</span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>        endpointA κ α β ξ i 1 * (c * endpointColB κ ν α (log ξ + d) 1 * exp (I * ξ / 2))) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>  <span class="lk">have</span> hξ := slitPlane_ne_zero h0</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>  <span class="lk">have</span> hl : HasDerivAt (<span class="lk">fun</span> ξ ↦ log ξ + d) ξ⁻¹ ξ := (hasDerivAt_log h0).add_const d</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>  <span class="lk">have</span> he : exp (log ξ + d) = -I * ξ := <span class="lk">by</span> <span class="lk">rw</span> [exp_add, exp_log hξ, hd, mul_comm]</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a>  <span class="lk">have</span> hF := (hasDerivAt_endpointF (-κ) ν (log ξ + d)).comp ξ hl</span>
+<span class="ln" id="L662"><a class="no" href="#L662">662</a>  <span class="lk">have</span> hG := (hasDerivAt_endpointG (-κ) ν (log ξ + d)).comp ξ hl</span>
+<span class="ln" id="L663"><a class="no" href="#L663">663</a>  <span class="lk">rw</span> [he] at hG</span>
+<span class="ln" id="L664"><a class="no" href="#L664">664</a>  <span class="lk">have</span> hE : HasDerivAt (<span class="lk">fun</span> ξ : ℂ ↦ exp (I * ξ / 2)) (exp (I * ξ / 2) * (I / 2)) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a>    <span class="lk">have</span> : HasDerivAt (<span class="lk">fun</span> ξ : ℂ ↦ I * ξ / 2) (I / 2) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L666"><a class="no" href="#L666">666</a>      <span class="lk">simpa</span> using ((hasDerivAt_id ξ).const_mul I).div_const 2</span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a>    <span class="lk">exact</span> this.cexp</span>
+<span class="ln" id="L668"><a class="no" href="#L668">668</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L669"><a class="no" href="#L669">669</a>  | 0 =&gt;</span>
+<span class="ln" id="L670"><a class="no" href="#L670">670</a>    <span class="lk">refine</span> ((((hG.const_mul (exp (π * I * κ / 2))).const_mul (-α)).const_mul c).mul</span>
+<span class="ln" id="L671"><a class="no" href="#L671">671</a>      hE).congr_deriv ?_</span>
+<span class="ln" id="L672"><a class="no" href="#L672">672</a>    <span class="lk">simp</span> only [endpointA, endpointColB, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L673"><a class="no" href="#L673">673</a>      Matrix.cons_val_fin_one, Function.comp]</span>
+<span class="ln" id="L674"><a class="no" href="#L674">674</a>    field_simp</span>
+<span class="ln" id="L675"><a class="no" href="#L675">675</a>    ring</span>
+<span class="ln" id="L676"><a class="no" href="#L676">676</a>  | 1 =&gt;</span>
+<span class="ln" id="L677"><a class="no" href="#L677">677</a>    <span class="lk">refine</span> (((hF.const_mul (exp (π * I * κ / 2))).const_mul c).mul hE).congr_deriv ?_</span>
+<span class="ln" id="L678"><a class="no" href="#L678">678</a>    <span class="lk">simp</span> only [endpointA, endpointColB, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L679"><a class="no" href="#L679">679</a>      Matrix.cons_val_fin_one, Function.comp]</span>
+<span class="ln" id="L680"><a class="no" href="#L680">680</a>    field_simp</span>
+<span class="ln" id="L681"><a class="no" href="#L681">681</a>    linear_combination -2 * c * endpointG (-κ) ν (log ξ + d) * -hab</span>
+<span class="ln" id="L682"><a class="no" href="#L682">682</a></span>
+<span class="ln" id="L683"><a class="no" href="#L683">683</a><span class="lc">/-- The differential equation for general coefficients `α`, `β`. -/</span></span>
+<span class="ln" id="L684"><a id="hasDerivAt_endpointSol"></a><a class="no" href="#L684">684</a><span class="lk">theorem</span> hasDerivAt_endpointSol (hab : α * β = ν ^ 2 - κ ^ 2)</span>
+<span class="ln" id="L685"><a class="no" href="#L685">685</a>    (hξ : ξ ∈ (endpointJumpData κ sp sm).contourᶜ) :</span>
+<span class="ln" id="L686"><a class="no" href="#L686">686</a>    HasDerivAt (<span class="lk">fun</span> ξ ↦ endpointSol κ ν α β ξ * endpointExp (-ξ))</span>
+<span class="ln" id="L687"><a class="no" href="#L687">687</a>      (endpointA κ α β ξ *</span>
+<span class="ln" id="L688"><a class="no" href="#L688">688</a>        (endpointSol κ ν α β ξ * endpointExp (-ξ))) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L689"><a class="no" href="#L689">689</a>  <span class="lk">have</span> hA := endpointAngle_isSectorAngles</span>
+<span class="ln" id="L690"><a class="no" href="#L690">690</a>  <span class="lk">have</span> hS := endpointSol_isSectorial κ ν α β</span>
+<span class="ln" id="L691"><a class="no" href="#L691">691</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := hA.exists_sector (<span class="lk">fun</span> _ ↦ rfl) hξ</span>
+<span class="ln" id="L692"><a class="no" href="#L692">692</a>  <span class="lk">have</span> hs : ξ ∈ slitPlane := mem_slitPlane_iff_arg.2 ⟨(hk.2.trans_le (hA.mem k).2).ne, h0⟩</span>
+<span class="ln" id="L693"><a class="no" href="#L693">693</a>  <span class="lk">have</span> heq : ∀ z, z ≠ 0 → arg z ∈ Ioo (sectorLo endpointAngle k) (endpointAngle k) →</span>
+<span class="ln" id="L694"><a class="no" href="#L694">694</a>      endpointSol κ ν α β z = endpointSheet κ ν α β k (log z) := <span class="lk">fun</span> z hz0 hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L695"><a class="no" href="#L695">695</a>    <span class="lk">have</span> := hS k z hz0 hz</span>
+<span class="ln" id="L696"><a class="no" href="#L696">696</a>    dsimp only at this</span>
+<span class="ln" id="L697"><a class="no" href="#L697">697</a>    rwa [endpointLog_eq k hz0 (Ioo_subset_Icc_self hz)] at this</span>
+<span class="ln" id="L698"><a class="no" href="#L698">698</a>  <span class="lk">obtain</span> ⟨s1, s2, s3, s4⟩ := exp_shifts</span>
+<span class="ln" id="L699"><a class="no" href="#L699">699</a>  <span class="lk">have</span> t1 : exp (π * I / 2) = I := <span class="lk">by</span> <span class="lk">simpa</span> using s3</span>
+<span class="ln" id="L700"><a class="no" href="#L700">700</a>  <span class="lk">have</span> t2 : exp (-(3 * π * I / 2)) = I := s4</span>
+<span class="ln" id="L701"><a class="no" href="#L701">701</a>  <span class="lk">have</span> t3 : exp (-(π * I / 2)) = -I := s1</span>
+<span class="ln" id="L702"><a class="no" href="#L702">702</a>  <span class="lk">have</span> t4 : exp (3 * π * I / 2) = -I := <span class="lk">by</span> <span class="lk">simpa</span> using s2</span>
+<span class="ln" id="L703"><a class="no" href="#L703">703</a>  <span class="lk">have</span> hE : ∀ (M : Matrix (Fin 2) (Fin 2) ℂ) (z : ℂ) (i : Fin 2),</span>
+<span class="ln" id="L704"><a class="no" href="#L704">704</a>      (M * endpointExp (-z)) i 0 = M i 0 * exp (-(I * z / 2)) ∧</span>
+<span class="ln" id="L705"><a class="no" href="#L705">705</a>      (M * endpointExp (-z)) i 1 = M i 1 * exp (I * z / 2) := <span class="lk">fun</span> M z i ↦ <span class="lk">by</span></span>
+<span class="ln" id="L706"><a class="no" href="#L706">706</a>    constructor &lt;;&gt; <span class="lk">simp</span> [endpointExp, Matrix.mul_apply, Fin.sum_univ_two, neg_div]</span>
+<span class="ln" id="L707"><a class="no" href="#L707">707</a>  <span class="lk">rw</span> [heq ξ h0 hk]</span>
+<span class="ln" id="L708"><a class="no" href="#L708">708</a>  <span class="lk">refine</span> HasDerivAt.congr_of_eventuallyEq</span>
+<span class="ln" id="L709"><a class="no" href="#L709">709</a>    (f := <span class="lk">fun</span> z ↦ endpointSheet κ ν α β k (log z) * endpointExp (-z)) ?_ ?_</span>
+<span class="ln" id="L710"><a class="no" href="#L710">710</a>  · <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L711"><a class="no" href="#L711">711</a>    <span class="lk">rw</span> [Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L712"><a class="no" href="#L712">712</a>    <span class="lk">match</span> k, j <span class="lk">with</span></span>
+<span class="ln" id="L713"><a class="no" href="#L713">713</a>    | 0, 0 =&gt;</span>
+<span class="ln" id="L714"><a class="no" href="#L714">714</a>      <span class="lk">simp</span> only [(hE _ _ _).1]</span>
+<span class="ln" id="L715"><a class="no" href="#L715">715</a>      <span class="lk">have</span> := hasDerivAt_colA hab hs 1 t1 i</span>
+<span class="ln" id="L716"><a class="no" href="#L716">716</a>      <span class="lk">simp</span> only [one_mul] at this</span>
+<span class="ln" id="L717"><a class="no" href="#L717">717</a>      <span class="lk">exact</span> this</span>
+<span class="ln" id="L718"><a class="no" href="#L718">718</a>    | 0, 1 =&gt;</span>
+<span class="ln" id="L719"><a class="no" href="#L719">719</a>      <span class="lk">simp</span> only [(hE _ _ _).2]</span>
+<span class="ln" id="L720"><a class="no" href="#L720">720</a>      <span class="lk">exact</span> hasDerivAt_colB hab hs _ t4 i</span>
+<span class="ln" id="L721"><a class="no" href="#L721">721</a>    | 1, 0 =&gt;</span>
+<span class="ln" id="L722"><a class="no" href="#L722">722</a>      <span class="lk">simp</span> only [(hE _ _ _).1]</span>
+<span class="ln" id="L723"><a class="no" href="#L723">723</a>      <span class="lk">have</span> := hasDerivAt_colA hab hs 1 t1 i</span>
+<span class="ln" id="L724"><a class="no" href="#L724">724</a>      <span class="lk">simp</span> only [one_mul] at this</span>
+<span class="ln" id="L725"><a class="no" href="#L725">725</a>      <span class="lk">exact</span> this</span>
+<span class="ln" id="L726"><a class="no" href="#L726">726</a>    | 1, 1 =&gt;</span>
+<span class="ln" id="L727"><a class="no" href="#L727">727</a>      <span class="lk">simp</span> only [(hE _ _ _).2]</span>
+<span class="ln" id="L728"><a class="no" href="#L728">728</a>      <span class="lk">have</span> := hasDerivAt_colB hab hs 1 t3 i</span>
+<span class="ln" id="L729"><a class="no" href="#L729">729</a>      <span class="lk">simp</span> only [one_mul] at this</span>
+<span class="ln" id="L730"><a class="no" href="#L730">730</a>      <span class="lk">exact</span> this</span>
+<span class="ln" id="L731"><a class="no" href="#L731">731</a>    | 2, 0 =&gt;</span>
+<span class="ln" id="L732"><a class="no" href="#L732">732</a>      <span class="lk">simp</span> only [(hE _ _ _).1]</span>
+<span class="ln" id="L733"><a class="no" href="#L733">733</a>      <span class="lk">exact</span> hasDerivAt_colA hab hs _ t2 i</span>
+<span class="ln" id="L734"><a class="no" href="#L734">734</a>    | 2, 1 =&gt;</span>
+<span class="ln" id="L735"><a class="no" href="#L735">735</a>      <span class="lk">simp</span> only [(hE _ _ _).2]</span>
+<span class="ln" id="L736"><a class="no" href="#L736">736</a>      <span class="lk">have</span> := hasDerivAt_colB hab hs 1 t3 i</span>
+<span class="ln" id="L737"><a class="no" href="#L737">737</a>      <span class="lk">simp</span> only [one_mul] at this</span>
+<span class="ln" id="L738"><a class="no" href="#L738">738</a>      <span class="lk">exact</span> this</span>
+<span class="ln" id="L739"><a class="no" href="#L739">739</a>  · filter_upwards [eventually_arg_mem (hA.mem k).2 h0 hk] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L740"><a class="no" href="#L740">740</a>    <span class="lk">rw</span> [heq z hz.1 hz.2]</span>
+<span class="ln" id="L741"><a class="no" href="#L741">741</a></span>
+<span class="ln" id="L742"><a class="no" href="#L742">742</a><span class="lc">/-- **The differential equation** `W' = (-(i/2) σ₃ + A₀ / ξ) W` for `W = P exp (-iξ σ₃ / 2)`. -/</span></span>
+<span class="ln" id="L743"><a id="hasDerivAt_endpointP"></a><a class="no" href="#L743">743</a><span class="lk">theorem</span> hasDerivAt_endpointP (h : EndpointCoeff κ ν sp sm)</span>
+<span class="ln" id="L744"><a class="no" href="#L744">744</a>    (hξ : ξ ∈ (endpointJumpData κ sp sm).contourᶜ) :</span>
+<span class="ln" id="L745"><a class="no" href="#L745">745</a>    HasDerivAt (<span class="lk">fun</span> ξ ↦ endpointP κ ν sp sm ξ * endpointExp (-ξ))</span>
+<span class="ln" id="L746"><a class="no" href="#L746">746</a>      (endpointA κ (endpointAlpha κ ν sp) (endpointBeta κ ν sm) ξ *</span>
+<span class="ln" id="L747"><a class="no" href="#L747">747</a>        (endpointP κ ν sp sm ξ * endpointExp (-ξ))) ξ :=</span>
+<span class="ln" id="L748"><a class="no" href="#L748">748</a>  hasDerivAt_endpointSol h.alpha_mul_beta hξ</span>
+<span class="ln" id="L749"><a class="no" href="#L749">749</a></span>
+<span class="ln" id="L750"><a class="no" href="#L750">750</a><span class="lc">/-! ### Symmetries -/</span></span>
+<span class="ln" id="L751"><a class="no" href="#L751">751</a></span>
+<span class="ln" id="L752"><a class="no" href="#L752">752</a><span class="lc">/-- The solution does not change under `ν ↦ -ν`. -/</span></span>
+<span class="ln" id="L753"><a id="endpointP_neg"></a><a class="no" href="#L753">753</a><span class="lk">theorem</span> endpointP_neg (κ ν sp sm : ℂ) : endpointP κ (-ν) sp sm = endpointP κ ν sp sm := <span class="lk">by</span></span>
+<span class="ln" id="L754"><a class="no" href="#L754">754</a>  <span class="lk">have</span> hF : ∀ κ, endpointF κ (-ν) = endpointF κ ν := <span class="lk">fun</span> κ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L755"><a class="no" href="#L755">755</a>    funext Λ</span>
+<span class="ln" id="L756"><a class="no" href="#L756">756</a>    <span class="lk">rw</span> [endpointF, endpointF, tricomi_symm (ν + κ), ← mul_assoc, ← exp_add]</span>
+<span class="ln" id="L757"><a class="no" href="#L757">757</a>    congr 2 &lt;;&gt; ring</span>
+<span class="ln" id="L758"><a class="no" href="#L758">758</a>  <span class="lk">have</span> hG : ∀ κ, endpointG κ (-ν) = endpointG κ ν := <span class="lk">fun</span> κ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L759"><a class="no" href="#L759">759</a>    funext Λ</span>
+<span class="ln" id="L760"><a class="no" href="#L760">760</a>    <span class="lk">rw</span> [endpointG, endpointG, tricomi_symm (ν + κ + 1), ← mul_assoc, ← exp_add]</span>
+<span class="ln" id="L761"><a class="no" href="#L761">761</a>    congr 2 &lt;;&gt; ring</span>
+<span class="ln" id="L762"><a class="no" href="#L762">762</a>  <span class="lk">have</span> h1 : endpointAlpha κ (-ν) sp = endpointAlpha κ ν sp := <span class="lk">by</span></span>
+<span class="ln" id="L763"><a class="no" href="#L763">763</a>    <span class="lk">rw</span> [endpointAlpha, endpointAlpha, <span class="lk">show</span> κ + -ν = κ - ν <span class="lk">by</span> ring, <span class="lk">show</span> κ - -ν = κ + ν <span class="lk">by</span> ring,</span>
+<span class="ln" id="L764"><a class="no" href="#L764">764</a>      mul_comm (Gamma (κ - ν))⁻¹]</span>
+<span class="ln" id="L765"><a class="no" href="#L765">765</a>  <span class="lk">have</span> h2 : endpointBeta κ (-ν) sm = endpointBeta κ ν sm := <span class="lk">by</span></span>
+<span class="ln" id="L766"><a class="no" href="#L766">766</a>    <span class="lk">rw</span> [endpointBeta, endpointBeta, neg_neg, mul_comm (Gamma (-ν - κ))⁻¹]</span>
+<span class="ln" id="L767"><a class="no" href="#L767">767</a>  <span class="lk">have</span> h3 : ∀ β, endpointColA κ (-ν) β = endpointColA κ ν β := <span class="lk">fun</span> β ↦ <span class="lk">by</span></span>
+<span class="ln" id="L768"><a class="no" href="#L768">768</a>    funext Λ; <span class="lk">rw</span> [endpointColA, endpointColA, hF, hG]</span>
+<span class="ln" id="L769"><a class="no" href="#L769">769</a>  <span class="lk">have</span> h4 : ∀ α, endpointColB κ (-ν) α = endpointColB κ ν α := <span class="lk">fun</span> α ↦ <span class="lk">by</span></span>
+<span class="ln" id="L770"><a class="no" href="#L770">770</a>    funext Λ; <span class="lk">rw</span> [endpointColB, endpointColB, hF, hG]</span>
+<span class="ln" id="L771"><a class="no" href="#L771">771</a>  funext ξ</span>
+<span class="ln" id="L772"><a class="no" href="#L772">772</a>  <span class="lk">simp</span> only [endpointP, endpointSol, endpointLow, endpointMid, endpointUp, h1, h2, h3, h4]</span>
+<span class="ln" id="L773"><a class="no" href="#L773">773</a></span>
+<span class="ln" id="L774"><a class="no" href="#L774">774</a><span class="lc">/-- The gauge symmetry `P(ξ; c s₊, s₋ / c) = c^(-σ₃/2) P(ξ; s₊, s₋) c^(σ₃/2)`, entry by entry. -/</span></span>
+<span class="ln" id="L775"><a id="endpointP_gauge"></a><a class="no" href="#L775">775</a><span class="lk">theorem</span> endpointP_gauge (κ ν sp sm ξ : ℂ) {c : ℂ} (hc : c ≠ 0) :</span>
+<span class="ln" id="L776"><a class="no" href="#L776">776</a>    endpointP κ ν (c * sp) (c⁻¹ * sm) ξ =</span>
+<span class="ln" id="L777"><a class="no" href="#L777">777</a>      !![endpointP κ ν sp sm ξ 0 0, c⁻¹ * endpointP κ ν sp sm ξ 0 1;</span>
+<span class="ln" id="L778"><a class="no" href="#L778">778</a>        c * endpointP κ ν sp sm ξ 1 0, endpointP κ ν sp sm ξ 1 1] := <span class="lk">by</span></span>
+<span class="ln" id="L779"><a class="no" href="#L779">779</a>  <span class="lk">have</span> h1 : endpointAlpha κ ν (c * sp) = c⁻¹ * endpointAlpha κ ν sp := <span class="lk">by</span></span>
+<span class="ln" id="L780"><a class="no" href="#L780">780</a>    <span class="lk">rw</span> [endpointAlpha, endpointAlpha, div_mul_eq_mul_div, div_mul_eq_mul_div, ← mul_div_assoc]</span>
+<span class="ln" id="L781"><a class="no" href="#L781">781</a>    rcases eq_or_ne sp 0 <span class="lk">with</span> rfl | h</span>
+<span class="ln" id="L782"><a class="no" href="#L782">782</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L783"><a class="no" href="#L783">783</a>    · field_simp</span>
+<span class="ln" id="L784"><a class="no" href="#L784">784</a>  <span class="lk">have</span> h2 : endpointBeta κ ν (c⁻¹ * sm) = c * endpointBeta κ ν sm := <span class="lk">by</span></span>
+<span class="ln" id="L785"><a class="no" href="#L785">785</a>    <span class="lk">rw</span> [endpointBeta, endpointBeta, div_mul_eq_mul_div, div_mul_eq_mul_div, ← mul_div_assoc]</span>
+<span class="ln" id="L786"><a class="no" href="#L786">786</a>    rcases eq_or_ne sm 0 <span class="lk">with</span> rfl | h</span>
+<span class="ln" id="L787"><a class="no" href="#L787">787</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L788"><a class="no" href="#L788">788</a>    · field_simp</span>
+<span class="ln" id="L789"><a class="no" href="#L789">789</a>  <span class="lk">rw</span> [endpointP, endpointP, h1, h2]</span>
+<span class="ln" id="L790"><a class="no" href="#L790">790</a>  unfold endpointSol</span>
+<span class="ln" id="L791"><a class="no" href="#L791">791</a>  ext i j</span>
+<span class="ln" id="L792"><a class="no" href="#L792">792</a>  split_ifs &lt;;&gt; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L793"><a class="no" href="#L793">793</a>    <span class="lk">simp</span> [endpointLow, endpointMid, endpointUp, endpointColA, endpointColB] &lt;;&gt; ring</span>
+<span class="ln" id="L794"><a class="no" href="#L794">794</a></span>
+<span class="ln" id="L795"><a class="no" href="#L795">795</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

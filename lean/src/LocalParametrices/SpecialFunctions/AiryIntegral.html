@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/AiryIntegral.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/AiryIntegral.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/AiryIntegral.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Airy</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.ParametricIntegral</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.MeasureTheory.Integral.Gamma</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.MeasureTheory.Integral.IntegralEqImproper</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">/-!</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc"># Contour integral and asymptotics of the Airy function</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">We prove, for `0 &lt; re s`,</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">`Ai (s ^ 2) = π⁻¹ * exp (-(2 / 3) * s ^ 3) * ∫ v in (0, ∞), exp (-s v²) cos (v³ / 3)`</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">and deduce the leading asymptotics of `Ai` and `Ai'` with a uniform error term.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">The contour is moved by an affine homotopy of two rays (`integral_twoRays_eq`): the derivative of</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">the integral with respect to the homotopy parameter is the integral of a total derivative.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### Moving a pair of rays -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a id="integrableOn_one_add_mul_exp_neg"></a><a class="no" href="#L28">28</a><span class="lk">theorem</span> integrableOn_one_add_mul_exp_neg :</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>    IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ (1 + v) * Real.exp (-v)) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  <span class="lk">have</span> h0 := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := 0) (b := 1)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    (<span class="lk">by</span> norm_num) one_pos one_pos</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  <span class="lk">have</span> h1 := integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := 1) (b := 1)</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    (<span class="lk">by</span> norm_num) one_pos one_pos</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">refine</span> (h0.add h1).congr_fun (<span class="lk">fun</span> v _ ↦ ?_) measurableSet_Ioi</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">simp</span> only [Pi.add_apply, Real.rpow_zero, Real.rpow_one]; ring_nf</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a id="tendsto_one_add_mul_exp_neg"></a><a class="no" href="#L37">37</a><span class="lk">theorem</span> tendsto_one_add_mul_exp_neg :</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    Tendsto (<span class="lk">fun</span> v : ℝ ↦ (1 + v) * Real.exp (-v)) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">have</span> h0 := Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 0</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">have</span> h1 := Real.tendsto_pow_mul_exp_neg_atTop_nhds_zero 1</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">refine</span> (<span class="lk">by</span> <span class="lk">simpa</span> using h0.add h1 : Tendsto _ _ (𝓝 (0 : ℝ))).congr <span class="lk">fun</span> v ↦ ?_</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  ring</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a><span class="lc">/-- A pair of rays `p + v d`, `p + v e`, `0 &lt; v`, moving affinely in `σ ∈ [0, 1]` inside a region</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lc">where `F` and `F'` decay exponentially, carries a constant integral `∫ F(t) dt`. -/</span></span>
+<span class="ln" id="L46"><a id="integral_twoRays_eq"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> integral_twoRays_eq {F F' : ℂ → ℂ} (hF : ∀ t, HasDerivAt F (F' t) t)</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    (hF' : Continuous F') {p d e : ℝ → ℂ} {p' d' e' : ℂ}</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    (hp : ∀ σ, HasDerivAt p p' σ) (hd : ∀ σ, HasDerivAt d d' σ) (he : ∀ σ, HasDerivAt e e' σ)</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    {K : ℝ}</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    (hKd : ∀ σ ∈ Icc (0 : ℝ) 1, ∀ v : ℝ, 0 ≤ v → ‖F (p σ + v * d σ)‖ ≤ K * Real.exp (-v) ∧</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      ‖F' (p σ + v * d σ)‖ ≤ K * Real.exp (-v))</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    (hKe : ∀ σ ∈ Icc (0 : ℝ) 1, ∀ v : ℝ, 0 ≤ v → ‖F (p σ + v * e σ)‖ ≤ K * Real.exp (-v) ∧</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      ‖F' (p σ + v * e σ)‖ ≤ K * Real.exp (-v)) :</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), (d 0 * F (p 0 + v * d 0) - e 0 * F (p 0 + v * e 0)) =</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      ∫ v <span class="lk">in</span> Ioi (0 : ℝ), (d 1 * F (p 1 + v * d 1) - e 1 * F (p 1 + v * e 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">have</span> hFc : Continuous F := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (hF t).continuousAt</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">have</span> hpc : Continuous p := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (hp t).continuousAt</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">have</span> hdc : Continuous d := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (hd t).continuousAt</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">have</span> hec : Continuous e := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (he t).continuousAt</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">have</span> hK0 : 0 ≤ K := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    <span class="lk">have</span> := (norm_nonneg _).trans (hKd 0 (<span class="lk">by</span> <span class="lk">simp</span>) 0 le_rfl).1</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">obtain</span> ⟨M, hM⟩ : ∃ M, ∀ σ ∈ Icc (0 : ℝ) 1, ‖d σ‖ ≤ M ∧ ‖e σ‖ ≤ M := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">obtain</span> ⟨M1, h1⟩ := isCompact_Icc.exists_bound_of_continuousOn (hdc.continuousOn (s := Icc 0 1))</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    <span class="lk">obtain</span> ⟨M2, h2⟩ := isCompact_Icc.exists_bound_of_continuousOn (hec.continuousOn (s := Icc 0 1))</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    <span class="lk">exact</span> ⟨max M1 M2, <span class="lk">fun</span> σ hσ ↦ ⟨(h1 σ hσ).trans (le_max_left _ _),</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      (h2 σ hσ).trans (le_max_right _ _)⟩⟩</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 (<span class="lk">by</span> <span class="lk">simp</span>)).1</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">set</span> Φ : ℝ → ℝ → ℂ := <span class="lk">fun</span> σ v ↦ d σ * F (p σ + v * d σ) - e σ * F (p σ + v * e σ) <span class="lk">with</span> hΦ</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">set</span> P : ℝ → ℝ → ℂ := <span class="lk">fun</span> σ v ↦ F (p σ + v * d σ) * (p' + v * d') -</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    F (p σ + v * e σ) * (p' + v * e') <span class="lk">with</span> hP</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">set</span> Φ' : ℝ → ℝ → ℂ := <span class="lk">fun</span> σ v ↦</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    (d' * F (p σ + v * d σ) + d σ * (F' (p σ + v * d σ) * (p' + v * d'))) -</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    (e' * F (p σ + v * e σ) + e σ * (F' (p σ + v * e σ) * (p' + v * e'))) <span class="lk">with</span> hΦ'</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">set</span> C : ℝ := (2 * M + ‖d'‖ + ‖e'‖ + 2 * ‖p'‖ + M * (2 * ‖p'‖ + ‖d'‖ + ‖e'‖)) * K <span class="lk">with</span> hC</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lc">-- the three elementary bounds</span></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> hlin : ∀ a : ℂ, ∀ v : ℝ, 0 ≤ v → ‖p' + v * a‖ ≤ (‖p'‖ + ‖a‖) * (1 + v) := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    intro a v hv</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    calc ‖p' + v * a‖ ≤ ‖p'‖ + ‖(v : ℂ) * a‖ := norm_add_le _ _</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>      _ = ‖p'‖ + v * ‖a‖ := <span class="lk">by</span> <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg hv]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>      _ ≤ _ := <span class="lk">by</span> nlinarith [norm_nonneg p', norm_nonneg a, mul_nonneg (norm_nonneg p') hv]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">have</span> hbound : ∀ σ ∈ Icc (0 : ℝ) 1, ∀ v : ℝ, 0 ≤ v → ‖Φ σ v‖ ≤ C * ((1 + v) * Real.exp (-v)) ∧</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>      ‖Φ' σ v‖ ≤ C * ((1 + v) * Real.exp (-v)) ∧ ‖P σ v‖ ≤ C * ((1 + v) * Real.exp (-v)) := <span class="lk">by</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    intro σ hσ v hv</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    <span class="lk">obtain</span> ⟨a1, a2⟩ := hKd σ hσ v hv</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">obtain</span> ⟨b1, b2⟩ := hKe σ hσ v hv</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">obtain</span> ⟨m1, m2⟩ := hM σ hσ</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">have</span> l1 := hlin d' v hv</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">have</span> l2 := hlin e' v hv</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    <span class="lk">set</span> E := K * Real.exp (-v) <span class="lk">with</span> hE</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">have</span> hE0 : 0 ≤ E := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> hEv : E ≤ (1 + v) * E := <span class="lk">by</span> nlinarith</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">have</span> hCE : C * ((1 + v) * Real.exp (-v)) = (2 * M + ‖d'‖ + ‖e'‖ + 2 * ‖p'‖ +</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>        M * (2 * ‖p'‖ + ‖d'‖ + ‖e'‖)) * ((1 + v) * E) := <span class="lk">by</span> <span class="lk">rw</span> [hC, hE]; ring</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">have</span> np := norm_nonneg p'</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">have</span> nd := norm_nonneg d'</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    <span class="lk">have</span> ne := norm_nonneg e'</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">set</span> W := (1 + v) * E <span class="lk">with</span> hW</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">have</span> hW0 : 0 ≤ W := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    <span class="lk">rw</span> [hCE]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_⟩</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    · calc ‖Φ σ v‖ ≤ ‖d σ‖ * ‖F (p σ + v * d σ)‖ + ‖e σ‖ * ‖F (p σ + v * e σ)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>            <span class="lk">refine</span> (norm_sub_le _ _).trans ?_; <span class="lk">rw</span> [norm_mul, norm_mul]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>        _ ≤ M * E + M * E := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>        _ ≤ 2 * M * W := <span class="lk">by</span> nlinarith</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>        _ ≤ _ := mul_le_mul_of_nonneg_right</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>          (<span class="lk">by</span> nlinarith [mul_nonneg hM0 np, mul_nonneg hM0 nd, mul_nonneg hM0 ne]) hW0</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    · calc ‖Φ' σ v‖ ≤ (‖d'‖ * ‖F (p σ + v * d σ)‖ + ‖d σ‖ * (‖F' (p σ + v * d σ)‖ *</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>              ‖p' + v * d'‖)) + (‖e'‖ * ‖F (p σ + v * e σ)‖ + ‖e σ‖ * (‖F' (p σ + v * e σ)‖ *</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>              ‖p' + v * e'‖)) := <span class="lk">by</span></span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>            <span class="lk">refine</span> (norm_sub_le _ _).trans (add_le_add ?_ ?_) &lt;;&gt;</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>            · <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>              <span class="lk">rw</span> [norm_mul, norm_mul, norm_mul]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>        _ ≤ (‖d'‖ * E + M * (E * ((‖p'‖ + ‖d'‖) * (1 + v)))) +</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>              (‖e'‖ * E + M * (E * ((‖p'‖ + ‖e'‖) * (1 + v)))) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>        _ = (‖d'‖ + ‖e'‖) * E + M * (2 * ‖p'‖ + ‖d'‖ + ‖e'‖) * W := <span class="lk">by</span> <span class="lk">rw</span> [hW]; ring</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>        _ ≤ (‖d'‖ + ‖e'‖) * W + M * (2 * ‖p'‖ + ‖d'‖ + ‖e'‖) * W := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>        _ ≤ _ := <span class="lk">by</span> <span class="lk">rw</span> [← add_mul]; <span class="lk">exact</span> mul_le_mul_of_nonneg_right (<span class="lk">by</span> linarith) hW0</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    · calc ‖P σ v‖ ≤ ‖F (p σ + v * d σ)‖ * ‖p' + v * d'‖ +</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>              ‖F (p σ + v * e σ)‖ * ‖p' + v * e'‖ := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>            <span class="lk">refine</span> (norm_sub_le _ _).trans ?_; <span class="lk">rw</span> [norm_mul, norm_mul]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>        _ ≤ E * ((‖p'‖ + ‖d'‖) * (1 + v)) + E * ((‖p'‖ + ‖e'‖) * (1 + v)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>        _ = (‖d'‖ + ‖e'‖ + 2 * ‖p'‖) * W := <span class="lk">by</span> <span class="lk">rw</span> [hW]; ring</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>        _ ≤ _ := mul_le_mul_of_nonneg_right (<span class="lk">by</span></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>            nlinarith [mul_nonneg hM0 np, mul_nonneg hM0 nd, mul_nonneg hM0 ne]) hW0</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hgi : IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ C * ((1 + v) * Real.exp (-v))) (Ioi 0) :=</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    integrableOn_one_add_mul_exp_neg.const_mul C</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> hΦc : ∀ σ, Continuous (Φ σ) := <span class="lk">fun</span> σ ↦ <span class="lk">by</span> <span class="lk">simp</span> only [hΦ]; fun_prop</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> hΦ'c : ∀ σ, Continuous (Φ' σ) := <span class="lk">fun</span> σ ↦ <span class="lk">by</span> <span class="lk">simp</span> only [hΦ']; fun_prop</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> hΦd : ∀ σ v, HasDerivAt (<span class="lk">fun</span> σ ↦ Φ σ v) (Φ' σ v) σ := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    intro σ v</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">have</span> k : ∀ {a : ℝ → ℂ} {a' : ℂ}, (∀ σ, HasDerivAt a a' σ) →</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>        HasDerivAt (<span class="lk">fun</span> σ ↦ a σ * F (p σ + v * a σ))</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>          (a' * F (p σ + v * a σ) + a σ * (F' (p σ + v * a σ) * (p' + v * a'))) σ := <span class="lk">fun</span> ha ↦</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      (ha σ).mul ((hF _).comp_of_eq σ ((hp σ).add ((ha σ).const_mul (v : ℂ))) rfl)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">exact</span> (k hd).sub (k he)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">have</span> hPd : ∀ σ v, HasDerivAt (P σ) (Φ' σ v) v := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    intro σ v</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">have</span> hv : HasDerivAt (<span class="lk">fun</span> v : ℝ ↦ (v : ℂ)) 1 v := ofRealCLM.hasDerivAt</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">have</span> k : ∀ a a' : ℂ, HasDerivAt (<span class="lk">fun</span> v : ℝ ↦ F (p σ + v * a) * (p' + v * a'))</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>        (a' * F (p σ + v * a) + a * (F' (p σ + v * a) * (p' + v * a'))) v := <span class="lk">by</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      intro a a'</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> v : ℝ ↦ F (p σ + v * a)) (F' (p σ + v * a) * (1 * a)) v :=</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>        (hF _).comp_of_eq v ((hv.mul_const a).const_add (p σ)) rfl</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      <span class="lk">refine</span> (h1.mul ((hv.mul_const a').const_add p')).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">exact</span> (k _ _).sub (k _ _)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> hI : ∀ σ ∈ Icc (0 : ℝ) 1, IntegrableOn (Φ' σ) (Ioi 0) := <span class="lk">fun</span> σ hσ ↦</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    hgi.mono' (hΦ'c σ).aestronglyMeasurable</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      ((ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> v hv ↦</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>        (hbound σ hσ v (le_of_lt hv)).2.1))</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> hzero : ∀ σ ∈ Icc (0 : ℝ) 1, ∫ v <span class="lk">in</span> Ioi (0 : ℝ), Φ' σ v = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    intro σ hσ</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">have</span> ht : Tendsto (P σ) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      <span class="lk">refine</span> squeeze_zero_norm' ?_ (<span class="lk">by</span> <span class="lk">simpa</span> using tendsto_one_add_mul_exp_neg.const_mul C)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      filter_upwards [eventually_ge_atTop 0] <span class="lk">with</span> v hv using (hbound σ hσ v hv).2.2</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    <span class="lk">rw</span> [integral_Ioi_of_hasDerivAt_of_tendsto' (<span class="lk">fun</span> v _ ↦ hPd σ v) (hI σ hσ) ht]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">simp</span> [hP]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> hderiv : ∀ σ ∈ Ioo (0 : ℝ) 1, HasDerivAt (<span class="lk">fun</span> σ ↦ ∫ v <span class="lk">in</span> Ioi (0 : ℝ), Φ σ v) 0 σ := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    intro σ hσ</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">have</span> h := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (μ := volume.restrict (Ioi 0))</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      (F := Φ) (F' := Φ') (bound := <span class="lk">fun</span> v ↦ C * ((1 + v) * Real.exp (-v)))</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      (Ioo_mem_nhds hσ.1 hσ.2) (.of_forall <span class="lk">fun</span> σ ↦ (hΦc σ).aestronglyMeasurable)</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>      (hgi.mono' (hΦc σ).aestronglyMeasurable ((ae_restrict_iff' measurableSet_Ioi).2</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>        (.of_forall <span class="lk">fun</span> v hv ↦ (hbound σ (Ioo_subset_Icc_self hσ) v (le_of_lt hv)).1)))</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>      (hΦ'c σ).aestronglyMeasurable</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      ((ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> v hv σ hσ ↦</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>        (hbound σ (Ioo_subset_Icc_self hσ) v (le_of_lt hv)).2.1)) hgi</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      (.of_forall <span class="lk">fun</span> v σ _ ↦ hΦd σ v)).2</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    rwa [hzero σ (Ioo_subset_Icc_self hσ)] at h</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> hcont : ContinuousOn (<span class="lk">fun</span> σ ↦ ∫ v <span class="lk">in</span> Ioi (0 : ℝ), Φ σ v) (Icc 0 1) :=</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    continuousOn_of_dominated (<span class="lk">fun</span> σ _ ↦ (hΦc σ).aestronglyMeasurable)</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      (<span class="lk">fun</span> σ hσ ↦ (ae_restrict_iff' measurableSet_Ioi).2</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>        (.of_forall <span class="lk">fun</span> v hv ↦ (hbound σ hσ v (le_of_lt hv)).1)) hgi</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      (.of_forall <span class="lk">fun</span> v ↦</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>        (continuous_iff_continuousAt.2 <span class="lk">fun</span> σ ↦ (hΦd σ v).continuousAt).continuousOn)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">have</span> := intervalIntegral.integral_eq_sub_of_hasDeriv_right_of_le zero_le_one hcont</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    (<span class="lk">fun</span> σ hσ ↦ (hderiv σ hσ).hasDerivWithinAt) (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">simp</span> only [intervalIntegral.integral_zero] at this</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">exact</span> (sub_eq_zero.1 this.symm).symm</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a><span class="lc">/-! ### The integrand of the Airy integral -/</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a><span class="lc">/-- The integrand `t ^ k * exp (t³ / 3 - z t)`. -/</span></span>
+<span class="ln" id="L184"><a id="airyIntegrand"></a><a class="no" href="#L184">184</a><span class="lk">noncomputable</span> <span class="lk">def</span> airyIntegrand (k : ℕ) (z t : ℂ) : ℂ := t ^ k * exp (t ^ 3 / 3 - z * t)</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>@[fun_prop]</span>
+<span class="ln" id="L187"><a id="continuous_airyIntegrand"></a><a class="no" href="#L187">187</a><span class="lk">theorem</span> continuous_airyIntegrand (k : ℕ) (z : ℂ) : Continuous (airyIntegrand k z) := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  unfold airyIntegrand; fun_prop</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a></span>
+<span class="ln" id="L190"><a id="hasDerivAt_airyIntegrand_zero"></a><a class="no" href="#L190">190</a><span class="lk">theorem</span> hasDerivAt_airyIntegrand_zero (z t : ℂ) :</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    HasDerivAt (airyIntegrand 0 z) (airyIntegrand 2 z t - z * airyIntegrand 0 z t) t := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> h : HasDerivAt (<span class="lk">fun</span> t ↦ t ^ 3 / 3 - z * t) (t ^ 2 - z) t := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">refine</span> (((hasDerivAt_pow 3 t).div_const 3).sub ((hasDerivAt_id t).const_mul z)).congr_deriv ?_</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    push_cast; ring</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">have</span> h2 : airyIntegrand 0 z = <span class="lk">fun</span> t ↦ exp (t ^ 3 / 3 - z * t) := <span class="lk">by</span></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    funext t; <span class="lk">simp</span> [airyIntegrand]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">refine</span> h.cexp.congr_deriv ?_</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">simp</span> only [airyIntegrand]; ring</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a></span>
+<span class="ln" id="L201"><a id="hasDerivAt_airyIntegrand_one"></a><a class="no" href="#L201">201</a><span class="lk">theorem</span> hasDerivAt_airyIntegrand_one (z t : ℂ) : HasDerivAt (airyIntegrand 1 z)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    (airyIntegrand 0 z t + airyIntegrand 3 z t - z * airyIntegrand 1 z t) t := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">have</span> h2 : airyIntegrand 1 z = <span class="lk">fun</span> t ↦ t * airyIntegrand 0 z t := <span class="lk">by</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    funext t; <span class="lk">simp</span> [airyIntegrand]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  <span class="lk">refine</span> ((hasDerivAt_id t).mul (hasDerivAt_airyIntegrand_zero z t)).congr_deriv ?_</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">simp</span> only [airyIntegrand, id]; ring</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a><span class="lc">/-- Exponential decay of the integrand along admissible rays, uniformly in the parameters. -/</span></span>
+<span class="ln" id="L210"><a id="exists_norm_airyIntegrand_le"></a><a class="no" href="#L210">210</a><span class="lk">theorem</span> exists_norm_airyIntegrand_le (k : ℕ) (R M m : ℝ) (hm : 0 &lt; m) (hM : 0 ≤ M) (hR : 0 ≤ R) :</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    ∃ K : ℝ, 0 ≤ K ∧ ∀ z p d : ℂ, ‖z‖ ≤ R → ‖p‖ ≤ M → ‖d‖ ≤ M → ∀ v : ℝ, 0 ≤ v →</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      v ^ 2 * (p * d ^ 2).re + v ^ 3 * (d ^ 3).re / 3 ≤ 4 / 3 - m * v ^ 2 →</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      ‖airyIntegrand k z (p + v * d)‖ ≤ K * Real.exp (-v) := <span class="lk">by</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">set</span> A := M ^ 3 / 3 + R * M + 4 / 3 <span class="lk">with</span> hA</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">set</span> B := M * (M ^ 2 + R) <span class="lk">with</span> hB</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">refine</span> ⟨M ^ k * (k.factorial * Real.exp 1) * Real.exp (A + (B + 2) ^ 2 / (4 * m)),</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">by</span> positivity, <span class="lk">fun</span> z p d hz hp hd v hv h ↦ ?_⟩</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> e1 : (p + v * d) ^ 3 / 3 - z * (p + v * d) = (p ^ 3 / 3 - z * p) + v * (d * (p ^ 2 - z)) +</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>      ((v ^ 2 : ℝ) * (p * d ^ 2) + (v ^ 3 / 3 : ℝ) * d ^ 3) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> b1 : (p ^ 3 / 3 - z * p).re ≤ M ^ 3 / 3 + R * M := <span class="lk">by</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    calc _ ≤ ‖p ^ 3 / 3 - z * p‖ := re_le_norm _</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>      _ ≤ ‖p ^ 3 / 3‖ + ‖z * p‖ := norm_sub_le _ _</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      _ = ‖p‖ ^ 3 / 3 + ‖z‖ * ‖p‖ := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>      _ ≤ _ := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> b2 : ((v : ℂ) * (d * (p ^ 2 - z))).re ≤ v * B := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">rw</span> [re_ofReal_mul]</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    gcongr</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    calc _ ≤ ‖d * (p ^ 2 - z)‖ := re_le_norm _</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      _ ≤ ‖d‖ * (‖p‖ ^ 2 + ‖z‖) := <span class="lk">by</span></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>        <span class="lk">rw</span> [norm_mul]; gcongr; <span class="lk">refine</span> (norm_sub_le _ _).trans ?_; <span class="lk">rw</span> [norm_pow]</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>      _ ≤ _ := <span class="lk">by</span> <span class="lk">rw</span> [hB]; gcongr</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> b3 : (((v ^ 2 : ℝ) : ℂ) * (p * d ^ 2) + ((v ^ 3 / 3 : ℝ) : ℂ) * d ^ 3).re ≤</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      4 / 3 - m * v ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    <span class="lk">rw</span> [add_re, re_ofReal_mul, re_ofReal_mul]; linarith</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">have</span> b4 : ((p + v * d) ^ 3 / 3 - z * (p + v * d)).re ≤</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      A + (B + 2) ^ 2 / (4 * m) - 2 * v := <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    <span class="lk">rw</span> [e1, add_re, add_re]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">have</span> : (B + 2) * v - m * v ^ 2 ≤ (B + 2) ^ 2 / (4 * m) := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>      <span class="lk">rw</span> [le_div_iff₀ (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      nlinarith [sq_nonneg (B + 2 - 2 * m * v)]</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    linarith</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> b5 : ‖p + v * d‖ ^ k ≤ M ^ k * (k.factorial * (Real.exp 1 * Real.exp v)) := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">have</span> : ‖p + v * d‖ ≤ M * (1 + v) := <span class="lk">by</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>      calc _ ≤ ‖p‖ + ‖(v : ℂ) * d‖ := norm_add_le _ _</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>        _ = ‖p‖ + v * ‖d‖ := <span class="lk">by</span> <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg hv]</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>        _ ≤ M + v * M := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>        _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    calc _ ≤ (M * (1 + v)) ^ k := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      _ = M ^ k * (1 + v) ^ k := mul_pow _ _ _</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      _ ≤ _ := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>        gcongr</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>        <span class="lk">have</span> := Real.pow_div_factorial_le_exp (1 + v) (<span class="lk">by</span> linarith) k</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>        <span class="lk">rw</span> [div_le_iff₀ (<span class="lk">by</span> positivity), Real.exp_add] at this</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>        linarith</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">rw</span> [airyIntegrand, norm_mul, norm_pow, norm_exp]</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  calc _ ≤ (M ^ k * (k.factorial * (Real.exp 1 * Real.exp v))) *</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>        Real.exp (A + (B + 2) ^ 2 / (4 * m) - 2 * v) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    _ = _ := <span class="lk">by</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>      <span class="lk">have</span> : Real.exp (A + (B + 2) ^ 2 / (4 * m) - 2 * v) =</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>          Real.exp (A + (B + 2) ^ 2 / (4 * m)) * (Real.exp (-v) * Real.exp (-v)) := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>        <span class="lk">rw</span> [← Real.exp_add, ← Real.exp_add]; congr 1; ring</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      <span class="lk">have</span> h2 : Real.exp v * Real.exp (-v) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← Real.exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      linear_combination (M ^ k * (k.factorial * Real.exp 1) *</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>        Real.exp (A + (B + 2) ^ 2 / (4 * m)) * Real.exp (-v)) * h2</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a></span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a><span class="lc">/-- The condition on a base point `p` and direction `d` for decay of the Airy integrand. -/</span></span>
+<span class="ln" id="L268"><a id="AiryAdmissible"></a><a class="no" href="#L268">268</a><span class="lk">def</span> AiryAdmissible (m : ℝ) (p d : ℂ) : Prop :=</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  ∀ v : ℝ, 0 ≤ v → v ^ 2 * (p * d ^ 2).re + v ^ 3 * (d ^ 3).re / 3 ≤ 4 / 3 - m * v ^ 2</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a><span class="lc">/-- The integral of `t ^ k * exp (t³ / 3 - z t)` in along `p + v e` and out along `p + v d`. -/</span></span>
+<span class="ln" id="L272"><a id="airyRays"></a><a class="no" href="#L272">272</a><span class="lk">noncomputable</span> <span class="lk">def</span> airyRays (k : ℕ) (z p d e : ℂ) : ℂ :=</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  ∫ v <span class="lk">in</span> Ioi (0 : ℝ), (d * airyIntegrand k z (p + v * d) - e * airyIntegrand k z (p + v * e))</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a><span class="lc">/-- The pair of rays may be moved through admissible positions. -/</span></span>
+<span class="ln" id="L276"><a id="airyRays_eq"></a><a class="no" href="#L276">276</a><span class="lk">theorem</span> airyRays_eq {k : ℕ} (hk : k = 0 ∨ k = 1) (z p₀ p₁ d₀ d₁ e₀ e₁ : ℂ) {m : ℝ} (hm : 0 &lt; m)</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    (hd : ∀ σ ∈ Icc (0 : ℝ) 1, AiryAdmissible m (p₀ + σ * (p₁ - p₀)) (d₀ + σ * (d₁ - d₀)))</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    (he : ∀ σ ∈ Icc (0 : ℝ) 1, AiryAdmissible m (p₀ + σ * (p₁ - p₀)) (e₀ + σ * (e₁ - e₀))) :</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    airyRays k z p₀ d₀ e₀ = airyRays k z p₁ d₁ e₁ := <span class="lk">by</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> haff : ∀ a b : ℂ, ∀ σ : ℝ, HasDerivAt (<span class="lk">fun</span> σ : ℝ ↦ a + σ * (b - a)) (b - a) σ := <span class="lk">by</span></span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    intro a b σ</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">have</span> hv : HasDerivAt (<span class="lk">fun</span> v : ℝ ↦ (v : ℂ)) 1 σ := ofRealCLM.hasDerivAt</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">simpa</span> using (hv.mul_const (b - a)).const_add a</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">have</span> hle : ∀ a b : ℂ, ∀ σ ∈ Icc (0 : ℝ) 1, ‖a + σ * (b - a)‖ ≤ ‖a‖ + ‖b - a‖ := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    intro a b σ hσ</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg hσ.1]</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    nlinarith [hσ.2, norm_nonneg (b - a)]</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">set</span> M := (‖p₀‖ + ‖p₁ - p₀‖) + (‖d₀‖ + ‖d₁ - d₀‖) + (‖e₀‖ + ‖e₁ - e₀‖) <span class="lk">with</span> hM</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> hM0 : 0 ≤ M := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> hMp : ∀ σ ∈ Icc (0 : ℝ) 1, ‖p₀ + σ * (p₁ - p₀)‖ ≤ M := <span class="lk">fun</span> σ hσ ↦</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    (hle _ _ σ hσ).trans (<span class="lk">by</span></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>      <span class="lk">rw</span> [hM]</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      linarith [norm_nonneg d₀, norm_nonneg (d₁ - d₀),</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        norm_nonneg e₀, norm_nonneg (e₁ - e₀)])</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> hMd : ∀ σ ∈ Icc (0 : ℝ) 1, ‖d₀ + σ * (d₁ - d₀)‖ ≤ M := <span class="lk">fun</span> σ hσ ↦</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    (hle _ _ σ hσ).trans (<span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      <span class="lk">rw</span> [hM]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>      linarith [norm_nonneg p₀, norm_nonneg (p₁ - p₀),</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>        norm_nonneg e₀, norm_nonneg (e₁ - e₀)])</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> hMe : ∀ σ ∈ Icc (0 : ℝ) 1, ‖e₀ + σ * (e₁ - e₀)‖ ≤ M := <span class="lk">fun</span> σ hσ ↦</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    (hle _ _ σ hσ).trans (<span class="lk">by</span></span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      <span class="lk">rw</span> [hM]</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      linarith [norm_nonneg p₀, norm_nonneg (p₁ - p₀),</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>        norm_nonneg d₀, norm_nonneg (d₁ - d₀)])</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  choose K hK0 hK using <span class="lk">fun</span> k ↦ exists_norm_airyIntegrand_le k ‖z‖ M m hm hM0 (norm_nonneg z)</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">obtain</span> ⟨F', hF, hFc, L, hL⟩ : ∃ F' : ℂ → ℂ, (∀ t, HasDerivAt (airyIntegrand k z) (F' t) t) ∧</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>      Continuous F' ∧ ∃ L, ∀ p d : ℂ, ‖p‖ ≤ M → ‖d‖ ≤ M → AiryAdmissible m p d → ∀ v : ℝ, 0 ≤ v →</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>        ‖airyIntegrand k z (p + v * d)‖ ≤ L * Real.exp (-v) ∧</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>        ‖F' (p + v * d)‖ ≤ L * Real.exp (-v) := <span class="lk">by</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    rcases hk <span class="lk">with</span> rfl | rfl</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    · <span class="lk">refine</span> ⟨_, hasDerivAt_airyIntegrand_zero z, <span class="lk">by</span> fun_prop, K 0 + K 2 + ‖z‖ * K 0, ?_⟩</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      intro p d hp hd h v hv</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>      <span class="lk">have</span> h0 := hK 0 z p d le_rfl hp hd v hv (h v hv)</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>      <span class="lk">have</span> h2 := hK 2 z p d le_rfl hp hd v hv (h v hv)</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>      <span class="lk">have</span> hE := Real.exp_pos (-v)</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      <span class="lk">have</span> q0 := mul_nonneg (hK0 0) hE.le</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>      <span class="lk">have</span> q2 := mul_nonneg (hK0 2) hE.le</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      <span class="lk">have</span> qz := mul_nonneg (norm_nonneg z) q0</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      <span class="lk">refine</span> ⟨<span class="lk">by</span> nlinarith, (norm_sub_le _ _).trans ?_⟩</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>      nlinarith [mul_le_mul_of_nonneg_left h0 (norm_nonneg z)]</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    · <span class="lk">refine</span> ⟨_, hasDerivAt_airyIntegrand_one z, <span class="lk">by</span> fun_prop,</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>        K 0 + K 3 + K 1 + ‖z‖ * K 1, ?_⟩</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>      intro p d hp hd h v hv</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      <span class="lk">have</span> h0 := hK 0 z p d le_rfl hp hd v hv (h v hv)</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">have</span> h1 := hK 1 z p d le_rfl hp hd v hv (h v hv)</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      <span class="lk">have</span> h3 := hK 3 z p d le_rfl hp hd v hv (h v hv)</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      <span class="lk">have</span> hE := Real.exp_pos (-v)</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      <span class="lk">have</span> q0 := mul_nonneg (hK0 0) hE.le</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      <span class="lk">have</span> q1 := mul_nonneg (hK0 1) hE.le</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      <span class="lk">have</span> q3 := mul_nonneg (hK0 3) hE.le</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      <span class="lk">have</span> qz := mul_nonneg (norm_nonneg z) q1</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      <span class="lk">refine</span> ⟨<span class="lk">by</span> nlinarith, (norm_sub_le _ _).trans ?_⟩</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>      <span class="lk">have</span> := norm_add_le (airyIntegrand 0 z (p + v * d)) (airyIntegrand 3 z (p + v * d))</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>      <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      nlinarith [mul_le_mul_of_nonneg_left h1 (norm_nonneg z)]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">have</span> := integral_twoRays_eq hF hFc (haff p₀ p₁) (haff d₀ d₁) (haff e₀ e₁) (K := L)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    (<span class="lk">fun</span> σ hσ v hv ↦ hL _ _ (hMp σ hσ) (hMd σ hσ) (hd σ hσ) v hv)</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    (<span class="lk">fun</span> σ hσ v hv ↦ hL _ _ (hMp σ hσ) (hMe σ hσ) (he σ hσ) v hv)</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">simpa</span> [airyRays] using this</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a></span>
+<span class="ln" id="L343"><a id="airyAdmissible_I"></a><a class="no" href="#L343">343</a><span class="lk">theorem</span> airyAdmissible_I {m : ℝ} {p : ℂ} (h : m ≤ p.re) : AiryAdmissible m p I := <span class="lk">by</span></span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  intro v hv</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">have</span> h2 : (p * I ^ 2).re = -p.re := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  <span class="lk">have</span> h3 : (I ^ 3).re = 0 := <span class="lk">by</span> <span class="lk">simp</span> [pow_succ]</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">rw</span> [h2, h3]</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  nlinarith [mul_le_mul_of_nonneg_left h (sq_nonneg v)]</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a></span>
+<span class="ln" id="L350"><a id="airyAdmissible_neg_I"></a><a class="no" href="#L350">350</a><span class="lk">theorem</span> airyAdmissible_neg_I {m : ℝ} {p : ℂ} (h : m ≤ p.re) : AiryAdmissible m p (-I) := <span class="lk">by</span></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  intro v hv</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> h2 : (p * (-I) ^ 2).re = -p.re := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lk">have</span> h3 : ((-I) ^ 3).re = 0 := <span class="lk">by</span> <span class="lk">simp</span> [pow_succ]</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">rw</span> [h2, h3]</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  nlinarith [mul_le_mul_of_nonneg_left h (sq_nonneg v)]</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a><span class="lc">/-! ### Identification with `Ai` -/</span></span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a><span class="lc">/-- The integral along the vertical line `re t = 1`. -/</span></span>
+<span class="ln" id="L360"><a id="airyLine"></a><a class="no" href="#L360">360</a><span class="lk">noncomputable</span> <span class="lk">def</span> airyLine (k : ℕ) (z : ℂ) : ℂ := airyRays k z 1 I (-I)</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a></span>
+<span class="ln" id="L362"><a id="exists_bound_line"></a><a class="no" href="#L362">362</a><span class="lk">private</span> <span class="lk">theorem</span> exists_bound_line (k : ℕ) (R : ℝ) (hR : 0 ≤ R) : ∃ K, 0 ≤ K ∧ ∀ z : ℂ, ‖z‖ ≤ R →</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    ∀ v : ℝ, 0 ≤ v → ‖I * airyIntegrand k z (1 + v * I) - -I * airyIntegrand k z (1 + v * -I)‖ ≤</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      K * Real.exp (-v) := <span class="lk">by</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">obtain</span> ⟨K, hK0, hK⟩ := exists_norm_airyIntegrand_le k R 1 1 one_pos zero_le_one hR</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  <span class="lk">refine</span> ⟨2 * K, <span class="lk">by</span> positivity, <span class="lk">fun</span> z hz v hv ↦ ?_⟩</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">have</span> h1 := hK z 1 I hz (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span>) v hv (airyAdmissible_I (<span class="lk">by</span> <span class="lk">simp</span>) v hv)</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">have</span> h2 := hK z 1 (-I) hz (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span>) v hv (airyAdmissible_neg_I (<span class="lk">by</span> <span class="lk">simp</span>) v hv)</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">refine</span> (norm_sub_le _ _).trans ?_</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">rw</span> [norm_mul, norm_mul, norm_neg, norm_I, one_mul, one_mul]</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  linarith</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a></span>
+<span class="ln" id="L373"><a id="integrableOn_exp_neg_Ioi"></a><a class="no" href="#L373">373</a><span class="lk">theorem</span> integrableOn_exp_neg_Ioi : IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ Real.exp (-v)) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">simpa</span> using integrableOn_rpow_mul_exp_neg_mul_rpow (p := 1) (s := 0) (b := 1)</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    (<span class="lk">by</span> norm_num) one_pos one_pos</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a></span>
+<span class="ln" id="L377"><a id="hasDerivAt_airyLine"></a><a class="no" href="#L377">377</a><span class="lk">theorem</span> hasDerivAt_airyLine (k : ℕ) (z : ℂ) : HasDerivAt (airyLine k) (-airyLine (k + 1) z) z := <span class="lk">by</span></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">obtain</span> ⟨K, -, hK⟩ := exists_bound_line k (‖z‖ + 1) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">obtain</span> ⟨K', -, hK'⟩ := exists_bound_line (k + 1) (‖z‖ + 1) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  <span class="lk">have</span> hz : ∀ w ∈ Metric.ball z 1, ‖w‖ ≤ ‖z‖ + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    intro w hw</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    <span class="lk">have</span> h1 : ‖w - z‖ &lt; 1 := <span class="lk">by</span> <span class="lk">simpa</span> [dist_eq_norm] using hw</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    <span class="lk">have</span> := norm_le_norm_add_norm_sub z w</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">rw</span> [norm_sub_rev] at this</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    linarith</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">have</span> hd : ∀ w t : ℂ, HasDerivAt (<span class="lk">fun</span> w ↦ airyIntegrand k w t) (-airyIntegrand (k + 1) w t) w := <span class="lk">by</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    intro w t</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    <span class="lk">have</span> h := (((hasDerivAt_id w).mul_const t).const_sub (t ^ 3 / 3)).cexp.const_mul (t ^ k)</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">refine</span> h.congr_deriv ?_</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    <span class="lk">simp</span> only [airyIntegrand, id, pow_succ]; ring</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  <span class="lk">have</span> h := (hasDerivAt_integral_of_dominated_loc_of_deriv_le (μ := volume.restrict (Ioi 0))</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    (F := <span class="lk">fun</span> (w : ℂ) (v : ℝ) ↦</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>      I * airyIntegrand k w (1 + v * I) - -I * airyIntegrand k w (1 + v * -I))</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    (F' := <span class="lk">fun</span> (w : ℂ) (v : ℝ) ↦</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      -(I * airyIntegrand (k + 1) w (1 + v * I) - -I * airyIntegrand (k + 1) w (1 + v * -I)))</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    (bound := <span class="lk">fun</span> v ↦ K' * Real.exp (-v)) (Metric.ball_mem_nhds z one_pos)</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    (.of_forall <span class="lk">fun</span> w ↦ (<span class="lk">by</span> fun_prop : Continuous _).aestronglyMeasurable)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    ((integrableOn_exp_neg_Ioi.const_mul K).mono' (<span class="lk">by</span> fun_prop : Continuous _).aestronglyMeasurable</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>      ((ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> v hv ↦</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>        hK z (<span class="lk">by</span> linarith) v (le_of_lt hv))))</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    (<span class="lk">by</span> fun_prop : Continuous _).aestronglyMeasurable</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    ((ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> v hv w hw ↦ <span class="lk">by</span></span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>      <span class="lk">rw</span> [norm_neg]; <span class="lk">exact</span> hK' w (hz w hw) v (le_of_lt hv)))</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    (integrableOn_exp_neg_Ioi.const_mul K')</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    (.of_forall <span class="lk">fun</span> v w _ ↦ (((hd w _).const_mul I).sub ((hd w _).const_mul (-I))).congr_deriv</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      (<span class="lk">by</span> ring))).2</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">rw</span> [integral_neg] at h</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">exact</span> h</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a></span>
+<span class="ln" id="L410"><a id="airyLine_two"></a><a class="no" href="#L410">410</a><span class="lk">theorem</span> airyLine_two (z : ℂ) : airyLine 2 z = z * airyLine 0 z := <span class="lk">by</span></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">obtain</span> ⟨K0, -, hK0⟩ := exists_bound_line 0 ‖z‖ (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">obtain</span> ⟨K2, -, hK2⟩ := exists_bound_line 2 ‖z‖ (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">obtain</span> ⟨K, hK, hKb⟩ := exists_norm_airyIntegrand_le 0 ‖z‖ 1 1 one_pos zero_le_one (norm_nonneg z)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lk">have</span> hint : ∀ k, IntegrableOn (<span class="lk">fun</span> v : ℝ ↦</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      I * airyIntegrand k z (1 + v * I) - -I * airyIntegrand k z (1 + v * -I)) (Ioi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    intro k</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    <span class="lk">obtain</span> ⟨K, -, hK⟩ := exists_bound_line k ‖z‖ (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">exact</span> (integrableOn_exp_neg_Ioi.const_mul K).mono'</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>      (<span class="lk">by</span> fun_prop : Continuous _).aestronglyMeasurable</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>      ((ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> v hv ↦ hK z le_rfl v (le_of_lt hv)))</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">have</span> hd : ∀ v : ℝ, HasDerivAt</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>      (<span class="lk">fun</span> v : ℝ ↦ airyIntegrand 0 z (1 + v * I) - airyIntegrand 0 z (1 + v * -I))</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>      ((I * airyIntegrand 2 z (1 + v * I) - -I * airyIntegrand 2 z (1 + v * -I)) -</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>        z * (I * airyIntegrand 0 z (1 + v * I) - -I * airyIntegrand 0 z (1 + v * -I))) v := <span class="lk">by</span></span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    intro v</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>    <span class="lk">have</span> hv : HasDerivAt (<span class="lk">fun</span> v : ℝ ↦ (v : ℂ)) 1 v := ofRealCLM.hasDerivAt</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">have</span> k : ∀ a : ℂ, HasDerivAt (<span class="lk">fun</span> v : ℝ ↦ airyIntegrand 0 z (1 + v * a)) _ v := <span class="lk">fun</span> a ↦</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>      (hasDerivAt_airyIntegrand_zero z _).comp_of_eq v ((hv.mul_const a).const_add 1) rfl</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    <span class="lk">exact</span> ((k I).sub (k (-I))).congr_deriv (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>  <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> v : ℝ ↦ airyIntegrand 0 z (1 + v * I) - airyIntegrand 0 z (1 + v * -I))</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>      atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    <span class="lk">have</span> h0 : Tendsto (<span class="lk">fun</span> v : ℝ ↦ 2 * K * Real.exp (-v)) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>      <span class="lk">simpa</span> using (Real.tendsto_exp_neg_atTop_nhds_zero.const_mul (2 * K))</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    <span class="lk">refine</span> squeeze_zero_norm' ?_ h0</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    filter_upwards [eventually_ge_atTop 0] <span class="lk">with</span> v hv</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    <span class="lk">have</span> h1 := hKb z 1 I le_rfl (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span>) v hv (airyAdmissible_I (<span class="lk">by</span> <span class="lk">simp</span>) v hv)</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    <span class="lk">have</span> h2 := hKb z 1 (-I) le_rfl (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span>) v hv (airyAdmissible_neg_I (<span class="lk">by</span> <span class="lk">simp</span>) v hv)</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">refine</span> (norm_sub_le _ _).trans ?_</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>    linarith</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  <span class="lk">have</span> h := integral_Ioi_of_hasDerivAt_of_tendsto' (<span class="lk">fun</span> v _ ↦ hd v)</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    ((hint 2).sub ((hint 0).const_mul z)) ht</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">rw</span> [integral_sub (hint 2) ((hint 0).const_mul z), integral_const_mul] at h</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">simp</span> only [ofReal_zero, zero_mul, add_zero, sub_self] at h</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>  <span class="lk">exact</span> sub_eq_zero.1 h</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a><span class="lc">/-! ### Values at the origin -/</span></span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a></span>
+<span class="ln" id="L448"><a id="integral_exp_neg_mul_pow_three"></a><a class="no" href="#L448">448</a><span class="lk">private</span> <span class="lk">theorem</span> integral_exp_neg_mul_pow_three {b : ℝ} (hb : 0 &lt; b) :</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), Real.exp (-b * v ^ 3) =</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      b ^ (-1 / 3 : ℝ) * (1 / 3 * Real.Gamma (1 / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>  <span class="lk">have</span> h := _root_.integral_rpow_mul_exp_neg_mul_rpow (p := 3) (q := 0) (b := b)</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>    (<span class="lk">by</span> norm_num) (<span class="lk">by</span> norm_num) hb</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>  <span class="lk">rw</span> [<span class="lk">show</span> (-(0 + 1) / 3 : ℝ) = -1 / 3 <span class="lk">by</span> norm_num,</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>    <span class="lk">show</span> ((0 + 1) / 3 : ℝ) = 1 / 3 <span class="lk">by</span> norm_num, mul_assoc] at h</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">rw</span> [← h]</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> v _ ↦ ?_</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  <span class="lk">have</span> hv : v ^ (3 : ℝ) = v ^ 3 := <span class="lk">by</span> exact_mod_cast Real.rpow_natCast v 3</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>  <span class="lk">simp</span> [hv]</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a></span>
+<span class="ln" id="L460"><a id="integral_mul_exp_neg_mul_pow_three"></a><a class="no" href="#L460">460</a><span class="lk">private</span> <span class="lk">theorem</span> integral_mul_exp_neg_mul_pow_three {b : ℝ} (hb : 0 &lt; b) :</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), v * Real.exp (-b * v ^ 3) =</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>      b ^ (-2 / 3 : ℝ) * (1 / 3 * Real.Gamma (2 / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  <span class="lk">have</span> h := _root_.integral_rpow_mul_exp_neg_mul_rpow (p := 3) (q := 1) (b := b)</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    (<span class="lk">by</span> norm_num) (<span class="lk">by</span> norm_num) hb</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>  <span class="lk">rw</span> [<span class="lk">show</span> (-(1 + 1) / 3 : ℝ) = -2 / 3 <span class="lk">by</span> norm_num,</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    <span class="lk">show</span> ((1 + 1) / 3 : ℝ) = 2 / 3 <span class="lk">by</span> norm_num, mul_assoc] at h</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>  <span class="lk">rw</span> [← h]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>  <span class="lk">refine</span> setIntegral_congr_fun measurableSet_Ioi <span class="lk">fun</span> v _ ↦ ?_</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  <span class="lk">have</span> hv : v ^ (3 : ℝ) = v ^ 3 := <span class="lk">by</span> exact_mod_cast Real.rpow_natCast v 3</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  <span class="lk">simp</span> [hv]</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a></span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a><span class="lc">/-- `c = 1 / √3`, so that `c + i` has argument `π / 3`. -/</span></span>
+<span class="ln" id="L473"><a id="c₀"></a><a class="no" href="#L473">473</a><span class="lk">private</span> <span class="lk">noncomputable</span> <span class="lk">def</span> c₀ : ℝ := Real.sqrt 3 / 3</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a></span>
+<span class="ln" id="L475"><a id="c₀_sq"></a><a class="no" href="#L475">475</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_sq : c₀ ^ 2 = 1 / 3 := <span class="lk">by</span></span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  <span class="lk">rw</span> [c₀, div_pow, Real.sq_sqrt (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a></span>
+<span class="ln" id="L478"><a id="c₀_pos"></a><a class="no" href="#L478">478</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_pos : 0 &lt; c₀ := <span class="lk">by</span> unfold c₀; positivity</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a></span>
+<span class="ln" id="L480"><a id="c₀_gt"></a><a class="no" href="#L480">480</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_gt : 3 / 8 &lt; c₀ := <span class="lk">by</span> nlinarith [c₀_sq, c₀_pos]</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a></span>
+<span class="ln" id="L482"><a id="airyLine_zero_eq"></a><a class="no" href="#L482">482</a><span class="lk">private</span> <span class="lk">theorem</span> airyLine_zero_eq {k : ℕ} (hk : k = 0 ∨ k = 1) :</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>    airyLine k 0 = airyRays k 0 0 (c₀ + I) (c₀ - I) := <span class="lk">by</span></span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>  <span class="lk">have</span> hc := c₀_sq</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>  <span class="lk">have</span> hc0 := c₀_pos</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">have</span> hc1 := c₀_gt</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>  <span class="lk">have</span> e1 : ∀ a b : ℝ, (((a : ℂ) + b * I) ^ 2).re = a ^ 2 - b ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>    intro a b; <span class="lk">simp</span> [pow_succ]</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  <span class="lk">have</span> e3 : ∀ a b : ℝ, (((a : ℂ) + b * I) ^ 3).re = a ^ 3 - 3 * a * b ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>    intro a b; <span class="lk">simp</span> [pow_succ]; ring</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>  <span class="lk">have</span> key1 : ∀ σ ∈ Icc (0 : ℝ) 1, ∀ b : ℝ, b ^ 2 = 1 →</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>      AiryAdmissible (2 / 3) 1 (((σ * c₀ : ℝ) : ℂ) + b * I) := <span class="lk">by</span></span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    intro σ hσ b hb v hv</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>    <span class="lk">rw</span> [one_mul, e1, e3, hb]</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    <span class="lk">have</span> h1 : (σ * c₀) ^ 2 ≤ 1 / 3 := <span class="lk">by</span></span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>      <span class="lk">rw</span> [mul_pow, hc]; nlinarith [hσ.1, hσ.2]</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    <span class="lk">have</span> h2 : 0 ≤ σ * c₀ := mul_nonneg hσ.1 hc0.le</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>    <span class="lk">have</span> h3 : (σ * c₀) ^ 3 - 3 * (σ * c₀) * 1 ≤ 0 := <span class="lk">by</span> nlinarith</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>    <span class="lk">have</span> h4 : v ^ 3 * ((σ * c₀) ^ 3 - 3 * (σ * c₀) * 1) ≤ 0 :=</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>      mul_nonpos_of_nonneg_of_nonpos (<span class="lk">by</span> positivity) h3</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    nlinarith [mul_le_mul_of_nonneg_left h1 (sq_nonneg v)]</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>  <span class="lk">have</span> key2 : ∀ σ ∈ Icc (0 : ℝ) 1, ∀ b : ℝ, b ^ 2 = 1 →</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>      AiryAdmissible 1 (((1 - σ : ℝ) : ℂ)) ((c₀ : ℂ) + b * I) := <span class="lk">by</span></span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>    intro σ hσ b hb v hv</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>    <span class="lk">rw</span> [re_ofReal_mul, e1, e3, hb, hc]</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>    <span class="lk">have</span> h1 : (c₀ ^ 3 - 3 * c₀ * 1) ≤ -1 := <span class="lk">by</span></span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>      <span class="lk">have</span> : c₀ ^ 3 = c₀ / 3 := <span class="lk">by</span> <span class="lk">rw</span> [pow_succ, hc]; ring</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>      <span class="lk">rw</span> [this]; linarith</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>    <span class="lk">have</span> h2 : v ^ 3 * (c₀ ^ 3 - 3 * c₀ * 1) ≤ v ^ 3 * (-1) :=</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>      mul_le_mul_of_nonneg_left h1 (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    <span class="lk">have</span> h3 : v ^ 2 * ((1 - σ) * (1 / 3 - 1)) ≤ 0 :=</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>      mul_nonpos_of_nonneg_of_nonpos (sq_nonneg v) (<span class="lk">by</span> nlinarith [hσ.2])</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>    nlinarith [mul_nonneg (sq_nonneg (v - 2)) (<span class="lk">by</span> linarith : (0 : ℝ) ≤ v + 1)]</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">have</span> s1 : airyRays k 0 1 I (-I) = airyRays k 0 1 (c₀ + I) (c₀ - I) := <span class="lk">by</span></span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>    <span class="lk">refine</span> airyRays_eq hk 0 1 1 I _ (-I) _ (m := 2 / 3) (<span class="lk">by</span> norm_num) (<span class="lk">fun</span> σ hσ ↦ ?_)</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>      (<span class="lk">fun</span> σ hσ ↦ ?_)</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>    · convert key1 σ hσ 1 (<span class="lk">by</span> norm_num) using 1 &lt;;&gt; push_cast &lt;;&gt; ring</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>    · convert key1 σ hσ (-1) (<span class="lk">by</span> norm_num) using 1 &lt;;&gt; push_cast &lt;;&gt; ring</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  <span class="lk">have</span> s2 : airyRays k 0 1 (c₀ + I) (c₀ - I) = airyRays k 0 0 (c₀ + I) (c₀ - I) := <span class="lk">by</span></span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>    <span class="lk">refine</span> airyRays_eq hk 0 1 0 _ _ _ _ (m := 1) (<span class="lk">by</span> norm_num) (<span class="lk">fun</span> σ hσ ↦ ?_)</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>      (<span class="lk">fun</span> σ hσ ↦ ?_)</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>    · convert key2 σ hσ 1 (<span class="lk">by</span> norm_num) using 1 &lt;;&gt; push_cast &lt;;&gt; ring</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    · convert key2 σ hσ (-1) (<span class="lk">by</span> norm_num) using 1 &lt;;&gt; push_cast &lt;;&gt; ring</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  <span class="lk">exact</span> s1.trans s2</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a></span>
+<span class="ln" id="L526"><a id="c₀_add_cube"></a><a class="no" href="#L526">526</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_add_cube (v : ℂ) : (v * ((c₀ : ℂ) + I)) ^ 3 / 3 = -(8 * c₀ / 9) * v ^ 3 := <span class="lk">by</span></span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>  <span class="lk">have</span> hc : (c₀ : ℂ) ^ 2 = 1 / 3 := <span class="lk">by</span></span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    <span class="lk">rw</span> [← ofReal_pow, c₀_sq]; norm_num</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>  linear_combination v ^ 3 / 3 * ((c₀ : ℂ) + 3 * I) * hc + v ^ 3 / 3 * (3 * c₀ + I) * I_sq</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a></span>
+<span class="ln" id="L531"><a id="c₀_sub_cube"></a><a class="no" href="#L531">531</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_sub_cube (v : ℂ) : (v * ((c₀ : ℂ) - I)) ^ 3 / 3 = -(8 * c₀ / 9) * v ^ 3 := <span class="lk">by</span></span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>  <span class="lk">have</span> hc : (c₀ : ℂ) ^ 2 = 1 / 3 := <span class="lk">by</span></span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>    <span class="lk">rw</span> [← ofReal_pow, c₀_sq]; norm_num</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>  linear_combination v ^ 3 / 3 * ((c₀ : ℂ) - 3 * I) * hc + v ^ 3 / 3 * (3 * c₀ - I) * I_sq</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a></span>
+<span class="ln" id="L536"><a id="airyLine_zero_zero"></a><a class="no" href="#L536">536</a><span class="lk">private</span> <span class="lk">theorem</span> airyLine_zero_zero : airyLine 0 0 =</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>    2 * I * ((8 * c₀ / 9) ^ (-1 / 3 : ℝ) * (1 / 3 * Real.Gamma (1 / 3)) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>  <span class="lk">rw</span> [airyLine_zero_eq (Or.inl rfl), airyRays,</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>    ← integral_exp_neg_mul_pow_three (<span class="lk">by</span> <span class="lk">have</span> := c₀_pos; positivity), ← integral_complex_ofReal,</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>    ← integral_const_mul]</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>  <span class="lk">refine</span> integral_congr_ae (.of_forall <span class="lk">fun</span> v ↦ ?_)</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>  <span class="lk">simp</span> only [airyIntegrand, zero_add, zero_mul, sub_zero, pow_zero, one_mul, c₀_add_cube,</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>    c₀_sub_cube]</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>  push_cast; ring</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a></span>
+<span class="ln" id="L546"><a id="airyLine_one_zero"></a><a class="no" href="#L546">546</a><span class="lk">private</span> <span class="lk">theorem</span> airyLine_one_zero : airyLine 1 0 =</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>    4 * c₀ * I * ((8 * c₀ / 9) ^ (-2 / 3 : ℝ) * (1 / 3 * Real.Gamma (2 / 3)) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>  <span class="lk">rw</span> [airyLine_zero_eq (Or.inr rfl), airyRays,</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>    ← integral_mul_exp_neg_mul_pow_three (<span class="lk">by</span> <span class="lk">have</span> := c₀_pos; positivity), ← integral_complex_ofReal,</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>    ← integral_const_mul]</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>  <span class="lk">refine</span> integral_congr_ae (.of_forall <span class="lk">fun</span> v ↦ ?_)</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>  <span class="lk">simp</span> only [airyIntegrand, zero_add, zero_mul, sub_zero, pow_one, c₀_add_cube, c₀_sub_cube]</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>  push_cast; ring</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a></span>
+<span class="ln" id="L555"><a id="c₀_rpow"></a><a class="no" href="#L555">555</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_rpow : 8 * c₀ / 9 = 8 * (3 : ℝ) ^ (-5 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>  <span class="lk">have</span> h : (3 : ℝ) ^ (-5 / 2 : ℝ) = Real.sqrt 3 * (1 / 27) := <span class="lk">by</span></span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>    <span class="lk">rw</span> [Real.sqrt_eq_rpow, <span class="lk">show</span> (1 / 27 : ℝ) = 3 ^ (-3 : ℝ) <span class="lk">by</span></span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>      <span class="lk">rw</span> [Real.rpow_neg (<span class="lk">by</span> norm_num)]; norm_num, ← Real.rpow_add (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>    norm_num</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>  <span class="lk">rw</span> [h, c₀]; ring</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a></span>
+<span class="ln" id="L562"><a id="c₀_rpow_one"></a><a class="no" href="#L562">562</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_rpow_one : (8 * c₀ / 9) ^ (-1 / 3 : ℝ) = 3 ^ (5 / 6 : ℝ) / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>  <span class="lk">rw</span> [c₀_rpow, Real.mul_rpow (<span class="lk">by</span> norm_num) (<span class="lk">by</span> positivity), ← Real.rpow_mul (<span class="lk">by</span> norm_num),</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>    <span class="lk">show</span> (8 : ℝ) = 2 ^ (3 : ℝ) <span class="lk">by</span> norm_num, ← Real.rpow_mul (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>  norm_num [Real.rpow_neg_one]; ring</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a></span>
+<span class="ln" id="L567"><a id="c₀_rpow_two"></a><a class="no" href="#L567">567</a><span class="lk">private</span> <span class="lk">theorem</span> c₀_rpow_two : (8 * c₀ / 9) ^ (-2 / 3 : ℝ) = 3 ^ (5 / 3 : ℝ) / 4 := <span class="lk">by</span></span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>  <span class="lk">rw</span> [c₀_rpow, Real.mul_rpow (<span class="lk">by</span> norm_num) (<span class="lk">by</span> positivity), ← Real.rpow_mul (<span class="lk">by</span> norm_num),</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>    <span class="lk">show</span> (8 : ℝ) = 2 ^ (3 : ℝ) <span class="lk">by</span> norm_num, ← Real.rpow_mul (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>  norm_num [Real.rpow_neg]; ring</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a></span>
+<span class="ln" id="L572"><a id="three_cpow"></a><a class="no" href="#L572">572</a><span class="lk">private</span> <span class="lk">theorem</span> three_cpow (x : ℝ) : (3 : ℂ) ^ (x : ℂ) = ((3 : ℝ) ^ x : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>  <span class="lk">rw</span> [ofReal_cpow (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a></span>
+<span class="ln" id="L575"><a id="real_Gamma_mul"></a><a class="no" href="#L575">575</a><span class="lk">private</span> <span class="lk">theorem</span> real_Gamma_mul :</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>    Real.Gamma (1 / 3) * Real.Gamma (2 / 3) = 2 * Real.pi / Real.sqrt 3 := <span class="lk">by</span></span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>  <span class="lk">have</span> h := Gamma_one_third_mul_Gamma_two_thirds</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>  <span class="lk">have</span> h1 : (Gamma (1 / 3) : ℂ) = Real.Gamma (1 / 3) := <span class="lk">by</span> <span class="lk">rw</span> [← Gamma_ofReal]; norm_num</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>  <span class="lk">have</span> h2 : (Gamma (2 / 3) : ℂ) = Real.Gamma (2 / 3) := <span class="lk">by</span> <span class="lk">rw</span> [← Gamma_ofReal]; norm_num</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>  <span class="lk">rw</span> [h1, h2] at h</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>  <span class="lk">have</span> h3 : Real.Gamma (1 / 3) * Real.Gamma (2 / 3) = Real.pi / (Real.sqrt 3 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>    exact_mod_cast h</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>  <span class="lk">rw</span> [h3]; field_simp</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a></span>
+<span class="ln" id="L585"><a id="airyLine_zero_eq_airyAi"></a><a class="no" href="#L585">585</a><span class="lk">theorem</span> airyLine_zero_eq_airyAi : airyLine 0 0 = 2 * Real.pi * I * airyAi 0 := <span class="lk">by</span></span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a>  <span class="lk">have</span> hG : (Gamma (2 / 3) : ℂ) = Real.Gamma (2 / 3) := <span class="lk">by</span> <span class="lk">rw</span> [← Gamma_ofReal]; norm_num</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>  <span class="lk">have</span> h3 : (3 : ℂ) ^ (-2 / 3 : ℂ) = ((3 : ℝ) ^ (-2 / 3 : ℝ) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>    <span class="lk">rw</span> [← three_cpow]; norm_num</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>  <span class="lk">rw</span> [airyLine_zero_zero, airyAi_zero, hG, h3, c₀_rpow_one]</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>  <span class="lk">have</span> hne : Real.Gamma (2 / 3) ≠ 0 := (Real.Gamma_pos_of_pos (<span class="lk">by</span> norm_num)).ne'</span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>  <span class="lk">have</span> hs : Real.sqrt 3 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>  <span class="lk">have</span> e : (3 : ℝ) ^ (5 / 6 : ℝ) = 3 ^ (-2 / 3 : ℝ) * (Real.sqrt 3 * 3) := <span class="lk">by</span></span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>    <span class="lk">rw</span> [Real.sqrt_eq_rpow, ← Real.rpow_add_one (<span class="lk">by</span> norm_num), ← Real.rpow_add (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>    norm_num</span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>  <span class="lk">have</span> : (3 : ℝ) ^ (5 / 6 : ℝ) / 2 * (1 / 3 * Real.Gamma (1 / 3)) =</span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>      Real.pi * (3 ^ (-2 / 3 : ℝ) * (Real.Gamma (2 / 3))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>    <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>    <span class="lk">have</span> h := real_Gamma_mul</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>    field_simp at h ⊢</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>    linear_combination h</span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>  <span class="lk">rw</span> [this]; push_cast; ring</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a></span>
+<span class="ln" id="L603"><a id="airyLine_one_eq_deriv_airyAi"></a><a class="no" href="#L603">603</a><span class="lk">theorem</span> airyLine_one_eq_deriv_airyAi : airyLine 1 0 = -(2 * Real.pi * I * deriv airyAi 0) := <span class="lk">by</span></span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>  <span class="lk">have</span> hG : (Gamma (1 / 3) : ℂ) = Real.Gamma (1 / 3) := <span class="lk">by</span> <span class="lk">rw</span> [← Gamma_ofReal]; norm_num</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>  <span class="lk">have</span> h3 : (3 : ℂ) ^ (-1 / 3 : ℂ) = ((3 : ℝ) ^ (-1 / 3 : ℝ) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>    <span class="lk">rw</span> [← three_cpow]; norm_num</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>  <span class="lk">rw</span> [airyLine_one_zero, deriv_airyAi_zero, hG, h3, c₀_rpow_two]</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>  <span class="lk">have</span> hne : Real.Gamma (1 / 3) ≠ 0 := (Real.Gamma_pos_of_pos (<span class="lk">by</span> norm_num)).ne'</span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>  <span class="lk">have</span> hs : Real.sqrt 3 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>  <span class="lk">have</span> e : (3 : ℝ) ^ (5 / 3 : ℝ) = 3 ^ (-1 / 3 : ℝ) * 9 := <span class="lk">by</span></span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>    <span class="lk">rw</span> [<span class="lk">show</span> (9 : ℝ) = 3 ^ (2 : ℝ) <span class="lk">by</span> norm_num, ← Real.rpow_add (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>    norm_num</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>  <span class="lk">have</span> hs2 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>  <span class="lk">have</span> : 2 * c₀ * ((3 : ℝ) ^ (5 / 3 : ℝ) / 4 * (1 / 3 * Real.Gamma (2 / 3))) =</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>      Real.pi * (3 ^ (-1 / 3 : ℝ) * (Real.Gamma (1 / 3))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a>    <span class="lk">rw</span> [e, c₀]</span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>    <span class="lk">have</span> h := real_Gamma_mul</span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>    field_simp at h ⊢</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>    linear_combination 18 * h</span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a>  <span class="lk">have</span> h4 : (2 : ℂ) * c₀ * (((3 : ℝ) ^ (5 / 3 : ℝ) / 4 * (1 / 3 * Real.Gamma (2 / 3)) : ℝ) : ℂ) =</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>      ((Real.pi * (3 ^ (-1 / 3 : ℝ) * (Real.Gamma (1 / 3))⁻¹) : ℝ) : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a>    <span class="lk">rw</span> [← this]; push_cast; ring</span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>  push_cast at h4 ⊢</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>  linear_combination 2 * I * h4</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a></span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a><span class="lc">/-- The integral along the vertical line is the Airy function: `airyLine 0 z = 2πi Ai z`. -/</span></span>
+<span class="ln" id="L627"><a id="airyLine_eq"></a><a class="no" href="#L627">627</a><span class="lk">theorem</span> airyLine_eq (z : ℂ) : airyLine 0 z = 2 * Real.pi * I * airyAi z ∧</span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>    airyLine 1 z = -(2 * Real.pi * I * deriv airyAi z) := <span class="lk">by</span></span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>  <span class="lk">have</span> h : ∀ z, airyLine 0 z - 2 * Real.pi * I * airyAi z = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>    <span class="lk">refine</span> eq_zero_of_airy_equation</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>      (f' := <span class="lk">fun</span> z ↦ -airyLine 1 z - 2 * Real.pi * I * deriv airyAi z)</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>      (<span class="lk">fun</span> z ↦ (hasDerivAt_airyLine 0 z).sub ((hasDerivAt_airyAi z).const_mul _)) (<span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>      ?_ ?_</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>    · <span class="lk">refine</span> ((hasDerivAt_airyLine 1 z).neg.sub</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>        ((hasDerivAt_deriv_airyAi z).const_mul _)).congr_deriv ?_</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>      <span class="lk">rw</span> [airyLine_two]; ring</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>    · <span class="lk">rw</span> [airyLine_zero_eq_airyAi]; ring</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>    · <span class="lk">simp</span> only [airyLine_one_eq_deriv_airyAi]; ring</span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>  <span class="lk">have</span> h' : airyLine 0 = <span class="lk">fun</span> z ↦ 2 * Real.pi * I * airyAi z := funext <span class="lk">fun</span> z ↦ sub_eq_zero.1 (h z)</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>  <span class="lk">refine</span> ⟨congrFun h' z, ?_⟩</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>  <span class="lk">have</span> h1 := hasDerivAt_airyLine 0 z</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>  <span class="lk">rw</span> [h'] at h1</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a>  <span class="lk">have</span> := h1.unique ((hasDerivAt_airyAi z).const_mul _)</span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a>  linear_combination -this</span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a></span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a><span class="lc">/-! ### The integral through the saddle point -/</span></span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a></span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a><span class="lc">/-- **Laplace-type representation**: for `0 &lt; re s`, `2πi Ai (s²)` and `-2πi Ai' (s²)` are integrals</span></span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a><span class="lc">along the vertical line through the saddle point `s`. -/</span></span>
+<span class="ln" id="L650"><a id="airyRays_saddle"></a><a class="no" href="#L650">650</a><span class="lk">private</span> <span class="lk">theorem</span> airyRays_saddle {k : ℕ} (hk : k = 0 ∨ k = 1) {s : ℂ} (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>    airyLine k (s ^ 2) = airyRays k (s ^ 2) s I (-I) := <span class="lk">by</span></span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>  <span class="lk">have</span> hm : 0 &lt; min 1 s.re := lt_min one_pos hs</span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>  <span class="lk">have</span> key : ∀ σ ∈ Icc (0 : ℝ) 1, min 1 s.re ≤ (1 + σ * (s - 1) : ℂ).re := <span class="lk">by</span></span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>    intro σ hσ</span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>    <span class="lk">have</span> e : (1 + σ * (s - 1) : ℂ).re = (1 - σ) * 1 + σ * s.re := <span class="lk">by</span> <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>    <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>    <span class="lk">have</span> h1 := mul_le_mul_of_nonneg_left (min_le_left 1 s.re) (sub_nonneg.2 hσ.2)</span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>    <span class="lk">have</span> h2 := mul_le_mul_of_nonneg_left (min_le_right 1 s.re) hσ.1</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>    linarith</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>  <span class="lk">refine</span> airyRays_eq hk (s ^ 2) 1 s I I (-I) (-I) hm (<span class="lk">fun</span> σ hσ ↦ ?_) (<span class="lk">fun</span> σ hσ ↦ ?_)</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a>  · <span class="lk">simpa</span> using airyAdmissible_I (key σ hσ)</span>
+<span class="ln" id="L662"><a class="no" href="#L662">662</a>  · <span class="lk">simpa</span> using airyAdmissible_neg_I (key σ hσ)</span>
+<span class="ln" id="L663"><a class="no" href="#L663">663</a></span>
+<span class="ln" id="L664"><a id="airyAi_sq"></a><a class="no" href="#L664">664</a><span class="lk">theorem</span> airyAi_sq {s : ℂ} (hs : 0 &lt; s.re) : (Real.pi : ℂ) * exp (2 / 3 * s ^ 3) * airyAi (s ^ 2) =</span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * (Real.cos (v ^ 3 / 3) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L666"><a class="no" href="#L666">666</a>  <span class="lk">have</span> h := (airyLine_eq (s ^ 2)).1</span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a>  <span class="lk">rw</span> [airyRays_saddle (Or.inl rfl) hs, airyRays] at h</span>
+<span class="ln" id="L668"><a class="no" href="#L668">668</a>  <span class="lk">have</span> h2 : ∀ v : ℝ, I * airyIntegrand 0 (s ^ 2) (s + v * I) -</span>
+<span class="ln" id="L669"><a class="no" href="#L669">669</a>      -I * airyIntegrand 0 (s ^ 2) (s + v * -I) = (2 * I * exp (-(2 / 3 * s ^ 3))) *</span>
+<span class="ln" id="L670"><a class="no" href="#L670">670</a>        (exp (-s * (v : ℂ) ^ 2) * (Real.cos (v ^ 3 / 3) : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L671"><a class="no" href="#L671">671</a>    intro v</span>
+<span class="ln" id="L672"><a class="no" href="#L672">672</a>    <span class="lk">have</span> e1 : (s + v * I) ^ 3 / 3 - s ^ 2 * (s + v * I) =</span>
+<span class="ln" id="L673"><a class="no" href="#L673">673</a>        -(2 / 3 * s ^ 3) + (-s * (v : ℂ) ^ 2 + -((v ^ 3 / 3 : ℝ) : ℂ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L674"><a class="no" href="#L674">674</a>      push_cast</span>
+<span class="ln" id="L675"><a class="no" href="#L675">675</a>      linear_combination (s * v ^ 2 + v ^ 3 * I / 3) * I_sq</span>
+<span class="ln" id="L676"><a class="no" href="#L676">676</a>    <span class="lk">have</span> e2 : (s + v * -I) ^ 3 / 3 - s ^ 2 * (s + v * -I) =</span>
+<span class="ln" id="L677"><a class="no" href="#L677">677</a>        -(2 / 3 * s ^ 3) + (-s * (v : ℂ) ^ 2 + ((v ^ 3 / 3 : ℝ) : ℂ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L678"><a class="no" href="#L678">678</a>      push_cast</span>
+<span class="ln" id="L679"><a class="no" href="#L679">679</a>      linear_combination (s * v ^ 2 - v ^ 3 * I / 3) * I_sq</span>
+<span class="ln" id="L680"><a class="no" href="#L680">680</a>    <span class="lk">simp</span> only [airyIntegrand, pow_zero, one_mul]</span>
+<span class="ln" id="L681"><a class="no" href="#L681">681</a>    <span class="lk">rw</span> [e1, e2, exp_add, exp_add, exp_add (-(2 / 3 * s ^ 3)), exp_add (-s * (v : ℂ) ^ 2),</span>
+<span class="ln" id="L682"><a class="no" href="#L682">682</a>      ofReal_cos, Complex.cos]</span>
+<span class="ln" id="L683"><a class="no" href="#L683">683</a>    ring</span>
+<span class="ln" id="L684"><a class="no" href="#L684">684</a>  <span class="lk">simp</span> only [h2] at h</span>
+<span class="ln" id="L685"><a class="no" href="#L685">685</a>  <span class="lk">rw</span> [integral_const_mul] at h</span>
+<span class="ln" id="L686"><a class="no" href="#L686">686</a>  <span class="lk">have</span> hE : exp (2 / 3 * s ^ 3) * exp (-(2 / 3 * s ^ 3)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L687"><a class="no" href="#L687">687</a>  <span class="lk">have</span> h3 : 2 * I * ((Real.pi : ℂ) * exp (2 / 3 * s ^ 3) * airyAi (s ^ 2)) =</span>
+<span class="ln" id="L688"><a class="no" href="#L688">688</a>      2 * I * ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * (Real.cos (v ^ 3 / 3) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L689"><a class="no" href="#L689">689</a>    linear_combination -exp (2 / 3 * s ^ 3) * h + 2 * I *</span>
+<span class="ln" id="L690"><a class="no" href="#L690">690</a>      (∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * (Real.cos (v ^ 3 / 3) : ℝ)) * hE</span>
+<span class="ln" id="L691"><a class="no" href="#L691">691</a>  <span class="lk">exact</span> mul_left_cancel₀ (<span class="lk">by</span> <span class="lk">simp</span>) h3</span>
+<span class="ln" id="L692"><a class="no" href="#L692">692</a></span>
+<span class="ln" id="L693"><a id="deriv_airyAi_sq"></a><a class="no" href="#L693">693</a><span class="lk">theorem</span> deriv_airyAi_sq {s : ℂ} (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L694"><a class="no" href="#L694">694</a>    -((Real.pi : ℂ) * exp (2 / 3 * s ^ 3) * deriv airyAi (s ^ 2)) =</span>
+<span class="ln" id="L695"><a class="no" href="#L695">695</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) *</span>
+<span class="ln" id="L696"><a class="no" href="#L696">696</a>      (s * (Real.cos (v ^ 3 / 3) : ℝ) + v * (Real.sin (v ^ 3 / 3) : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L697"><a class="no" href="#L697">697</a>  <span class="lk">have</span> h := (airyLine_eq (s ^ 2)).2</span>
+<span class="ln" id="L698"><a class="no" href="#L698">698</a>  <span class="lk">rw</span> [airyRays_saddle (Or.inr rfl) hs, airyRays] at h</span>
+<span class="ln" id="L699"><a class="no" href="#L699">699</a>  <span class="lk">have</span> h2 : ∀ v : ℝ, I * airyIntegrand 1 (s ^ 2) (s + v * I) -</span>
+<span class="ln" id="L700"><a class="no" href="#L700">700</a>      -I * airyIntegrand 1 (s ^ 2) (s + v * -I) = (2 * I * exp (-(2 / 3 * s ^ 3))) *</span>
+<span class="ln" id="L701"><a class="no" href="#L701">701</a>        (exp (-s * (v : ℂ) ^ 2) *</span>
+<span class="ln" id="L702"><a class="no" href="#L702">702</a>          (s * (Real.cos (v ^ 3 / 3) : ℝ) + v * (Real.sin (v ^ 3 / 3) : ℝ))) := <span class="lk">by</span></span>
+<span class="ln" id="L703"><a class="no" href="#L703">703</a>    intro v</span>
+<span class="ln" id="L704"><a class="no" href="#L704">704</a>    <span class="lk">have</span> e1 : (s + v * I) ^ 3 / 3 - s ^ 2 * (s + v * I) =</span>
+<span class="ln" id="L705"><a class="no" href="#L705">705</a>        -(2 / 3 * s ^ 3) + (-s * (v : ℂ) ^ 2 + -((v ^ 3 / 3 : ℝ) : ℂ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L706"><a class="no" href="#L706">706</a>      push_cast</span>
+<span class="ln" id="L707"><a class="no" href="#L707">707</a>      linear_combination (s * v ^ 2 + v ^ 3 * I / 3) * I_sq</span>
+<span class="ln" id="L708"><a class="no" href="#L708">708</a>    <span class="lk">have</span> e2 : (s + v * -I) ^ 3 / 3 - s ^ 2 * (s + v * -I) =</span>
+<span class="ln" id="L709"><a class="no" href="#L709">709</a>        -(2 / 3 * s ^ 3) + (-s * (v : ℂ) ^ 2 + ((v ^ 3 / 3 : ℝ) : ℂ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L710"><a class="no" href="#L710">710</a>      push_cast</span>
+<span class="ln" id="L711"><a class="no" href="#L711">711</a>      linear_combination (s * v ^ 2 - v ^ 3 * I / 3) * I_sq</span>
+<span class="ln" id="L712"><a class="no" href="#L712">712</a>    <span class="lk">simp</span> only [airyIntegrand, pow_one]</span>
+<span class="ln" id="L713"><a class="no" href="#L713">713</a>    <span class="lk">rw</span> [e1, e2, exp_add, exp_add, exp_add (-(2 / 3 * s ^ 3)), exp_add (-s * (v : ℂ) ^ 2),</span>
+<span class="ln" id="L714"><a class="no" href="#L714">714</a>      ofReal_cos, ofReal_sin, Complex.cos, Complex.sin]</span>
+<span class="ln" id="L715"><a class="no" href="#L715">715</a>    ring</span>
+<span class="ln" id="L716"><a class="no" href="#L716">716</a>  <span class="lk">simp</span> only [h2] at h</span>
+<span class="ln" id="L717"><a class="no" href="#L717">717</a>  <span class="lk">rw</span> [integral_const_mul] at h</span>
+<span class="ln" id="L718"><a class="no" href="#L718">718</a>  <span class="lk">have</span> hE : exp (2 / 3 * s ^ 3) * exp (-(2 / 3 * s ^ 3)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L719"><a class="no" href="#L719">719</a>  <span class="lk">have</span> h3 : 2 * I * -((Real.pi : ℂ) * exp (2 / 3 * s ^ 3) * deriv airyAi (s ^ 2)) =</span>
+<span class="ln" id="L720"><a class="no" href="#L720">720</a>      2 * I * ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) *</span>
+<span class="ln" id="L721"><a class="no" href="#L721">721</a>        (s * (Real.cos (v ^ 3 / 3) : ℝ) + v * (Real.sin (v ^ 3 / 3) : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L722"><a class="no" href="#L722">722</a>    linear_combination -exp (2 / 3 * s ^ 3) * h + 2 * I *</span>
+<span class="ln" id="L723"><a class="no" href="#L723">723</a>      (∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) *</span>
+<span class="ln" id="L724"><a class="no" href="#L724">724</a>        (s * (Real.cos (v ^ 3 / 3) : ℝ) + v * (Real.sin (v ^ 3 / 3) : ℝ))) * hE</span>
+<span class="ln" id="L725"><a class="no" href="#L725">725</a>  <span class="lk">exact</span> mul_left_cancel₀ (<span class="lk">by</span> <span class="lk">simp</span>) h3</span>
+<span class="ln" id="L726"><a class="no" href="#L726">726</a></span>
+<span class="ln" id="L727"><a class="no" href="#L727">727</a><span class="lc">/-! ### Asymptotics -/</span></span>
+<span class="ln" id="L728"><a class="no" href="#L728">728</a></span>
+<span class="ln" id="L729"><a id="integral_pow_mul_gaussian"></a><a class="no" href="#L729">729</a><span class="lk">theorem</span> integral_pow_mul_gaussian (n : ℕ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ b : ℝ, 0 &lt; b →</span>
+<span class="ln" id="L730"><a class="no" href="#L730">730</a>    IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ v ^ n * Real.exp (-b * v ^ 2)) (Ioi 0) ∧</span>
+<span class="ln" id="L731"><a class="no" href="#L731">731</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), v ^ n * Real.exp (-b * v ^ 2) = C * b ^ (-((n : ℝ) + 1) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L732"><a class="no" href="#L732">732</a>  <span class="lk">have</span> hn : (-1 : ℝ) &lt; n := <span class="lk">by</span> <span class="lk">have</span> : (0 : ℝ) ≤ n := n.cast_nonneg; linarith</span>
+<span class="ln" id="L733"><a class="no" href="#L733">733</a>  <span class="lk">have</span> e : ∀ b v : ℝ, v ^ (n : ℝ) * Real.exp (-b * v ^ (2 : ℝ)) =</span>
+<span class="ln" id="L734"><a class="no" href="#L734">734</a>      v ^ n * Real.exp (-b * v ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L735"><a class="no" href="#L735">735</a>    intro b v</span>
+<span class="ln" id="L736"><a class="no" href="#L736">736</a>    <span class="lk">have</span> : v ^ (2 : ℝ) = v ^ 2 := <span class="lk">by</span> exact_mod_cast Real.rpow_natCast v 2</span>
+<span class="ln" id="L737"><a class="no" href="#L737">737</a>    <span class="lk">rw</span> [this, Real.rpow_natCast]</span>
+<span class="ln" id="L738"><a class="no" href="#L738">738</a>  <span class="lk">refine</span> ⟨1 / 2 * Real.Gamma (((n : ℝ) + 1) / 2), ?_, <span class="lk">fun</span> b hb ↦ ⟨?_, ?_⟩⟩</span>
+<span class="ln" id="L739"><a class="no" href="#L739">739</a>  · <span class="lk">have</span> := Real.Gamma_pos_of_pos (s := ((n : ℝ) + 1) / 2) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L740"><a class="no" href="#L740">740</a>    positivity</span>
+<span class="ln" id="L741"><a class="no" href="#L741">741</a>  · <span class="lk">simpa</span> only [e] using integrableOn_rpow_mul_exp_neg_mul_rpow (p := 2) hn two_pos hb</span>
+<span class="ln" id="L742"><a class="no" href="#L742">742</a>  · <span class="lk">have</span> := _root_.integral_rpow_mul_exp_neg_mul_rpow (p := 2) two_pos hn hb</span>
+<span class="ln" id="L743"><a class="no" href="#L743">743</a>    <span class="lk">simp</span> only [e] at this</span>
+<span class="ln" id="L744"><a class="no" href="#L744">744</a>    <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L745"><a class="no" href="#L745">745</a></span>
+<span class="ln" id="L746"><a id="norm_exp_gaussian"></a><a class="no" href="#L746">746</a><span class="lk">private</span> <span class="lk">theorem</span> norm_exp_gaussian (s : ℂ) (v : ℝ) :</span>
+<span class="ln" id="L747"><a class="no" href="#L747">747</a>    ‖exp (-s * (v : ℂ) ^ 2)‖ = Real.exp (-s.re * v ^ 2) := norm_cexp_neg_mul_sq s v</span>
+<span class="ln" id="L748"><a class="no" href="#L748">748</a></span>
+<span class="ln" id="L749"><a id="gaussian_perturbation"></a><a class="no" href="#L749">749</a><span class="lk">theorem</span> gaussian_perturbation {n : ℕ} {C : ℝ} (hC : ∀ b : ℝ, 0 &lt; b →</span>
+<span class="ln" id="L750"><a class="no" href="#L750">750</a>    IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ v ^ n * Real.exp (-b * v ^ 2)) (Ioi 0) ∧</span>
+<span class="ln" id="L751"><a class="no" href="#L751">751</a>    ∫ v <span class="lk">in</span> Ioi (0 : ℝ), v ^ n * Real.exp (-b * v ^ 2) = C * b ^ (-((n : ℝ) + 1) / 2))</span>
+<span class="ln" id="L752"><a class="no" href="#L752">752</a>    {f : ℝ → ℝ} (hf : Continuous f) (hfb : ∀ v, 0 ≤ v → |f v| ≤ v ^ n) {s : ℂ} (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L753"><a class="no" href="#L753">753</a>    IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ exp (-s * (v : ℂ) ^ 2) * (f v : ℂ)) (Ioi 0) ∧</span>
+<span class="ln" id="L754"><a class="no" href="#L754">754</a>    ‖∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * (f v : ℂ)‖ ≤</span>
+<span class="ln" id="L755"><a class="no" href="#L755">755</a>      C * s.re ^ (-((n : ℝ) + 1) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L756"><a class="no" href="#L756">756</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := hC s.re hs</span>
+<span class="ln" id="L757"><a class="no" href="#L757">757</a>  <span class="lk">have</span> hb : ∀ᵐ v : ℝ ∂(volume.restrict (Ioi (0 : ℝ))),</span>
+<span class="ln" id="L758"><a class="no" href="#L758">758</a>      ‖exp (-s * (v : ℂ) ^ 2) * (f v : ℂ)‖ ≤ v ^ n * Real.exp (-s.re * v ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L759"><a class="no" href="#L759">759</a>    <span class="lk">refine</span> (ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> v hv ↦ ?_)</span>
+<span class="ln" id="L760"><a class="no" href="#L760">760</a>    <span class="lk">rw</span> [norm_mul, norm_exp_gaussian, norm_real, Real.norm_eq_abs, mul_comm]</span>
+<span class="ln" id="L761"><a class="no" href="#L761">761</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_right (hfb v (le_of_lt hv)) (Real.exp_pos _).le</span>
+<span class="ln" id="L762"><a class="no" href="#L762">762</a>  <span class="lk">exact</span> ⟨h1.mono' (<span class="lk">by</span> fun_prop : Continuous _).aestronglyMeasurable hb,</span>
+<span class="ln" id="L763"><a class="no" href="#L763">763</a>    (norm_integral_le_of_norm_le h1 hb).trans h2.le⟩</span>
+<span class="ln" id="L764"><a class="no" href="#L764">764</a></span>
+<span class="ln" id="L765"><a class="no" href="#L765">765</a><span class="lc">/-- The leading term `½ √(π / s)` of both integrals. -/</span></span>
+<span class="ln" id="L766"><a id="gaussian_leading"></a><a class="no" href="#L766">766</a><span class="lk">theorem</span> gaussian_leading {s : ℂ} (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L767"><a class="no" href="#L767">767</a>    IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ exp (-s * (v : ℂ) ^ 2)) (Ioi 0) ∧</span>
+<span class="ln" id="L768"><a class="no" href="#L768">768</a>    2 * s ^ (1 / 2 : ℂ) * ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) = (Real.sqrt Real.pi : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L769"><a class="no" href="#L769">769</a>  <span class="lk">refine</span> ⟨(integrable_cexp_neg_mul_sq hs).integrableOn, ?_⟩</span>
+<span class="ln" id="L770"><a class="no" href="#L770">770</a>  <span class="lk">have</span> hs0 : s ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hs</span>
+<span class="ln" id="L771"><a class="no" href="#L771">771</a>  <span class="lk">have</span> harg : s.arg ≠ Real.pi := <span class="lk">by</span></span>
+<span class="ln" id="L772"><a class="no" href="#L772">772</a>    intro h</span>
+<span class="ln" id="L773"><a class="no" href="#L773">773</a>    <span class="lk">have</span> := (Complex.arg_eq_pi_iff.1 h).1</span>
+<span class="ln" id="L774"><a class="no" href="#L774">774</a>    linarith</span>
+<span class="ln" id="L775"><a class="no" href="#L775">775</a>  <span class="lk">rw</span> [integral_gaussian_complex_Ioi hs, div_eq_mul_inv (Real.pi : ℂ) s,</span>
+<span class="ln" id="L776"><a class="no" href="#L776">776</a>    ofReal_mul_cpow Real.pi_pos.le, inv_cpow _ _ harg]</span>
+<span class="ln" id="L777"><a class="no" href="#L777">777</a>  <span class="lk">have</span> h0 : s ^ (1 / 2 : ℂ) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff, hs0]</span>
+<span class="ln" id="L778"><a class="no" href="#L778">778</a>  <span class="lk">have</span> h1 : ((Real.pi : ℝ) : ℂ) ^ (1 / 2 : ℂ) = (Real.sqrt Real.pi : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L779"><a class="no" href="#L779">779</a>    <span class="lk">rw</span> [Real.sqrt_eq_rpow, ofReal_cpow Real.pi_pos.le]; norm_num</span>
+<span class="ln" id="L780"><a class="no" href="#L780">780</a>  <span class="lk">rw</span> [h1]; field_simp</span>
+<span class="ln" id="L781"><a class="no" href="#L781">781</a></span>
+<span class="ln" id="L782"><a class="no" href="#L782">782</a><span class="lc">/-- **Leading asymptotics of `Ai`** [DLMF 9.7.5], uniformly in closed subsectors of `0 &lt; re s`,</span></span>
+<span class="ln" id="L783"><a class="no" href="#L783">783</a><span class="lc">with `z = s²`. -/</span></span>
+<span class="ln" id="L784"><a id="exists_airyAi_asymptotics"></a><a class="no" href="#L784">784</a><span class="lk">theorem</span> exists_airyAi_asymptotics : ∃ C : ℝ, ∀ s : ℂ, 0 &lt; s.re → ‖s‖ ≤ 2 * s.re →</span>
+<span class="ln" id="L785"><a class="no" href="#L785">785</a>    ‖2 * (Real.sqrt Real.pi : ℝ) * s ^ (1 / 2 : ℂ) * exp (2 / 3 * s ^ 3) * airyAi (s ^ 2) - 1‖ ≤</span>
+<span class="ln" id="L786"><a class="no" href="#L786">786</a>      C * ‖s‖ ^ (-3 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L787"><a class="no" href="#L787">787</a>  <span class="lk">obtain</span> ⟨C, hC0, hC⟩ := integral_pow_mul_gaussian 6</span>
+<span class="ln" id="L788"><a class="no" href="#L788">788</a>  <span class="lk">refine</span> ⟨2 * C * 2 ^ (7 / 2 : ℝ), <span class="lk">fun</span> s hs hs2 ↦ ?_⟩</span>
+<span class="ln" id="L789"><a class="no" href="#L789">789</a>  <span class="lk">have</span> hs0 : s ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hs</span>
+<span class="ln" id="L790"><a class="no" href="#L790">790</a>  <span class="lk">have</span> hn : 0 &lt; ‖s‖ := norm_pos_iff.2 hs0</span>
+<span class="ln" id="L791"><a class="no" href="#L791">791</a>  <span class="lk">obtain</span> ⟨i1, l1⟩ := gaussian_leading hs</span>
+<span class="ln" id="L792"><a class="no" href="#L792">792</a>  <span class="lk">obtain</span> ⟨i2, l2⟩ := gaussian_perturbation hC (f := <span class="lk">fun</span> v ↦ Real.cos (v ^ 3 / 3) - 1)</span>
+<span class="ln" id="L793"><a class="no" href="#L793">793</a>    (<span class="lk">by</span> fun_prop) (<span class="lk">fun</span> v hv ↦ <span class="lk">by</span></span>
+<span class="ln" id="L794"><a class="no" href="#L794">794</a>      <span class="lk">rw</span> [abs_le]</span>
+<span class="ln" id="L795"><a class="no" href="#L795">795</a>      <span class="lk">have</span> h1 := Real.one_sub_sq_div_two_le_cos (x := v ^ 3 / 3)</span>
+<span class="ln" id="L796"><a class="no" href="#L796">796</a>      <span class="lk">have</span> h2 := Real.cos_le_one (v ^ 3 / 3)</span>
+<span class="ln" id="L797"><a class="no" href="#L797">797</a>      <span class="lk">have</span> h3 : 0 ≤ v ^ 6 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L798"><a class="no" href="#L798">798</a>      constructor &lt;;&gt; nlinarith) hs</span>
+<span class="ln" id="L799"><a class="no" href="#L799">799</a>  <span class="lk">have</span> hsum : ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * (Real.cos (v ^ 3 / 3) : ℝ) =</span>
+<span class="ln" id="L800"><a class="no" href="#L800">800</a>      (∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2)) +</span>
+<span class="ln" id="L801"><a class="no" href="#L801">801</a>      ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * ((Real.cos (v ^ 3 / 3) - 1 : ℝ) : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L802"><a class="no" href="#L802">802</a>    <span class="lk">rw</span> [← integral_add i1 i2]</span>
+<span class="ln" id="L803"><a class="no" href="#L803">803</a>    <span class="lk">refine</span> integral_congr_ae (.of_forall <span class="lk">fun</span> v ↦ ?_)</span>
+<span class="ln" id="L804"><a class="no" href="#L804">804</a>    push_cast; ring</span>
+<span class="ln" id="L805"><a class="no" href="#L805">805</a>  <span class="lk">have</span> hpi : (Real.sqrt Real.pi : ℂ) * (Real.sqrt Real.pi : ℂ) = Real.pi := <span class="lk">by</span></span>
+<span class="ln" id="L806"><a class="no" href="#L806">806</a>    <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt Real.pi_pos.le]</span>
+<span class="ln" id="L807"><a class="no" href="#L807">807</a>  <span class="lk">have</span> hsp : (1 : ℝ) ≤ Real.sqrt Real.pi := Real.one_le_sqrt.2 (<span class="lk">by</span> linarith [Real.two_le_pi])</span>
+<span class="ln" id="L808"><a class="no" href="#L808">808</a>  <span class="lk">have</span> hsp0 : (Real.sqrt Real.pi : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L809"><a class="no" href="#L809">809</a>    <span class="lk">rw</span> [ne_eq, ofReal_eq_zero]; linarith</span>
+<span class="ln" id="L810"><a class="no" href="#L810">810</a>  <span class="lk">set</span> E := ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * ((Real.cos (v ^ 3 / 3) - 1 : ℝ) : ℂ)</span>
+<span class="ln" id="L811"><a class="no" href="#L811">811</a>  <span class="lk">have</span> key : 2 * (Real.sqrt Real.pi : ℝ) * s ^ (1 / 2 : ℂ) * exp (2 / 3 * s ^ 3) *</span>
+<span class="ln" id="L812"><a class="no" href="#L812">812</a>      airyAi (s ^ 2) - 1 = 2 * s ^ (1 / 2 : ℂ) * E / (Real.sqrt Real.pi : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L813"><a class="no" href="#L813">813</a>    <span class="lk">have</span> h := airyAi_sq hs</span>
+<span class="ln" id="L814"><a class="no" href="#L814">814</a>    <span class="lk">rw</span> [hsum] at h</span>
+<span class="ln" id="L815"><a class="no" href="#L815">815</a>    <span class="lk">rw</span> [eq_div_iff hsp0]</span>
+<span class="ln" id="L816"><a class="no" href="#L816">816</a>    linear_combination 2 * s ^ (1 / 2 : ℂ) * h + l1 +</span>
+<span class="ln" id="L817"><a class="no" href="#L817">817</a>      2 * s ^ (1 / 2 : ℂ) * exp (2 / 3 * s ^ 3) * airyAi (s ^ 2) * hpi</span>
+<span class="ln" id="L818"><a class="no" href="#L818">818</a>  <span class="lk">rw</span> [key, norm_div, norm_mul, norm_mul, norm_real, Real.norm_of_nonneg (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L819"><a class="no" href="#L819">819</a>  <span class="lk">have</span> hhalf : ‖s ^ (1 / 2 : ℂ)‖ = ‖s‖ ^ (1 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L820"><a class="no" href="#L820">820</a>    <span class="lk">rw</span> [<span class="lk">show</span> (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring, norm_cpow_real]</span>
+<span class="ln" id="L821"><a class="no" href="#L821">821</a>  <span class="lk">have</span> hre : s.re ^ (-((6 : ℕ) + 1 : ℝ) / 2) ≤ 2 ^ (7 / 2 : ℝ) * ‖s‖ ^ (-7 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L822"><a class="no" href="#L822">822</a>    <span class="lk">have</span> h1 : (‖s‖ / 2) ^ (-7 / 2 : ℝ) = 2 ^ (7 / 2 : ℝ) * ‖s‖ ^ (-7 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L823"><a class="no" href="#L823">823</a>      <span class="lk">rw</span> [Real.div_rpow hn.le (<span class="lk">by</span> norm_num), <span class="lk">show</span> (-7 / 2 : ℝ) = -(7 / 2) <span class="lk">by</span> norm_num,</span>
+<span class="ln" id="L824"><a class="no" href="#L824">824</a>        Real.rpow_neg (<span class="lk">by</span> norm_num : (0 : ℝ) ≤ 2)]</span>
+<span class="ln" id="L825"><a class="no" href="#L825">825</a>      field_simp</span>
+<span class="ln" id="L826"><a class="no" href="#L826">826</a>    <span class="lk">rw</span> [← h1]</span>
+<span class="ln" id="L827"><a class="no" href="#L827">827</a>    norm_num</span>
+<span class="ln" id="L828"><a class="no" href="#L828">828</a>    <span class="lk">exact</span> Real.rpow_le_rpow_of_nonpos (<span class="lk">by</span> positivity) (<span class="lk">by</span> linarith) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L829"><a class="no" href="#L829">829</a>  calc _ ≤ ‖(2 : ℂ)‖ * ‖s ^ (1 / 2 : ℂ)‖ * ‖E‖ := div_le_self (<span class="lk">by</span> positivity) hsp</span>
+<span class="ln" id="L830"><a class="no" href="#L830">830</a>    _ ≤ 2 * ‖s‖ ^ (1 / 2 : ℝ) * (C * (2 ^ (7 / 2 : ℝ) * ‖s‖ ^ (-7 / 2 : ℝ))) := <span class="lk">by</span></span>
+<span class="ln" id="L831"><a class="no" href="#L831">831</a>      <span class="lk">rw</span> [hhalf]</span>
+<span class="ln" id="L832"><a class="no" href="#L832">832</a>      <span class="lk">have</span> : ‖(2 : ℂ)‖ = 2 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L833"><a class="no" href="#L833">833</a>      <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L834"><a class="no" href="#L834">834</a>      gcongr</span>
+<span class="ln" id="L835"><a class="no" href="#L835">835</a>      <span class="lk">exact</span> l2.trans (mul_le_mul_of_nonneg_left hre hC0)</span>
+<span class="ln" id="L836"><a class="no" href="#L836">836</a>    _ = _ := <span class="lk">by</span></span>
+<span class="ln" id="L837"><a class="no" href="#L837">837</a>      <span class="lk">have</span> : ‖s‖ ^ (-3 : ℝ) = ‖s‖ ^ (1 / 2 : ℝ) * ‖s‖ ^ (-7 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L838"><a class="no" href="#L838">838</a>        <span class="lk">rw</span> [← Real.rpow_add hn]; norm_num</span>
+<span class="ln" id="L839"><a class="no" href="#L839">839</a>      <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L840"><a class="no" href="#L840">840</a></span>
+<span class="ln" id="L841"><a class="no" href="#L841">841</a><span class="lc">/-- **Leading asymptotics of `Ai'`** [DLMF 9.7.6], uniformly in closed subsectors of `0 &lt; re s`,</span></span>
+<span class="ln" id="L842"><a class="no" href="#L842">842</a><span class="lc">with `z = s²`. -/</span></span>
+<span class="ln" id="L843"><a id="exists_deriv_airyAi_asymptotics"></a><a class="no" href="#L843">843</a><span class="lk">theorem</span> exists_deriv_airyAi_asymptotics : ∃ C : ℝ, ∀ s : ℂ, 0 &lt; s.re → ‖s‖ ≤ 2 * s.re →</span>
+<span class="ln" id="L844"><a class="no" href="#L844">844</a>    ‖-(2 * (Real.sqrt Real.pi : ℝ) * s ^ (1 / 2 : ℂ) / s * exp (2 / 3 * s ^ 3) *</span>
+<span class="ln" id="L845"><a class="no" href="#L845">845</a>      deriv airyAi (s ^ 2)) - 1‖ ≤ C * ‖s‖ ^ (-3 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L846"><a class="no" href="#L846">846</a>  <span class="lk">obtain</span> ⟨C, hC0, hC⟩ := integral_pow_mul_gaussian 6</span>
+<span class="ln" id="L847"><a class="no" href="#L847">847</a>  <span class="lk">obtain</span> ⟨D, hD0, hD⟩ := integral_pow_mul_gaussian 4</span>
+<span class="ln" id="L848"><a class="no" href="#L848">848</a>  <span class="lk">refine</span> ⟨2 * C * 2 ^ (7 / 2 : ℝ) + 2 * D * 2 ^ (5 / 2 : ℝ), <span class="lk">fun</span> s hs hs2 ↦ ?_⟩</span>
+<span class="ln" id="L849"><a class="no" href="#L849">849</a>  <span class="lk">have</span> hs0 : s ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hs</span>
+<span class="ln" id="L850"><a class="no" href="#L850">850</a>  <span class="lk">have</span> hn : 0 &lt; ‖s‖ := norm_pos_iff.2 hs0</span>
+<span class="ln" id="L851"><a class="no" href="#L851">851</a>  <span class="lk">obtain</span> ⟨i1, l1⟩ := gaussian_leading hs</span>
+<span class="ln" id="L852"><a class="no" href="#L852">852</a>  <span class="lk">obtain</span> ⟨i2, l2⟩ := gaussian_perturbation hC (f := <span class="lk">fun</span> v ↦ Real.cos (v ^ 3 / 3) - 1)</span>
+<span class="ln" id="L853"><a class="no" href="#L853">853</a>    (<span class="lk">by</span> fun_prop) (<span class="lk">fun</span> v hv ↦ <span class="lk">by</span></span>
+<span class="ln" id="L854"><a class="no" href="#L854">854</a>      <span class="lk">rw</span> [abs_le]</span>
+<span class="ln" id="L855"><a class="no" href="#L855">855</a>      <span class="lk">have</span> h1 := Real.one_sub_sq_div_two_le_cos (x := v ^ 3 / 3)</span>
+<span class="ln" id="L856"><a class="no" href="#L856">856</a>      <span class="lk">have</span> h2 := Real.cos_le_one (v ^ 3 / 3)</span>
+<span class="ln" id="L857"><a class="no" href="#L857">857</a>      <span class="lk">have</span> h3 : 0 ≤ v ^ 6 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L858"><a class="no" href="#L858">858</a>      constructor &lt;;&gt; nlinarith) hs</span>
+<span class="ln" id="L859"><a class="no" href="#L859">859</a>  <span class="lk">obtain</span> ⟨i3, l3⟩ := gaussian_perturbation hD (f := <span class="lk">fun</span> v ↦ v * Real.sin (v ^ 3 / 3))</span>
+<span class="ln" id="L860"><a class="no" href="#L860">860</a>    (<span class="lk">by</span> fun_prop) (<span class="lk">fun</span> v hv ↦ <span class="lk">by</span></span>
+<span class="ln" id="L861"><a class="no" href="#L861">861</a>      <span class="lk">rw</span> [abs_mul, abs_of_nonneg hv]</span>
+<span class="ln" id="L862"><a class="no" href="#L862">862</a>      <span class="lk">have</span> h1 : |Real.sin (v ^ 3 / 3)| ≤ |v ^ 3 / 3| := Real.abs_sin_le_abs</span>
+<span class="ln" id="L863"><a class="no" href="#L863">863</a>      <span class="lk">rw</span> [abs_of_nonneg (<span class="lk">show</span> 0 ≤ v ^ 3 / 3 <span class="lk">by</span> positivity)] at h1</span>
+<span class="ln" id="L864"><a class="no" href="#L864">864</a>      <span class="lk">have</span> h3 : 0 ≤ v ^ 4 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L865"><a class="no" href="#L865">865</a>      nlinarith [mul_le_mul_of_nonneg_left h1 hv]) hs</span>
+<span class="ln" id="L866"><a class="no" href="#L866">866</a>  <span class="lk">have</span> hsum : ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) *</span>
+<span class="ln" id="L867"><a class="no" href="#L867">867</a>      (s * (Real.cos (v ^ 3 / 3) : ℝ) + v * (Real.sin (v ^ 3 / 3) : ℝ)) =</span>
+<span class="ln" id="L868"><a class="no" href="#L868">868</a>      s * (∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2)) +</span>
+<span class="ln" id="L869"><a class="no" href="#L869">869</a>      s * (∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * ((Real.cos (v ^ 3 / 3) - 1 : ℝ) : ℂ)) +</span>
+<span class="ln" id="L870"><a class="no" href="#L870">870</a>      ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * ((v * Real.sin (v ^ 3 / 3) : ℝ) : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L871"><a class="no" href="#L871">871</a>    <span class="lk">have</span> i12 : IntegrableOn (<span class="lk">fun</span> v : ℝ ↦ s * exp (-s * (v : ℂ) ^ 2) +</span>
+<span class="ln" id="L872"><a class="no" href="#L872">872</a>        s * (exp (-s * (v : ℂ) ^ 2) * ((Real.cos (v ^ 3 / 3) - 1 : ℝ) : ℂ))) (Ioi 0) :=</span>
+<span class="ln" id="L873"><a class="no" href="#L873">873</a>      (i1.const_mul s).add (i2.const_mul s)</span>
+<span class="ln" id="L874"><a class="no" href="#L874">874</a>    <span class="lk">rw</span> [← integral_const_mul, ← integral_const_mul, ← integral_add (i1.const_mul s)</span>
+<span class="ln" id="L875"><a class="no" href="#L875">875</a>      (i2.const_mul s), ← integral_add i12 i3]</span>
+<span class="ln" id="L876"><a class="no" href="#L876">876</a>    <span class="lk">refine</span> integral_congr_ae (.of_forall <span class="lk">fun</span> v ↦ ?_)</span>
+<span class="ln" id="L877"><a class="no" href="#L877">877</a>    push_cast; ring</span>
+<span class="ln" id="L878"><a class="no" href="#L878">878</a>  <span class="lk">have</span> hpi : (Real.sqrt Real.pi : ℂ) * (Real.sqrt Real.pi : ℂ) = Real.pi := <span class="lk">by</span></span>
+<span class="ln" id="L879"><a class="no" href="#L879">879</a>    <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt Real.pi_pos.le]</span>
+<span class="ln" id="L880"><a class="no" href="#L880">880</a>  <span class="lk">have</span> hsp : (1 : ℝ) ≤ Real.sqrt Real.pi := Real.one_le_sqrt.2 (<span class="lk">by</span> linarith [Real.two_le_pi])</span>
+<span class="ln" id="L881"><a class="no" href="#L881">881</a>  <span class="lk">have</span> hsp0 : (Real.sqrt Real.pi : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L882"><a class="no" href="#L882">882</a>    <span class="lk">rw</span> [ne_eq, ofReal_eq_zero]; linarith</span>
+<span class="ln" id="L883"><a class="no" href="#L883">883</a>  <span class="lk">set</span> E := ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * ((Real.cos (v ^ 3 / 3) - 1 : ℝ) : ℂ)</span>
+<span class="ln" id="L884"><a class="no" href="#L884">884</a>  <span class="lk">set</span> G := ∫ v <span class="lk">in</span> Ioi (0 : ℝ), exp (-s * (v : ℂ) ^ 2) * ((v * Real.sin (v ^ 3 / 3) : ℝ) : ℂ)</span>
+<span class="ln" id="L885"><a class="no" href="#L885">885</a>  <span class="lk">have</span> key : -(2 * (Real.sqrt Real.pi : ℝ) * s ^ (1 / 2 : ℂ) / s * exp (2 / 3 * s ^ 3) *</span>
+<span class="ln" id="L886"><a class="no" href="#L886">886</a>      deriv airyAi (s ^ 2)) - 1 =</span>
+<span class="ln" id="L887"><a class="no" href="#L887">887</a>      (2 * s ^ (1 / 2 : ℂ) * E + 2 * (s ^ (1 / 2 : ℂ) / s) * G) / (Real.sqrt Real.pi : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L888"><a class="no" href="#L888">888</a>    <span class="lk">have</span> h := deriv_airyAi_sq hs</span>
+<span class="ln" id="L889"><a class="no" href="#L889">889</a>    <span class="lk">rw</span> [hsum] at h</span>
+<span class="ln" id="L890"><a class="no" href="#L890">890</a>    <span class="lk">rw</span> [eq_div_iff hsp0]</span>
+<span class="ln" id="L891"><a class="no" href="#L891">891</a>    generalize exp (2 / 3 * s ^ 3) = X at h ⊢</span>
+<span class="ln" id="L892"><a class="no" href="#L892">892</a>    field_simp</span>
+<span class="ln" id="L893"><a class="no" href="#L893">893</a>    linear_combination 2 * s ^ (1 / 2 : ℂ) * h + s * l1 -</span>
+<span class="ln" id="L894"><a class="no" href="#L894">894</a>      2 * s ^ (1 / 2 : ℂ) * X * deriv airyAi (s ^ 2) * hpi</span>
+<span class="ln" id="L895"><a class="no" href="#L895">895</a>  <span class="lk">have</span> hhalf : ‖s ^ (1 / 2 : ℂ)‖ = ‖s‖ ^ (1 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L896"><a class="no" href="#L896">896</a>    <span class="lk">rw</span> [<span class="lk">show</span> (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring, norm_cpow_real]</span>
+<span class="ln" id="L897"><a class="no" href="#L897">897</a>  <span class="lk">have</span> hrpow : ∀ a : ℝ, 0 ≤ a → s.re ^ (-a) ≤ 2 ^ a * ‖s‖ ^ (-a) := <span class="lk">by</span></span>
+<span class="ln" id="L898"><a class="no" href="#L898">898</a>    intro a ha</span>
+<span class="ln" id="L899"><a class="no" href="#L899">899</a>    <span class="lk">have</span> h1 : (‖s‖ / 2) ^ (-a) = 2 ^ a * ‖s‖ ^ (-a) := <span class="lk">by</span></span>
+<span class="ln" id="L900"><a class="no" href="#L900">900</a>      <span class="lk">rw</span> [Real.div_rpow hn.le (<span class="lk">by</span> norm_num), Real.rpow_neg (<span class="lk">by</span> norm_num : (0 : ℝ) ≤ 2)]</span>
+<span class="ln" id="L901"><a class="no" href="#L901">901</a>      field_simp</span>
+<span class="ln" id="L902"><a class="no" href="#L902">902</a>    <span class="lk">rw</span> [← h1]</span>
+<span class="ln" id="L903"><a class="no" href="#L903">903</a>    <span class="lk">exact</span> Real.rpow_le_rpow_of_nonpos (<span class="lk">by</span> positivity) (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L904"><a class="no" href="#L904">904</a>  <span class="lk">have</span> hre6 := hrpow (7 / 2) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L905"><a class="no" href="#L905">905</a>  <span class="lk">have</span> hre4 := hrpow (5 / 2) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L906"><a class="no" href="#L906">906</a>  <span class="lk">rw</span> [<span class="lk">show</span> (-((6 : ℕ) + 1 : ℝ) / 2) = -(7 / 2) <span class="lk">by</span> norm_num] at l2</span>
+<span class="ln" id="L907"><a class="no" href="#L907">907</a>  <span class="lk">rw</span> [<span class="lk">show</span> (-((4 : ℕ) + 1 : ℝ) / 2) = -(5 / 2) <span class="lk">by</span> norm_num] at l3</span>
+<span class="ln" id="L908"><a class="no" href="#L908">908</a>  <span class="lk">have</span> n2 : ‖(2 : ℂ)‖ = 2 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L909"><a class="no" href="#L909">909</a>  <span class="lk">rw</span> [key, norm_div, norm_real, Real.norm_of_nonneg (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L910"><a class="no" href="#L910">910</a>  calc _ ≤ ‖2 * s ^ (1 / 2 : ℂ) * E + 2 * (s ^ (1 / 2 : ℂ) / s) * G‖ :=</span>
+<span class="ln" id="L911"><a class="no" href="#L911">911</a>        div_le_self (<span class="lk">by</span> positivity) hsp</span>
+<span class="ln" id="L912"><a class="no" href="#L912">912</a>    _ ≤ 2 * ‖s‖ ^ (1 / 2 : ℝ) * ‖E‖ + 2 * (‖s‖ ^ (1 / 2 : ℝ) / ‖s‖) * ‖G‖ := <span class="lk">by</span></span>
+<span class="ln" id="L913"><a class="no" href="#L913">913</a>      <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L914"><a class="no" href="#L914">914</a>      <span class="lk">simp</span> only [norm_mul, norm_div, hhalf, n2]</span>
+<span class="ln" id="L915"><a class="no" href="#L915">915</a>      <span class="lk">exact</span> le_rfl</span>
+<span class="ln" id="L916"><a class="no" href="#L916">916</a>    _ ≤ 2 * ‖s‖ ^ (1 / 2 : ℝ) * (C * (2 ^ (7 / 2 : ℝ) * ‖s‖ ^ (-(7 / 2) : ℝ))) +</span>
+<span class="ln" id="L917"><a class="no" href="#L917">917</a>        2 * (‖s‖ ^ (1 / 2 : ℝ) / ‖s‖) * (D * (2 ^ (5 / 2 : ℝ) * ‖s‖ ^ (-(5 / 2) : ℝ))) := <span class="lk">by</span></span>
+<span class="ln" id="L918"><a class="no" href="#L918">918</a>      gcongr</span>
+<span class="ln" id="L919"><a class="no" href="#L919">919</a>      · <span class="lk">exact</span> l2.trans (mul_le_mul_of_nonneg_left hre6 hC0)</span>
+<span class="ln" id="L920"><a class="no" href="#L920">920</a>      · <span class="lk">exact</span> l3.trans (mul_le_mul_of_nonneg_left hre4 hD0)</span>
+<span class="ln" id="L921"><a class="no" href="#L921">921</a>    _ = _ := <span class="lk">by</span></span>
+<span class="ln" id="L922"><a class="no" href="#L922">922</a>      <span class="lk">have</span> h1 : ‖s‖ ^ (-3 : ℝ) = ‖s‖ ^ (1 / 2 : ℝ) * ‖s‖ ^ (-(7 / 2) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L923"><a class="no" href="#L923">923</a>        <span class="lk">rw</span> [← Real.rpow_add hn]; norm_num</span>
+<span class="ln" id="L924"><a class="no" href="#L924">924</a>      <span class="lk">have</span> h2 : ‖s‖ ^ (-3 : ℝ) = ‖s‖ ^ (1 / 2 : ℝ) / ‖s‖ * ‖s‖ ^ (-(5 / 2) : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L925"><a class="no" href="#L925">925</a>        <span class="lk">rw</span> [← Real.rpow_sub_one hn.ne', ← Real.rpow_add hn]; norm_num</span>
+<span class="ln" id="L926"><a class="no" href="#L926">926</a>      <span class="lk">rw</span> [add_mul]</span>
+<span class="ln" id="L927"><a class="no" href="#L927">927</a>      nth_rewrite 1 [h1]</span>
+<span class="ln" id="L928"><a class="no" href="#L928">928</a>      <span class="lk">rw</span> [h2]; ring</span>
+<span class="ln" id="L929"><a class="no" href="#L929">929</a></span>
+<span class="ln" id="L930"><a class="no" href="#L930">930</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

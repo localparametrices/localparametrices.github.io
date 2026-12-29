@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/ParabolicCylinder.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/ParabolicCylinder.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/ParabolicCylinder.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.MillerClassification</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Chapter 3: the parabolic cylinder parametrix</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The problem of chapter 3 is the problem of chapter 10 with real `p = ν`, in the variable</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`ξ = ζ / √2`, after the exchange of the two rows and of the two columns. The jumps are written with</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">two independent numbers `a`, `b` which satisfy `a b = exp (2πν) - 1`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `a = conj r₀`, `b = r₀`, `2πν = log (1 + |r₀|²)` is the focusing case, `pcFocusing_existsUnique`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `a = -conj r₀`, `b = r₀`, `2πν = log (1 - |r₀|²)` is the defocusing case,</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `pcDefocusing_existsUnique`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">-/</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real ComplexConjugate</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">variable</span> {ν a b β₁₂ β₂₁ r s ζ : ℂ}</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### The model problem -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- Rays and constant jumps. The jumps are those of `Σ₄, Σ₅, Σ₁, Σ₂, Σ₃`, in this order. -/</span></span>
+<span class="ln" id="L29"><a id="pcJumpData"></a><a class="no" href="#L29">29</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcJumpData (ν a b : ℂ) : JumpData (Fin 2) (Fin 5) <span class="lk">where</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  ray k := Ray.ofAngle (millerAngle k)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  jump := ![<span class="lk">fun</span> _ ↦ !![1, -a * exp (-(2 * π * ν)); 0, 1], <span class="lk">fun</span> _ ↦ !![1, 0; b, 1],</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    <span class="lk">fun</span> _ ↦ !![1, a; 0, 1], <span class="lk">fun</span> _ ↦ !![1, 0; -b * exp (-(2 * π * ν)), 1],</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    <span class="lk">fun</span> _ ↦ !![exp (2 * π * ν), 0; 0, exp (-(2 * π * ν))]]</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a><span class="lc">/-- `ζ ^ (iν σ₃) exp (i ζ² σ₃ / 4)`. -/</span></span>
+<span class="ln" id="L36"><a id="pcRight"></a><a class="no" href="#L36">36</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcRight (ν ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  !![ζ ^ (I * ν) * exp (I * ζ ^ 2 / 4), 0; 0, ζ ^ (-(I * ν)) * exp (-(I * ζ ^ 2 / 4))]</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lc">/-- The coefficient `Ψ₁`. -/</span></span>
+<span class="ln" id="L40"><a id="pcPsiOne"></a><a class="no" href="#L40">40</a><span class="lk">def</span> pcPsiOne (β₁₂ β₂₁ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![0, I * β₁₂; -(I * β₂₁), 0]</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a><span class="lc">/-- The coefficient `Ψ₂`. -/</span></span>
+<span class="ln" id="L43"><a id="pcPsiTwo"></a><a class="no" href="#L43">43</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcPsiTwo (ν : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  !![ν * (I * ν - 1) / 2, 0; 0, ν * (-(I * ν) - 1) / 2]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a><span class="lc">/-- **The model problem**, with the prescribed term `Ψ₁ / ζ` and error `O(ζ⁻²)`. -/</span></span>
+<span class="ln" id="L47"><a id="pcRHP"></a><a class="no" href="#L47">47</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcRHP (ν a b β₁₂ β₂₁ : ℂ) : ModelRHP (Fin 2) (Fin 5) <span class="lk">where</span></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  toJumpData := pcJumpData ν a b</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  localBehavior Ψ := Ψ =O[𝓝[(pcJumpData ν a b).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  leftFactor _ := 1</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  rightFactor := pcRight ν</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  expansion ζ := 1 + ζ⁻¹ • pcPsiOne β₁₂ β₂₁</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  decay := 2</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a id="det_pcRight"></a><a class="no" href="#L55">55</a><span class="lk">theorem</span> det_pcRight (h : ζ ≠ 0) : (pcRight ν ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">rw</span> [pcRight, Matrix.det_fin_two_of]</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  <span class="lk">have</span> h1 : ζ ^ (I * ν) * ζ ^ (-(I * ν)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_add _ _ h]; <span class="lk">simp</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">have</span> h2 : exp (I * ζ ^ 2 / 4) * exp (-(I * ζ ^ 2 / 4)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  linear_combination exp (I * ζ ^ 2 / 4) * exp (-(I * ζ ^ 2 / 4)) * h1 + h2</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a id="pcRight_inv"></a><a class="no" href="#L61">61</a><span class="lk">theorem</span> pcRight_inv (h : ζ ≠ 0) : (pcRight ν ζ)⁻¹ =</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    !![ζ ^ (-(I * ν)) * exp (-(I * ζ ^ 2 / 4)), 0; 0, ζ ^ (I * ν) * exp (I * ζ ^ 2 / 4)] := <span class="lk">by</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">rw</span> [inv_eq_of_det_one (det_pcRight h), pcRight]; <span class="lk">simp</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a></span>
+<span class="ln" id="L65"><a id="pcRHP_admissible"></a><a class="no" href="#L65">65</a><span class="lk">theorem</span> pcRHP_admissible (ν a b β₁₂ β₂₁ : ℂ) : (pcRHP ν a b β₁₂ β₂₁).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> hl : (pcRHP ν a b β₁₂ β₂₁).atInfinity ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">refine</span> .of_bounded (<span class="lk">fun</span> _ ↦ rfl) millerAngle_isSectorAngles.disjoint (<span class="lk">fun</span> _ h ↦ h) (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    (<span class="lk">fun</span> j z _ ↦ ?_) ?_ ?_ two_pos</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  · change ((pcJumpData ν a b).jump j z).det = 1</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [pcJumpData, Matrix.det_fin_two, ← exp_add]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  · filter_upwards [(eventually_ne_cobounded (0 : ℂ)).filter_mono hl] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    <span class="lk">exact</span> det_pcRight hz</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  · <span class="lk">have</span> h : Tendsto (<span class="lk">fun</span> z : ℂ ↦ 1 + z⁻¹ • pcPsiOne β₁₂ β₂₁) (cobounded ℂ)</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>        (𝓝 (1 + (0 : ℂ) • pcPsiOne β₁₂ β₂₁)) :=</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      tendsto_const_nhds.add (tendsto_inv₀_cobounded.smul_const _)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">rw</span> [zero_smul, add_zero] at h</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    <span class="lk">exact</span> h.mono_left hl</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lc">/-! ### The explicit solution -/</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a><span class="lc">/-- The entire matrix on the sheets `γ₁`, `γ₂`. -/</span></span>
+<span class="ln" id="L82"><a id="pcMat"></a><a class="no" href="#L82">82</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcMat (ν β₁₂ β₂₁ : ℂ) (γ₁ γ₂ : ℝ) (ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  !![exp (ν * γ₂) * whittakerD (I * ν) (exp (γ₂ * I) * ζ),</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    I * β₁₂ * exp (γ₁ * I) * exp (-(ν * γ₁)) * whittakerD (-(I * ν) - 1) (exp (γ₁ * I) * ζ);</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    -(I * β₂₁) * exp (γ₂ * I) * exp (ν * γ₂) * whittakerD (I * ν - 1) (exp (γ₂ * I) * ζ),</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    exp (-(ν * γ₁)) * whittakerD (-(I * ν)) (exp (γ₁ * I) * ζ)]</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a><span class="lc">/-- **The explicit solution**, sector by sector. -/</span></span>
+<span class="ln" id="L89"><a id="pcPsi"></a><a class="no" href="#L89">89</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcPsi (ν β₁₂ β₂₁ ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  onSheets (pcMat ν β₁₂ β₂₁) ζ</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a><span class="lc">/-- The printed formula in the sector `-π/4 &lt; arg ζ &lt; π/4`. -/</span></span>
+<span class="ln" id="L93"><a id="pcPsi_sector_one"></a><a class="no" href="#L93">93</a><span class="lk">theorem</span> pcPsi_sector_one (h : arg ζ ∈ Ioo (-(π / 4)) (π / 4)) : pcPsi ν β₁₂ β₂₁ ζ =</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    exp (-(π * ν / 4)) • !![whittakerD (I * ν) (exp (-(π / 4 * I)) * ζ),</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>      exp (3 * π / 4 * I) * β₁₂ * whittakerD (-(I * ν) - 1) (exp (π / 4 * I) * ζ);</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>      exp (-(3 * π / 4 * I)) * β₂₁ * whittakerD (I * ν - 1) (exp (-(π / 4 * I)) * ζ),</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      whittakerD (-(I * ν)) (exp (π / 4 * I) * ζ)] := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> e1 : exp (3 * π / 4 * I) = I * exp (π / 4 * I) := (exp_coeff 0).1</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> e2 : exp (-(3 * π / 4 * I)) = -I * exp (-(π / 4 * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    <span class="lk">rw</span> [exp_neg, e1, mul_inv, inv_I, exp_neg]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">rw</span> [pcPsi, onSheets, ite_eq_right (<span class="lk">by</span> linarith [h.1]), ite_eq_right (<span class="lk">by</span> linarith [h.1]),</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    ite_eq_left h.2, pcMat, e1, e2]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> a1 : ((π / 4 : ℝ) : ℂ) * I = π / 4 * I := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">have</span> a2 : ((-(π / 4) : ℝ) : ℂ) * I = -(π / 4 * I) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> a3 : -(ν * ((π / 4 : ℝ) : ℂ)) = -(π * ν / 4) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> a4 : ν * ((-(π / 4) : ℝ) : ℂ) = -(π * ν / 4) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">rw</span> [a1, a2, a3, a4]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  ext i j</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a id="sqrt_two_ne_zero&#x27;"></a><a class="no" href="#L112">112</a><span class="lk">theorem</span> sqrt_two_ne_zero' : (√2 : ℂ) ≠ 0 := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">have</span> := sqrt_two_mul_self'</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">rw</span> [h] at this</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  norm_num at this</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lc">/-- The relation with chapter 10, for the entire matrices. -/</span></span>
+<span class="ln" id="L118"><a id="pcMat_eq"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> pcMat_eq {γ₁ γ₂ : ℝ} (h₁ : exp (γ₁ * I) ^ 2 = I) (h₂ : exp (γ₂ * I) ^ 2 = -I)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    (ν r s ζ : ℂ) : pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) γ₁ γ₂ ζ =</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>      !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] * millerQ ν r s γ₁ γ₂ (ζ / √2) *</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>        !![0, 1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">obtain</span> ⟨d1, d2, d3⟩ := two_cpow_facts ν</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (I * ν / 2) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hz : ∀ γ : ℝ, (√2 : ℂ) * (exp (γ * I) * (ζ / √2)) = exp (γ * I) * ζ := <span class="lk">fun</span> γ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    field_simp</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> e1 : exp (γ₁ * (I * ν) * I) = exp (-(ν * γ₁)) := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    congr 1; linear_combination γ₁ * ν * I_sq</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> e2 : exp (γ₂ * -(I * ν) * I) = exp (ν * γ₂) := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    congr 1; linear_combination -(γ₂ * ν) * I_sq</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">rw</span> [millerQ_eq_parabolicU h₁ h₂, hz, hz, e1, e2, d1, d2, d3]</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">simp</span> only [pcMat, whittakerD]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">rw</span> [<span class="lk">show</span> -1 / 2 - I * ν = 1 / 2 - I * ν - 1 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">show</span> -1 / 2 - (-(I * ν) - 1) = 1 - (1 / 2 - I * ν) <span class="lk">by</span> ring,</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">show</span> -1 / 2 - (I * ν - 1) = 1 / 2 - I * ν <span class="lk">by</span> ring,</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">show</span> -1 / 2 - -(I * ν) = -(1 / 2 - I * ν) <span class="lk">by</span> ring]</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  generalize (2 : ℂ) ^ (I * ν / 2) = T at hT ⊢</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  generalize parabolicU (1 / 2 - I * ν - 1) _ = A</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  generalize parabolicU (1 - (1 / 2 - I * ν)) _ = B</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  generalize parabolicU (1 / 2 - I * ν) _ = C</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  generalize parabolicU (-(1 / 2 - I * ν)) _ = D</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  generalize exp (γ₁ * I) = u</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  generalize exp (γ₂ * I) = v</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  generalize exp (-(ν * γ₁)) = f</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  generalize exp (ν * γ₂) = g</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">simp</span> only [Matrix.mul_fin_two, zero_mul, mul_zero, zero_add, add_zero, mul_one]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_ &lt;;&gt; field_simp</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  · linear_combination -(s * u * f * B) * h22</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  · linear_combination r * v * g * C * h22</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a></span>
+<span class="ln" id="L152"><a id="arg_div_sqrt_two"></a><a class="no" href="#L152">152</a><span class="lk">theorem</span> arg_div_sqrt_two (ζ : ℂ) : arg (ζ / √2) = arg ζ := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">rw</span> [div_eq_mul_inv, mul_comm, ← ofReal_inv, arg_ofReal_mul (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a><span class="lc">/-- The relation with chapter 10. -/</span></span>
+<span class="ln" id="L156"><a id="pcPsi_eq"></a><a class="no" href="#L156">156</a><span class="lk">theorem</span> pcPsi_eq (ν r s ζ : ℂ) :</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    pcPsi ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) ζ =</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] * (millerP ν r s (ζ / √2) *</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>        !![exp (-(I * ζ ^ 2 / 4)), 0; 0, exp (I * ζ ^ 2 / 4)]) * !![0, 1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">have</span> hz : I * (ζ / √2) ^ 2 / 2 = I * ζ ^ 2 / 4 := <span class="lk">by</span></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    field_simp</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    linear_combination -2 * ζ ^ 2 * sqrt_two_mul_self'</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">have</span> key : ∀ k : Fin 5, pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>      (millerSheet k).1 (millerSheet k).2 ζ = !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] *</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>        (millerMat ν r s (millerSheet k).1 (millerSheet k).2 (ζ / √2) *</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>          !![exp (-(I * ζ ^ 2 / 4)), 0; 0, exp (I * ζ ^ 2 / 4)]) * !![0, 1; 1, 0] := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">rw</span> [pcMat_eq (millerSheet_sq k).1 (millerSheet_sq k).2, millerQ, hz]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">simp</span> only [pcPsi, millerP, onSheets, arg_div_sqrt_two]</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  split_ifs</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  exacts [key 0, key 1, key 2, key 3, key 4]</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a></span>
+<span class="ln" id="L173"><a id="pcMat_jump"></a><a class="no" href="#L173">173</a><span class="lk">theorem</span> pcMat_jump (h : MillerCoeff ν a b r s) (z : ℂ) :</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">let</span> M := <span class="lk">fun</span> k ↦ pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      (millerSheet k).1 (millerSheet k).2 z</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    (∀ j : Fin 4, M j.succ = M j.castSucc * (pcJumpData ν a b).jump j.castSucc z) ∧</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      M 0 = M 4 * (pcJumpData ν a b).jump 4 z := <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  intro M</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := millerMat_jump h (z / √2)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">have</span> hM : ∀ k, M k = !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] *</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      (millerMat ν r s (millerSheet k).1 (millerSheet k).2 (z / √2) *</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>        !![exp (-(I * (z / √2) ^ 2 / 2)), 0; 0, exp (I * (z / √2) ^ 2 / 2)]) * !![0, 1; 1, 0] :=</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">fun</span> k ↦ pcMat_eq (millerSheet_sq k).1 (millerSheet_sq k).2 _ _ _ _</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">have</span> key : ∀ j, (millerJumpData ν a b).jump j (z / √2) *</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      !![exp (-(I * (z / √2) ^ 2 / 2)), 0; 0, exp (I * (z / √2) ^ 2 / 2)] * !![0, 1; 1, 0] =</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      !![exp (-(I * (z / √2) ^ 2 / 2)), 0; 0, exp (I * (z / √2) ^ 2 / 2)] * !![0, 1; 1, 0] *</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>        (pcJumpData ν a b).jump j z := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    intro j</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    generalize z / √2 = w</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">have</span> e1 : exp (I * w ^ 2) = exp (I * w ^ 2 / 2) * exp (I * w ^ 2 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      <span class="lk">rw</span> [← exp_add]; ring_nf</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">have</span> e2 : exp (-(I * w ^ 2)) = exp (-(I * w ^ 2 / 2)) * exp (-(I * w ^ 2 / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      <span class="lk">rw</span> [← exp_add]; ring_nf</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">have</span> e3 : exp (I * w ^ 2 / 2) * exp (-(I * w ^ 2 / 2)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    fin_cases j</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    all_goals</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      <span class="lk">simp</span> only [millerJumpData, pcJumpData, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk,</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>        Matrix.cons_val, Matrix.mul_fin_two, e1, e2]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      generalize exp (I * w ^ 2 / 2) = E at e3 ⊢</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      generalize exp (-(I * w ^ 2 / 2)) = F at e3 ⊢</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      <span class="lk">simp</span> only [zero_mul, mul_zero, zero_add, add_zero, mul_one, one_mul]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    all_goals try ring1</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    · linear_combination -a * exp (-(2 * π * ν)) * E * e3</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    · linear_combination b * F * e3</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    · linear_combination a * E * e3</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    · linear_combination -b * exp (-(2 * π * ν)) * F * e3</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  constructor</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  · intro j</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">simp</span> only [hM, h1, Matrix.mul_assoc] at key ⊢</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    <span class="lk">rw</span> [key]</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  · <span class="lk">simp</span> only [hM, h2, Matrix.mul_assoc] at key ⊢</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    <span class="lk">rw</span> [key]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a></span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a><span class="lc">/-! ### Behaviour at infinity -/</span></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a><span class="lc">/-- The normalized solution in terms of the one of chapter 10. -/</span></span>
+<span class="ln" id="L218"><a id="pcPsi_mul_inv"></a><a class="no" href="#L218">218</a><span class="lk">theorem</span> pcPsi_mul_inv (ν r s : ℂ) (h0 : ζ ≠ 0) :</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    pcPsi ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) ζ * (pcRight ν ζ)⁻¹ =</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>      !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] *</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>        (millerP ν r s (ζ / √2) * (millerRight ν (ζ / √2))⁻¹) *</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>          !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] := <span class="lk">by</span></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> hs : (0 : ℝ) &lt; √2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> hp : ∀ c : ℂ, ζ ^ c = 2 ^ (c / 2) * (ζ / √2) ^ c := <span class="lk">fun</span> c ↦ <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">have</span> e1 : ζ = ((√2 : ℝ) : ℂ) * (ζ / √2) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">have</span> e2 : ((√2 : ℝ) : ℂ) ^ c = 2 ^ (c / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>      <span class="lk">rw</span> [cpow_def_of_ne_zero h2, cpow_def_of_ne_zero two_ne_zero, ← ofReal_log hs.le,</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>        Real.log_sqrt (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>      congr 1</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>      push_cast</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>      <span class="lk">rw</span> [ofReal_log (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      push_cast</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>      ring</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    conv_lhs =&gt; <span class="lk">rw</span> [e1]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    <span class="lk">rw</span> [ofReal_mul_cpow hs.le, e2]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">have</span> e3 : exp (I * ζ ^ 2 / 4) * exp (-(I * ζ ^ 2 / 4)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">rw</span> [pcPsi_eq, pcRight_inv h0, millerRight_inv (div_ne_zero h0 h2), hp, hp, neg_div]</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">rw</span> [Matrix.eta_fin_two (millerP ν r s (ζ / √2))]</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">simp</span> only [Matrix.mul_fin_two, zero_mul, mul_zero, zero_add, add_zero, mul_one]</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  · linear_combination (2 ^ (I * ν / 2) * millerP ν r s (ζ / √2) 1 1 * 2 ^ (-(I * ν / 2)) *</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      (ζ / √2) ^ (-(I * ν))) * e3</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  · linear_combination (2 ^ (I * ν / 2) * millerP ν r s (ζ / √2) 1 0 * 2 ^ (I * ν / 2) *</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      (ζ / √2) ^ (I * ν)) * e3</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  · linear_combination (2 ^ (-(I * ν / 2)) * millerP ν r s (ζ / √2) 0 1 * 2 ^ (-(I * ν / 2)) *</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      (ζ / √2) ^ (-(I * ν))) * e3</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  · linear_combination (2 ^ (-(I * ν / 2)) * millerP ν r s (ζ / √2) 0 0 * 2 ^ (I * ν / 2) *</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      (ζ / √2) ^ (I * ν)) * e3</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a></span>
+<span class="ln" id="L251"><a id="tendsto_div_sqrt_two"></a><a class="no" href="#L251">251</a><span class="lk">theorem</span> tendsto_div_sqrt_two (ν a b : ℂ) : Tendsto (<span class="lk">fun</span> ζ : ℂ ↦ ζ / √2)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    (cobounded ℂ ⊓ 𝓟 (pcJumpData ν a b).contourᶜ)</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    (cobounded ℂ ⊓ 𝓟 (millerJumpData ν a b).contourᶜ) := <span class="lk">by</span></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">refine</span> tendsto_inf.2 ⟨?_, tendsto_principal.2 ?_⟩</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  · <span class="lk">refine</span> Tendsto.mono_left ?_ inf_le_left</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">simp</span> only [div_eq_mul_inv]</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">exact</span> tendsto_mul_right_cobounded (inv_ne_zero h2)</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  · filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">obtain</span> ⟨h0, h1⟩ := (millerAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)).1 hz</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">exact</span> (millerAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)).2</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      ⟨div_ne_zero h0 h2, <span class="lk">by</span> <span class="lk">simpa</span> only [arg_div_sqrt_two] using h1⟩</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>set_option linter.flexible false <span class="lk">in</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a><span class="lc">/-- **The expansion at infinity** with `Ψ₁` and `Ψ₂`. -/</span></span>
+<span class="ln" id="L266"><a id="pcPsi_isBigO"></a><a class="no" href="#L266">266</a><span class="lk">theorem</span> pcPsi_isBigO (ν a b r s : ℂ) :</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    (<span class="lk">fun</span> ζ ↦ pcPsi ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) ζ * (pcRight ν ζ)⁻¹ -</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      (1 + ζ⁻¹ • pcPsiOne (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) +</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>        (ζ ^ 2)⁻¹ • pcPsiTwo ν))</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>      =O[cobounded ℂ ⊓ 𝓟 (pcJumpData ν a b).contourᶜ] <span class="lk">fun</span> ζ ↦ ‖ζ‖ ^ (-3 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">set</span> l := cobounded ℂ ⊓ 𝓟 (pcJumpData ν a b).contourᶜ <span class="lk">with</span> hl</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">have</span> hl' : l ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">set</span> R : ℂ → Matrix (Fin 2) (Fin 2) ℂ := <span class="lk">fun</span> ζ ↦ millerP ν r s (ζ / √2) *</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    (millerRight ν (ζ / √2))⁻¹ - millerExpansion ν r s (ζ / √2) <span class="lk">with</span> hR</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> h1 : R =O[l] <span class="lk">fun</span> ζ ↦ ‖ζ‖ ^ (-3 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">refine</span> ((millerP_isBigO (τp := a) (τm := b) ν r s).comp_tendsto</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      (tendsto_div_sqrt_two ν a b)).trans ?_</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    <span class="lk">refine</span> IsBigO.trans ?_ (isLittleO_norm_rpow (a := -4) (b := -3) (<span class="lk">by</span> norm_num) hl').isBigO</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    <span class="lk">refine</span> IsBigO.of_bound (‖(√2 : ℂ)‖ ^ (4 : ℝ)) (.of_forall <span class="lk">fun</span> z ↦ le_of_eq ?_)</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">simp</span> only [Function.comp, norm_div]</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">rw</span> [Real.div_rpow (norm_nonneg _) (norm_nonneg _), norm_div,</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>      Real.rpow_neg (norm_nonneg (√2 : ℂ)), norm_inv, div_inv_eq_mul,</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      Real.norm_of_nonneg (<span class="lk">by</span> positivity : 0 ≤ ‖(√2 : ℂ)‖ ^ (4 : ℝ)), mul_comm]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> h3 : ∀ c : ℂ, (<span class="lk">fun</span> ζ : ℂ ↦ c * (ζ ^ 3)⁻¹) =O[l] <span class="lk">fun</span> ζ ↦ ‖ζ‖ ^ (-3 : ℝ) := <span class="lk">fun</span> c ↦ <span class="lk">by</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">refine</span> IsBigO.of_bound ‖c‖ (.of_forall <span class="lk">fun</span> z ↦ le_of_eq ?_)</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">rw</span> [norm_mul, norm_inv, norm_pow, Real.rpow_neg (norm_nonneg _), Real.rpow_ofNat, norm_inv,</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>      norm_pow, norm_norm]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">obtain</span> ⟨d1, d2, d3⟩ := two_cpow_facts ν</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (I * ν / 2) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">have</span> hne : ∀ᶠ z <span class="lk">in</span> l, z ≠ 0 := (eventually_ne_cobounded (0 : ℂ)).filter_mono hl'</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">have</span> hRz : ∀ z i j, R z i j = (millerP ν r s (z / √2) * (millerRight ν (z / √2))⁻¹) i j -</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      millerExpansion ν r s (z / √2) i j := <span class="lk">fun</span> _ _ _ ↦ rfl</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> hR' := <span class="lk">fun</span> i j ↦ isBigO_entry h1 i j</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">have</span> e2 : ∀ z : ℂ, ((z / √2) ^ 2)⁻¹ = 2 * (z ^ 2)⁻¹ := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    <span class="lk">rw</span> [div_pow, pow_two (√2 : ℂ), h22, inv_div]; ring</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> e3 : ∀ z : ℂ, ((z / √2) ^ 3)⁻¹ = 2 * √2 * (z ^ 3)⁻¹ := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">rw</span> [div_pow, pow_succ (√2 : ℂ), pow_two, h22, inv_div]; ring</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">refine</span> (hR' 1 1).congr' ?_ .rfl</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    <span class="lk">rw</span> [Matrix.sub_apply, pcPsi_mul_inv ν r s hz, hRz]</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    generalize millerP ν r s (z / √2) * (millerRight ν (z / √2))⁻¹ = W</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    <span class="lk">rw</span> [Matrix.eta_fin_two W]</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    <span class="lk">simp</span> [Matrix.mul_apply, millerExpansion, pcPsiOne, pcPsiTwo, e2, d2]</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    field_simp</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    ring</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">refine</span> (((hR' 1 0).const_mul_left (2 ^ (I * ν))).add</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      (h3 (-(2 ^ (I * ν) * s * (1 + I * ν) * (2 + I * ν) / 8 * (2 * √2))))).congr' ?_ .rfl</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    <span class="lk">rw</span> [Matrix.sub_apply, pcPsi_mul_inv ν r s hz, hRz]</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    generalize millerP ν r s (z / √2) * (millerRight ν (z / √2))⁻¹ = W</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">rw</span> [Matrix.eta_fin_two W]</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">simp</span> [Matrix.mul_apply, millerExpansion, pcPsiOne, pcPsiTwo, e2, e3, d1, d2]</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    field_simp</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    linear_combination -(8 * s * I * z ^ 2) * h22</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">refine</span> (((hR' 0 1).const_mul_left (2 ^ (-(I * ν)))).add</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>      (h3 (-(2 ^ (-(I * ν)) * r * (1 - I * ν) * (2 - I * ν) / 8 * (2 * √2))))).congr' ?_ .rfl</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    <span class="lk">rw</span> [Matrix.sub_apply, pcPsi_mul_inv ν r s hz, hRz]</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    generalize millerP ν r s (z / √2) * (millerRight ν (z / √2))⁻¹ = W</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    <span class="lk">rw</span> [Matrix.eta_fin_two W]</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    <span class="lk">simp</span> [Matrix.mul_apply, millerExpansion, pcPsiOne, pcPsiTwo, e2, e3, d2, d3]</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    field_simp</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    linear_combination (8 * r * I * z ^ 2) * h22</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">refine</span> (hR' 0 0).congr' ?_ .rfl</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    filter_upwards [hne] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    <span class="lk">rw</span> [Matrix.sub_apply, pcPsi_mul_inv ν r s hz, hRz]</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    generalize millerP ν r s (z / √2) * (millerRight ν (z / √2))⁻¹ = W</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    <span class="lk">rw</span> [Matrix.eta_fin_two W]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>    <span class="lk">simp</span> [Matrix.mul_apply, millerExpansion, pcPsiOne, pcPsiTwo, e2, d2]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    field_simp</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    ring</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a></span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a><span class="lc">/-! ### Existence and uniqueness -/</span></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a></span>
+<span class="ln" id="L343"><a id="hasDerivAt_pcMat"></a><a class="no" href="#L343">343</a><span class="lk">theorem</span> hasDerivAt_pcMat {γ₁ γ₂ : ℝ} (h₁ : exp (γ₁ * I) ^ 2 = I) (h₂ : exp (γ₂ * I) ^ 2 = -I)</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    (hrs : r * s = -2 * ν) (ζ : ℂ) :</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    HasDerivAt (pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) γ₁ γ₂)</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>      (!![I * ζ / 2, 2 ^ (I * ν) * s / √2; 2 ^ (-(I * ν)) * r / √2, -(I * ζ / 2)] *</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>        pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) γ₁ γ₂ ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">obtain</span> ⟨d1, d2, d3⟩ := two_cpow_facts ν</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (I * ν / 2) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> e : pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2) γ₁ γ₂ = <span class="lk">fun</span> ζ ↦</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>      !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0] * millerQ ν r s γ₁ γ₂ (ζ / √2) *</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>        !![0, 1; 1, 0] := funext <span class="lk">fun</span> ζ ↦ pcMat_eq h₁ h₂ ν r s ζ</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  <span class="lk">have</span> h3 : HasDerivAt (<span class="lk">fun</span> ζ : ℂ ↦ ζ / √2) (1 / √2) ζ := (hasDerivAt_id ζ).div_const _</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">have</span> h4 := (hasDerivAt_millerQ hrs h₁ h₂ (ζ / √2)).scomp ζ h3</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">refine</span> ((h4.const_mul !![0, 2 ^ (I * ν / 2); 2 ^ (-(I * ν / 2)), 0]).mul_const</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    !![0, 1; 1, 0]).congr_deriv ?_</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  beta_reduce</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  generalize millerQ ν r s γ₁ γ₂ (ζ / √2) = Q</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">rw</span> [Matrix.eta_fin_two Q, d1, d2, d3]</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  generalize (2 : ℂ) ^ (I * ν / 2) = T at hT ⊢</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>  <span class="lk">simp</span> only [Matrix.mul_fin_two, Matrix.smul_of, Matrix.smul_cons, Matrix.smul_empty, smul_eq_mul,</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    zero_mul, mul_zero, zero_add, add_zero, mul_one]</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_ &lt;;&gt; field_simp</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  · linear_combination -(I * ζ * Q 1 1) * h22</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  · linear_combination -(I * ζ * Q 1 0) * h22</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  · linear_combination I * ζ * Q 0 1 * h22</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  · linear_combination I * ζ * Q 0 0 * h22</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a><span class="lc">/-- The solution in terms of the coefficients of chapter 10. -/</span></span>
+<span class="ln" id="L373"><a id="pcPsi_isSolution"></a><a class="no" href="#L373">373</a><span class="lk">theorem</span> pcPsi_isSolution (h : MillerCoeff ν a b r s) :</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    (pcRHP ν a b (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)).IsSolution</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>      (pcPsi ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)) := <span class="lk">by</span></span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> hd := <span class="lk">fun</span> k z ↦ (hasDerivAt_pcMat (millerSheet_sq k).1 (millerSheet_sq k).2</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    h.mul_eq z).differentiableAt</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">have</span> hs := onSheets_isSectorial (pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2))</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">refine</span> ⟨hs.differentiableOn millerAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl) <span class="lk">fun</span> k z _ _ ↦ hd k z,</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    hs.hasJump millerAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> k z _ _ ↦ (hd k z).continuousAt)</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>      (<span class="lk">fun</span> k z _ _ ↦ (hd _ z).continuousAt) (<span class="lk">fun</span> z _ _ ↦ (hd 0 z).continuousAt)</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      (<span class="lk">fun</span> j z _ _ ↦ (pcMat_jump h z).1 j) <span class="lk">fun</span> z _ _ ↦ (pcMat_jump h z).2,</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    hs.isBigO_one millerAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl) <span class="lk">fun</span> k ↦ (hd k 0).continuousAt, ?_⟩</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  <span class="lk">have</span> hl : cobounded ℂ ⊓ 𝓟 (pcJumpData ν a b).contourᶜ ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">have</span> h1 := (pcPsi_isBigO ν a b r s).trans</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>    (isLittleO_norm_rpow (a := -3) (b := -2) (<span class="lk">by</span> norm_num) hl).isBigO</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">have</span> h2 : (<span class="lk">fun</span> ζ : ℂ ↦ (ζ ^ 2)⁻¹ • pcPsiTwo ν)</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>      =O[cobounded ℂ ⊓ 𝓟 (pcJumpData ν a b).contourᶜ] <span class="lk">fun</span> ζ ↦ ‖ζ‖ ^ (-2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">refine</span> IsBigO.of_bound ‖pcPsiTwo ν‖ (.of_forall <span class="lk">fun</span> z ↦ le_of_eq ?_)</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    <span class="lk">rw</span> [norm_smul, norm_inv, norm_pow, Real.rpow_neg (norm_nonneg z), Real.rpow_ofNat, norm_inv,</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>      norm_pow, norm_norm, mul_comm]</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">refine</span> (h1.add h2).congr_left <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">simp</span> only [pcRHP, inv_one, Matrix.one_mul]</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  abel</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a><span class="lc">/-! ### The constants -/</span></span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a><span class="lc">/-- The constant `β₂₁` of the chapter; it is `0` when `a = 0`. -/</span></span>
+<span class="ln" id="L399"><a id="pcBetaTwoOne"></a><a class="no" href="#L399">399</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcBetaTwoOne (ν a : ℂ) : ℂ :=</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  √2 * √π * exp (π / 4 * I) * exp (π * ν / 2) / (a * Gamma (I * ν))</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a></span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a><span class="lc">/-- The constant `β₁₂` of the chapter; it is `0` when `b = 0`. -/</span></span>
+<span class="ln" id="L403"><a id="pcBetaOneTwo"></a><a class="no" href="#L403">403</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcBetaOneTwo (ν b : ℂ) : ℂ :=</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  -(√2 * √π * exp (-(π / 4 * I)) * exp (π * ν / 2)) / (b * Gamma (-(I * ν)))</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a></span>
+<span class="ln" id="L406"><a id="pcBeta_eq"></a><a class="no" href="#L406">406</a><span class="lk">theorem</span> pcBeta_eq {ν : ℝ} (h : MillerCoeff ν a b r s) (h0 : a = 0 ↔ b = 0) :</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    pcBetaOneTwo ν b = 2 ^ (I * ν) * s / √2 ∧ pcBetaTwoOne ν a = 2 ^ (-(I * ν)) * r / √2 := <span class="lk">by</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">have</span> h2 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">have</span> hπ := sqrt_pi_ne_zero</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  by_cases ha : a = 0</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  · <span class="lk">have</span> hb := h0.1 ha</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    <span class="lk">have</span> hr := h.r_eq (Gamma_real_ne_zero ν).2</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    <span class="lk">have</span> hs := h.s_eq (Gamma_real_ne_zero ν).1</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    <span class="lk">simp</span> [pcBetaOneTwo, pcBetaTwoOne, hr, hs, ha, hb]</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  · <span class="lk">have</span> hb : b ≠ 0 := <span class="lk">fun</span> h ↦ ha (h0.2 h)</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    <span class="lk">have</span> h1 := h.r_plus</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">have</span> h3 := h.s_minus</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    <span class="lk">have</span> e1 : exp (3 * π / 4 * I) = -exp (-(π / 4 * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>      trans exp (π * I) * exp (-(π / 4 * I))</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>      · <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>      · <span class="lk">rw</span> [exp_pi_mul_I, neg_one_mul]</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    <span class="lk">have</span> hT : (2 : ℂ) ^ (I * ν) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    <span class="lk">rw</span> [cpow_neg, e1] at h3</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    <span class="lk">rw</span> [pcBetaOneTwo, pcBetaTwoOne, cpow_neg, div_eq_mul_inv, div_eq_mul_inv _ (a * _), mul_inv,</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      mul_inv]</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    generalize exp (-(π / 4 * I)) = u at h3 ⊢</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    generalize exp (π / 4 * I) = v at h1 ⊢</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    generalize exp (π * ν / 2) = q at h1 h3 ⊢</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    generalize (2 : ℂ) ^ (I * ν) = T at hT h1 h3 ⊢</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    generalize (Gamma (-(I * ν)))⁻¹ = G at h3 ⊢</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    generalize (Gamma (I * ν))⁻¹ = G' at h1 ⊢</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    constructor</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    · field_simp at h3 ⊢</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>      linear_combination -(u * √π * q * G) * h22 - h3</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    · field_simp at h1 ⊢</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>      linear_combination v * √π * q * T * G' * h22 - h1</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a></span>
+<span class="ln" id="L439"><a id="pcBeta_mul"></a><a class="no" href="#L439">439</a><span class="lk">theorem</span> pcBeta_mul {ν : ℝ} (h : MillerCoeff ν a b r s) (h0 : a = 0 ↔ b = 0) :</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    pcBetaOneTwo ν b * pcBetaTwoOne ν a = -ν := <span class="lk">by</span></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := pcBeta_eq h h0</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">have</span> h3 := h.mul_eq</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">have</span> h4 := sqrt_two_ne_zero'</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (I * ν) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>  <span class="lk">rw</span> [h1, h2, cpow_neg]</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  field_simp</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  linear_combination h3 + ν * h22</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a id="not_millerExceptional"></a><a class="no" href="#L450">450</a><span class="lk">theorem</span> not_millerExceptional (ν : ℝ) (a b : ℂ) : ¬ MillerExceptional ν a b := <span class="lk">by</span></span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>  rintro ⟨m, hm, ⟨h, -⟩ | ⟨h, -⟩⟩</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  · <span class="lk">have</span> := congrArg Complex.im h</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    <span class="lk">have</span> h1 : (1 : ℝ) ≤ m := <span class="lk">by</span> exact_mod_cast hm</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>    <span class="lk">simp</span> at this</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    linarith</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  · <span class="lk">have</span> := congrArg Complex.im h</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    <span class="lk">have</span> h1 : (1 : ℝ) ≤ m := <span class="lk">by</span> exact_mod_cast hm</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    <span class="lk">simp</span> at this</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    linarith</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a></span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a><span class="lc">/-- **Existence and uniqueness** for real `ν` and `a b = exp (2πν) - 1`, where `a` and `b` vanish</span></span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a><span class="lc">together. The focusing and the defocusing problems are special cases. -/</span></span>
+<span class="ln" id="L463"><a id="pc_existsUnique"></a><a class="no" href="#L463">463</a><span class="lk">theorem</span> pc_existsUnique {ν : ℝ} (hab : a * b = exp (2 * π * ν) - 1) (h0 : a = 0 ↔ b = 0) :</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    <span class="lk">let</span> R := pcRHP ν a b (pcBetaOneTwo ν b) (pcBetaTwoOne ν a)</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    R.IsSolution (pcPsi ν (pcBetaOneTwo ν b) (pcBetaTwoOne ν a)) ∧</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>      ∀ Ψ, R.IsSolution Ψ → ∀ ζ ∈ R.contourᶜ,</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>        Ψ ζ = pcPsi ν (pcBetaOneTwo ν b) (pcBetaTwoOne ν a) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>  intro R</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  <span class="lk">obtain</span> ⟨r, s, h⟩ := exists_millerCoeff hab (not_millerExceptional ν a b)</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := pcBeta_eq h h0</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>  <span class="lk">have</span> h3 : R.IsSolution (pcPsi ν (pcBetaOneTwo ν b) (pcBetaTwoOne ν a)) := <span class="lk">by</span></span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>    <span class="lk">simp</span> only [R, h1, h2]</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    <span class="lk">exact</span> pcPsi_isSolution h</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  <span class="lk">exact</span> ⟨h3, <span class="lk">fun</span> Ψ hΨ ↦ (pcRHP_admissible _ _ _ _ _).unique hΨ h3⟩</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a></span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a><span class="lc">/-- Every solution has determinant one. -/</span></span>
+<span class="ln" id="L477"><a id="pc_det_eq_one"></a><a class="no" href="#L477">477</a><span class="lk">theorem</span> pc_det_eq_one {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    (h : (pcRHP ν a b β₁₂ β₂₁).IsSolution Ψ) :</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    ∀ ζ ∈ (pcRHP ν a b β₁₂ β₂₁).contourᶜ, (Ψ ζ).det = 1 :=</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  (pcRHP_admissible _ _ _ _ _).det_eq_one h</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a></span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a><span class="lc">/-- **The differential equation** `Ψ' = A Ψ` with `A = [[iζ/2, β₁₂], [β₂₁, -iζ/2]]`. -/</span></span>
+<span class="ln" id="L483"><a id="hasDerivAt_pcPsi"></a><a class="no" href="#L483">483</a><span class="lk">theorem</span> hasDerivAt_pcPsi {ν : ℝ} (hab : a * b = exp (2 * π * ν) - 1) (h0 : a = 0 ↔ b = 0)</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    (hζ : ζ ∈ (pcJumpData ν a b).contourᶜ) :</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    HasDerivAt (pcPsi ν (pcBetaOneTwo ν b) (pcBetaTwoOne ν a))</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>      (!![I * ζ / 2, pcBetaOneTwo ν b; pcBetaTwoOne ν a, -(I * ζ / 2)] *</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>        pcPsi ν (pcBetaOneTwo ν b) (pcBetaTwoOne ν a) ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  <span class="lk">obtain</span> ⟨r, s, h⟩ := exists_millerCoeff hab (not_millerExceptional ν a b)</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := pcBeta_eq h h0</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  <span class="lk">rw</span> [h1, h2]</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>  <span class="lk">exact</span> (onSheets_isSectorial _).hasDerivAt millerAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>    (A := <span class="lk">fun</span> ζ ↦ !![I * ζ / 2, 2 ^ (I * ν) * s / √2; 2 ^ (-(I * ν)) * r / √2, -(I * ζ / 2)])</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    (<span class="lk">fun</span> k z ↦ hasDerivAt_pcMat (millerSheet_sq k).1 (millerSheet_sq k).2 h.mul_eq z) hζ</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a></span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a><span class="lc">/-- The expansion with the coefficient `Ψ₂`. -/</span></span>
+<span class="ln" id="L496"><a id="pcPsi_expansion"></a><a class="no" href="#L496">496</a><span class="lk">theorem</span> pcPsi_expansion {ν : ℝ} (hab : a * b = exp (2 * π * ν) - 1) (h0 : a = 0 ↔ b = 0) :</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    (<span class="lk">fun</span> ζ ↦ pcPsi ν (pcBetaOneTwo ν b) (pcBetaTwoOne ν a) ζ * (pcRight ν ζ)⁻¹ -</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>      (1 + ζ⁻¹ • pcPsiOne (pcBetaOneTwo ν b) (pcBetaTwoOne ν a) + (ζ ^ 2)⁻¹ • pcPsiTwo ν))</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>      =O[cobounded ℂ ⊓ 𝓟 (pcJumpData ν a b).contourᶜ] <span class="lk">fun</span> ζ ↦ ‖ζ‖ ^ (-3 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>  <span class="lk">obtain</span> ⟨r, s, h⟩ := exists_millerCoeff hab (not_millerExceptional ν a b)</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := pcBeta_eq h h0</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>  <span class="lk">rw</span> [h1, h2]</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>  <span class="lk">exact</span> pcPsi_isBigO _ _ _ _ _</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a></span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a><span class="lc">/-! ### The focusing problem -/</span></span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a></span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a><span class="lc">/-- `ν = log (1 + |r₀|²) / (2π)`. -/</span></span>
+<span class="ln" id="L508"><a id="pcNu"></a><a class="no" href="#L508">508</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcNu (r₀ : ℂ) : ℝ := Real.log (1 + ‖r₀‖ ^ 2) / (2 * π)</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a></span>
+<span class="ln" id="L510"><a id="exp_pcNu"></a><a class="no" href="#L510">510</a><span class="lk">theorem</span> exp_pcNu (r₀ : ℂ) : exp (2 * π * pcNu r₀) = 1 + ‖r₀‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>  <span class="lk">have</span> h : (0 : ℝ) &lt; 1 + ‖r₀‖ ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>  <span class="lk">have</span> e : 2 * π * pcNu r₀ = Real.log (1 + ‖r₀‖ ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>    <span class="lk">rw</span> [pcNu]; field_simp</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  calc exp (2 * π * pcNu r₀) = (Real.exp (2 * π * pcNu r₀) : ℂ) := <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>    _ = ((1 + ‖r₀‖ ^ 2 : ℝ) : ℂ) := <span class="lk">by</span> <span class="lk">rw</span> [e, Real.exp_log h]</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>    _ = 1 + ‖r₀‖ ^ 2 := <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a></span>
+<span class="ln" id="L518"><a id="pcNu_nonneg"></a><a class="no" href="#L518">518</a><span class="lk">theorem</span> pcNu_nonneg (r₀ : ℂ) : 0 ≤ pcNu r₀ :=</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  div_nonneg (Real.log_nonneg (<span class="lk">by</span> nlinarith [sq_nonneg ‖r₀‖])) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a></span>
+<span class="ln" id="L521"><a id="focusing_aux"></a><a class="no" href="#L521">521</a><span class="lk">private</span> <span class="lk">theorem</span> focusing_aux (r₀ : ℂ) : conj r₀ * r₀ = exp (2 * π * pcNu r₀) - 1 := <span class="lk">by</span></span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>  <span class="lk">rw</span> [exp_pcNu, conj_mul']; ring</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a></span>
+<span class="ln" id="L524"><a id="focusing_zero"></a><a class="no" href="#L524">524</a><span class="lk">private</span> <span class="lk">theorem</span> focusing_zero (r₀ : ℂ) : conj r₀ = 0 ↔ r₀ = 0 := map_eq_zero _</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a></span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a><span class="lc">/-- The jumps of the focusing problem, as printed, in the order `Σ₄, Σ₅, Σ₁, Σ₂, Σ₃`. -/</span></span>
+<span class="ln" id="L527"><a id="pcFocusing_jump"></a><a class="no" href="#L527">527</a><span class="lk">theorem</span> pcFocusing_jump (r₀ ζ : ℂ) : (<span class="lk">fun</span> k ↦ (pcJumpData (pcNu r₀) (conj r₀) r₀).jump k ζ) =</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    ![!![1, -(conj r₀ / (1 + ‖r₀‖ ^ 2)); 0, 1], !![1, 0; r₀, 1], !![1, conj r₀; 0, 1],</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>      !![1, 0; -(r₀ / (1 + ‖r₀‖ ^ 2)), 1],</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>      !![1 + (‖r₀‖ : ℂ) ^ 2, 0; 0, (1 + (‖r₀‖ : ℂ) ^ 2)⁻¹]] := <span class="lk">by</span></span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>  funext k</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [pcJumpData, exp_neg, exp_pcNu, div_eq_mul_inv]</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a></span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a><span class="lc">/-- The focusing model problem for `r₀`. -/</span></span>
+<span class="ln" id="L535"><a id="pcFocusingRHP"></a><a class="no" href="#L535">535</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcFocusingRHP (r₀ : ℂ) : ModelRHP (Fin 2) (Fin 5) :=</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>  pcRHP (pcNu r₀) (conj r₀) r₀ (pcBetaOneTwo (pcNu r₀) r₀) (pcBetaTwoOne (pcNu r₀) (conj r₀))</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a></span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a><span class="lc">/-- The explicit solution of the focusing problem. -/</span></span>
+<span class="ln" id="L539"><a id="pcFocusingPsi"></a><a class="no" href="#L539">539</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcFocusingPsi (r₀ : ℂ) : ℂ → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>  pcPsi (pcNu r₀) (pcBetaOneTwo (pcNu r₀) r₀) (pcBetaTwoOne (pcNu r₀) (conj r₀))</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a></span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a><span class="lc">/-- **Chapter 3, focusing case: existence and uniqueness** for every complex `r₀`. -/</span></span>
+<span class="ln" id="L543"><a id="pcFocusing_existsUnique"></a><a class="no" href="#L543">543</a><span class="lk">theorem</span> pcFocusing_existsUnique (r₀ : ℂ) : (pcFocusingRHP r₀).IsSolution (pcFocusingPsi r₀) ∧</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>    ∀ Ψ, (pcFocusingRHP r₀).IsSolution Ψ →</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>      ∀ ζ ∈ (pcFocusingRHP r₀).contourᶜ, Ψ ζ = pcFocusingPsi r₀ ζ :=</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>  pc_existsUnique (focusing_aux r₀) (focusing_zero r₀)</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a></span>
+<span class="ln" id="L548"><a id="conj_pcBetaTwoOne"></a><a class="no" href="#L548">548</a><span class="lk">theorem</span> conj_pcBetaTwoOne (ν : ℝ) (a : ℂ) : conj (pcBetaTwoOne ν a) = -pcBetaOneTwo ν (conj a) := <span class="lk">by</span></span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>  <span class="lk">simp</span> only [pcBetaTwoOne, pcBetaOneTwo, map_div₀, map_mul, conj_ofReal, ← exp_conj, ← Gamma_conj,</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>    conj_I, map_ofNat, neg_div, neg_neg]</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>  <span class="lk">rw</span> [<span class="lk">show</span> (π : ℂ) / 4 * -I = -(π / 4 * I) <span class="lk">by</span> ring, <span class="lk">show</span> -I * (ν : ℂ) = -(I * ν) <span class="lk">by</span> ring]</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a></span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a><span class="lc">/-- `β₁₂ = -conj β₂₁`. -/</span></span>
+<span class="ln" id="L554"><a id="pcFocusing_beta"></a><a class="no" href="#L554">554</a><span class="lk">theorem</span> pcFocusing_beta (r₀ : ℂ) : pcBetaOneTwo (pcNu r₀) r₀ =</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>    -conj (pcBetaTwoOne (pcNu r₀) (conj r₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>  <span class="lk">rw</span> [conj_pcBetaTwoOne, conj_conj, neg_neg]</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a></span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a><span class="lc">/-- `β₁₂ β₂₁ = -ν`. -/</span></span>
+<span class="ln" id="L559"><a id="pcFocusing_beta_mul"></a><a class="no" href="#L559">559</a><span class="lk">theorem</span> pcFocusing_beta_mul (r₀ : ℂ) : pcBetaOneTwo (pcNu r₀) r₀ *</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>    pcBetaTwoOne (pcNu r₀) (conj r₀) = -pcNu r₀ := <span class="lk">by</span></span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>  <span class="lk">obtain</span> ⟨r, s, h⟩ := exists_millerCoeff (focusing_aux r₀) (not_millerExceptional _ _ _)</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>  <span class="lk">exact</span> pcBeta_mul h (focusing_zero r₀)</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a></span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a><span class="lc">/-- `|β₂₁|² = ν`. -/</span></span>
+<span class="ln" id="L565"><a id="pcFocusing_normSq_beta"></a><a class="no" href="#L565">565</a><span class="lk">theorem</span> pcFocusing_normSq_beta (r₀ : ℂ) :</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>    ‖pcBetaTwoOne (pcNu r₀) (conj r₀)‖ ^ 2 = pcNu r₀ := <span class="lk">by</span></span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>  <span class="lk">have</span> h := pcFocusing_beta_mul r₀</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>  <span class="lk">rw</span> [pcFocusing_beta, neg_mul, conj_mul', neg_inj] at h</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>  exact_mod_cast h</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a></span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a><span class="lc">/-! ### The defocusing problem -/</span></span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a></span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a><span class="lc">/-- `ν = log (1 - |r₀|²) / (2π)`, which is `-ν_d` in the notation of the chapter. -/</span></span>
+<span class="ln" id="L574"><a id="pcNuDefocusing"></a><a class="no" href="#L574">574</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcNuDefocusing (r₀ : ℂ) : ℝ := Real.log (1 - ‖r₀‖ ^ 2) / (2 * π)</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a></span>
+<span class="ln" id="L576"><a id="exp_pcNuDefocusing"></a><a class="no" href="#L576">576</a><span class="lk">theorem</span> exp_pcNuDefocusing {r₀ : ℂ} (h : ‖r₀‖ &lt; 1) :</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>    exp (2 * π * pcNuDefocusing r₀) = 1 - ‖r₀‖ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>  <span class="lk">have</span> h : (0 : ℝ) &lt; 1 - ‖r₀‖ ^ 2 := <span class="lk">by</span> nlinarith [norm_nonneg r₀]</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>  <span class="lk">have</span> e : 2 * π * pcNuDefocusing r₀ = Real.log (1 - ‖r₀‖ ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>    <span class="lk">rw</span> [pcNuDefocusing]; field_simp</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>  calc exp (2 * π * pcNuDefocusing r₀) = (Real.exp (2 * π * pcNuDefocusing r₀) : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>        push_cast; rfl</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>    _ = ((1 - ‖r₀‖ ^ 2 : ℝ) : ℂ) := <span class="lk">by</span> <span class="lk">rw</span> [e, Real.exp_log h]</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>    _ = 1 - ‖r₀‖ ^ 2 := <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a></span>
+<span class="ln" id="L586"><a id="defocusing_aux"></a><a class="no" href="#L586">586</a><span class="lk">private</span> <span class="lk">theorem</span> defocusing_aux {r₀ : ℂ} (h : ‖r₀‖ &lt; 1) :</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>    -conj r₀ * r₀ = exp (2 * π * pcNuDefocusing r₀) - 1 := <span class="lk">by</span></span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>  <span class="lk">rw</span> [exp_pcNuDefocusing h, neg_mul, conj_mul']; ring</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a></span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a><span class="lc">/-- The jumps of the defocusing problem, as printed, in the order `Σ₄, Σ₅, Σ₁, Σ₂, Σ₃`. -/</span></span>
+<span class="ln" id="L591"><a id="pcDefocusing_jump"></a><a class="no" href="#L591">591</a><span class="lk">theorem</span> pcDefocusing_jump {r₀ : ℂ} (h : ‖r₀‖ &lt; 1) (ζ : ℂ) :</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>    (<span class="lk">fun</span> k ↦ (pcJumpData (pcNuDefocusing r₀) (-conj r₀) r₀).jump k ζ) =</span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>      ![!![1, conj r₀ / (1 - ‖r₀‖ ^ 2); 0, 1], !![1, 0; r₀, 1], !![1, -conj r₀; 0, 1],</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>        !![1, 0; -(r₀ / (1 - ‖r₀‖ ^ 2)), 1],</span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>        !![1 - (‖r₀‖ : ℂ) ^ 2, 0; 0, (1 - (‖r₀‖ : ℂ) ^ 2)⁻¹]] := <span class="lk">by</span></span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>  funext k</span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [pcJumpData, exp_neg, exp_pcNuDefocusing h, div_eq_mul_inv]</span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a></span>
+<span class="ln" id="L599"><a id="defocusing_zero"></a><a class="no" href="#L599">599</a><span class="lk">private</span> <span class="lk">theorem</span> defocusing_zero (r₀ : ℂ) : -conj r₀ = 0 ↔ r₀ = 0 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a></span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a><span class="lc">/-- The defocusing model problem for `|r₀| &lt; 1`. -/</span></span>
+<span class="ln" id="L602"><a id="pcDefocusingRHP"></a><a class="no" href="#L602">602</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcDefocusingRHP (r₀ : ℂ) : ModelRHP (Fin 2) (Fin 5) :=</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>  pcRHP (pcNuDefocusing r₀) (-conj r₀) r₀ (pcBetaOneTwo (pcNuDefocusing r₀) r₀)</span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>    (pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀))</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a></span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a><span class="lc">/-- **Chapter 3, defocusing case: existence and uniqueness** for `|r₀| &lt; 1`. -/</span></span>
+<span class="ln" id="L607"><a id="pcDefocusing_existsUnique"></a><a class="no" href="#L607">607</a><span class="lk">theorem</span> pcDefocusing_existsUnique {r₀ : ℂ} (h : ‖r₀‖ &lt; 1) :</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>    (pcDefocusingRHP r₀).IsSolution (pcPsi (pcNuDefocusing r₀)</span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>      (pcBetaOneTwo (pcNuDefocusing r₀) r₀) (pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀))) ∧</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>    ∀ Ψ, (pcDefocusingRHP r₀).IsSolution Ψ → ∀ ζ ∈ (pcDefocusingRHP r₀).contourᶜ,</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>      Ψ ζ = pcPsi (pcNuDefocusing r₀) (pcBetaOneTwo (pcNuDefocusing r₀) r₀)</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>        (pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀)) ζ :=</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>  pc_existsUnique (defocusing_aux h) (defocusing_zero r₀)</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a></span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a><span class="lc">/-! ### Schwarz reflection -/</span></span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a></span>
+<span class="ln" id="L617"><a id="whittakerD_conj"></a><a class="no" href="#L617">617</a><span class="lk">theorem</span> whittakerD_conj (α z : ℂ) : conj (whittakerD α (conj z)) = whittakerD (conj α) z := <span class="lk">by</span></span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>  <span class="lk">simp</span> only [whittakerD, parabolicU, map_mul, ← exp_conj, weberH_conj, map_div₀, map_neg, map_pow,</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>    conj_conj, map_ofNat, map_add, map_sub, map_one]</span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a></span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a><span class="lc">/-- **Schwarz reflection** for real `ν` and arbitrary `β₁₂`, `β₂₁`. -/</span></span>
+<span class="ln" id="L622"><a id="pcPsi_conj"></a><a class="no" href="#L622">622</a><span class="lk">theorem</span> pcPsi_conj (ν : ℝ) (β₁₂ β₂₁ : ℂ) (hζ : ζ ∈ (pcJumpData ν a b).contourᶜ) :</span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>    (pcPsi ν β₁₂ β₂₁ (conj ζ)).map (starRingEnd ℂ) =</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>      !![0, 1; 1, 0] * pcPsi ν (conj β₂₁) (conj β₁₂) ζ * !![0, 1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>  <span class="lk">obtain</span> ⟨γ₁, γ₂, h1, h2⟩ := onSheets_conj (pcMat ν (conj β₂₁) (conj β₁₂)) (pcMat ν β₁₂ β₂₁)</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>    ((millerAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)).1 hζ).2</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>  <span class="lk">rw</span> [pcPsi, pcPsi, h1, h2]</span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>  <span class="lk">have</span> e0 : ∀ (α : ℂ) (γ : ℝ), conj (whittakerD α (exp (-(γ * I)) * conj ζ)) =</span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>      whittakerD (conj α) (exp (γ * I) * ζ) := <span class="lk">fun</span> α γ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>    <span class="lk">rw</span> [← whittakerD_conj]</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>    congr 2</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>    <span class="lk">simp</span> [← exp_conj, conj_ofReal]</span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>  <span class="lk">rw</span> [Matrix.eta_fin_two (Matrix.map _ _)]</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>  <span class="lk">simp</span> only [Matrix.mul_fin_two, pcMat]</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>  <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_ &lt;;&gt;</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>    <span class="lk">simp</span> [e0, ← exp_conj, conj_ofReal]</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a></span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a><span class="lc">/-- **The focusing symmetry** `Ψ(ζ) = σ₂ conj Ψ(conj ζ) σ₂`. -/</span></span>
+<span class="ln" id="L639"><a id="pcFocusingPsi_conj"></a><a class="no" href="#L639">639</a><span class="lk">theorem</span> pcFocusingPsi_conj (r₀ : ℂ) (hζ : ζ ∈ (pcFocusingRHP r₀).contourᶜ) : pcFocusingPsi r₀ ζ =</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>    !![0, -I; I, 0] * (pcFocusingPsi r₀ (conj ζ)).map (starRingEnd ℂ) * !![0, -I; I, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>  <span class="lk">have</span> h1 := pcFocusing_beta r₀</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>  <span class="lk">have</span> h2 : conj (pcBetaOneTwo (pcNu r₀) r₀) = -pcBetaTwoOne (pcNu r₀) (conj r₀) := <span class="lk">by</span></span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a>    <span class="lk">rw</span> [h1, map_neg, conj_conj]</span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a>  <span class="lk">have</span> h3 : conj (pcBetaTwoOne (pcNu r₀) (conj r₀)) = -pcBetaOneTwo (pcNu r₀) r₀ := <span class="lk">by</span></span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a>    <span class="lk">rw</span> [h1, neg_neg]</span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a>  <span class="lk">rw</span> [pcFocusingPsi, pcPsi_conj (a := conj r₀) (b := r₀) _ _ _ hζ, h2, h3]</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>  <span class="lk">have</span> key : ∀ (γ₁ γ₂ : ℝ) (ν β₁₂ β₂₁ : ℂ), pcMat ν β₁₂ β₂₁ γ₁ γ₂ ζ = !![0, -I; I, 0] *</span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>      (!![0, 1; 1, 0] * pcMat ν (-β₁₂) (-β₂₁) γ₁ γ₂ ζ * !![0, 1; 1, 0]) * !![0, -I; I, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>    intro γ₁ γ₂ ν β₁₂ β₂₁</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>    <span class="lk">simp</span> only [pcMat, Matrix.mul_fin_two]</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>    <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_ &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring_nf &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>  <span class="lk">simp</span> only [pcPsi, onSheets]</span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>  split_ifs &lt;;&gt; <span class="lk">exact</span> key _ _ _ _ _</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a></span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

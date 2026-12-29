@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/LaxFamily.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/LaxFamily.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/LaxFamily.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.LaxPair</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Families of model problems with a Lax pair</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">A framework for problems `R s` with the same rays and the same constant jumps, normalized by</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`Ψ = (1 + c₁ / z + ⋯) R` at infinity, where the explicit factor `R` satisfies `∂_z R = Q R` and</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`∂_s R = Q' R`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `IsLaxProblem`: the conditions on the data, which only involve explicit functions.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `IsSolutionFamily`: solutions which depend holomorphically on `s` and have an expansion at</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  infinity which is locally uniform in `s`. Existence of such a family is a hypothesis.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `defectCoeff`: the coefficients of `z ^ (-d) (G' + G Q - P G)`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsSolutionFamily.lax_z`, `IsSolutionFamily.lax_s`: if the first `d + 1` of them vanish, then</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  `Ψ' = P Ψ`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `IsSolutionFamily.coeff_z`, `IsSolutionFamily.coeff_s`: conversely, all the others vanish too.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `IsSolutionFamily.compatibility`: `∂_s A = ∂_z B + B A - A B`, and</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">  `IsSolutionFamily.compatibility_pole` for `A = z L + A₀ + z⁻¹ Y`, `B = z L + B₀`.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">-/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">variable</span> {n ι : Type*} [Fintype n] [DecidableEq n]</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>set_option linter.unusedFintypeInType false <span class="lk">in</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- The entries of a differentiable matrix. -/</span></span>
+<span class="ln" id="L35"><a id="hasDerivAt_entry"></a><a class="no" href="#L35">35</a><span class="lk">theorem</span> hasDerivAt_entry {F : ℂ → Matrix n n ℂ} {F' : Matrix n n ℂ} {s : ℂ}</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    (h : HasDerivAt F F' s) (i j : n) : HasDerivAt (<span class="lk">fun</span> s ↦ F s i j) (F' i j) s :=</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  (LinearMap.toContinuousLinearMap (Matrix.entryLinearMap ℂ ℂ i j)).hasFDerivAt.comp_hasDerivAt s h</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lc">/-! ### Laurent polynomials -/</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lk">section</span> Laurent</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lk">variable</span> {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] {l : Filter ℂ}</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lc">/-- A polynomial in `1 / z` is its own expansion, to every order. -/</span></span>
+<span class="ln" id="L46"><a id="HasExpansion.of_sum"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> HasExpansion.of_sum (hl : l ≤ cobounded ℂ) (N m : ℕ) {p : ℕ → E} {M : ℂ → E}</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    (hp : ∀ k, m ≤ k → p k = 0)</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    (h : ∀ᶠ z <span class="lk">in</span> l, M z = ∑ k ∈ Finset.range m, (z ^ k)⁻¹ • p k) : HasExpansion l N p M := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">refine</span> HasExpansion.mono (N := max N m) ?_ (le_max_left _ _) hl</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">refine</span> (isBigO_zero _ _).congr' ?_ .rfl</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  filter_upwards [h] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">rw</span> [hz, eq_comm, sub_eq_zero]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">refine</span> Finset.sum_subset (Finset.range_subset_range.2 (le_max_right _ _)) <span class="lk">fun</span> k _ hk ↦ ?_</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">rw</span> [hp k (not_lt.1 <span class="lk">fun</span> h ↦ hk (Finset.mem_range.2 h)), smul_zero]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="HasExpansion.shift_iterate"></a><a class="no" href="#L56">56</a><span class="lk">theorem</span> HasExpansion.shift_iterate {N : ℕ} {c : ℕ → E} {M : ℂ → E} (hl : l ≤ cobounded ℂ)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    (h : HasExpansion l N c M) (d : ℕ) :</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    HasExpansion l N (shiftCoeff^[d] c) <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • M z := <span class="lk">by</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  induction d <span class="lk">with</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  | zero =&gt; <span class="lk">simpa</span> using h</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  | succ d ih =&gt;</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">refine</span> (ih.shift.mono (Nat.le_succ N) hl).congr (.of_forall <span class="lk">fun</span> z ↦ ?_) <span class="lk">fun</span> k _ ↦ ?_</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    · change z⁻¹ • ((z ^ d)⁻¹ • M z) = (z ^ (d + 1))⁻¹ • M z</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      <span class="lk">rw</span> [smul_smul, ← mul_inv, pow_succ']</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    · <span class="lk">rw</span> [Function.iterate_succ_apply']</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a><span class="lk">end</span> Laurent</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a><span class="lc">/-- The coefficients of `z ^ (-d) (G' + G Q - P G)`, if `z ^ (-d) P` and `z ^ (-d) Q` have the</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lc">coefficients `p` and `q`, `G` has the coefficients `c` and `G'` has the coefficients `c'`. -/</span></span>
+<span class="ln" id="L71"><a id="defectCoeff"></a><a class="no" href="#L71">71</a><span class="lk">noncomputable</span> <span class="lk">def</span> defectCoeff (d : ℕ) (p q c c' : ℕ → Matrix n n ℂ) (k : ℕ) : Matrix n n ℂ :=</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  shiftCoeff^[d] c' k + mulCoeff c q k - mulCoeff p c k</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>set_option linter.unusedDecidableInType false <span class="lk">in</span></span>
+<span class="ln" id="L75"><a id="HasExpansion.defect"></a><a class="no" href="#L75">75</a><span class="lk">theorem</span> HasExpansion.defect {l : Filter ℂ} (hl : l ≤ cobounded ℂ) {N d : ℕ}</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    {p q c c' : ℕ → Matrix n n ℂ} {P Q G G' : ℂ → Matrix n n ℂ}</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    (hP : HasExpansion l N p <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z)</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    (hQ : HasExpansion l N q <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • Q z)</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    (hG : HasExpansion l N c G) (hG' : HasExpansion l N c' G') :</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    HasExpansion l N (defectCoeff d p q c c') <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>      (z ^ d)⁻¹ • (G' z + G z * Q z - P z * G z) := <span class="lk">by</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">refine</span> (((hG'.shift_iterate hl d).add (hG.mul hQ hl)).sub (hP.mul hG hl)).congr</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    (.of_forall <span class="lk">fun</span> z ↦ ?_) <span class="lk">fun</span> _ _ ↦ rfl</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">simp</span> only [Matrix.mul_smul, Matrix.smul_mul, smul_sub, smul_add]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a><span class="lc">/-- The coefficients of `X + z⁻¹ Y + z⁻² Z`. -/</span></span>
+<span class="ln" id="L87"><a id="coeff₃"></a><a class="no" href="#L87">87</a><span class="lk">def</span> coeff₃ {E : Type*} [Zero E] (X Y Z : E) : ℕ → E</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  | 0 =&gt; X</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  | 1 =&gt; Y</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  | 2 =&gt; Z</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  | _ =&gt; 0</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a><span class="lc">/-- `z X + Y + z⁻¹ Z`, divided by `z`, as an expansion. -/</span></span>
+<span class="ln" id="L94"><a id="HasExpansion.of_laurent"></a><a class="no" href="#L94">94</a><span class="lk">theorem</span> HasExpansion.of_laurent {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] {l : Filter ℂ}</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    (hl : l ≤ cobounded ℂ) (N : ℕ) {P : ℂ → E} {X Y Z : E}</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    (h : ∀ᶠ z <span class="lk">in</span> l, P z = z • X + Y + z⁻¹ • Z) :</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    HasExpansion l N (coeff₃ X Y Z) <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • P z := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">refine</span> .of_sum hl N 3 (<span class="lk">fun</span> k hk ↦ ?_) ?_</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  · <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    | k + 3 =&gt; rfl</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  · filter_upwards [h, (tendsto_norm_cobounded_atTop.eventually_gt_atTop 0).filter_mono hl]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>      <span class="lk">with</span> z hz hz0</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    <span class="lk">have</span> h0 : z ≠ 0 := norm_pos_iff.1 hz0</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    <span class="lk">simp</span> only [hz, Finset.sum_range_succ, Finset.sum_range_zero, coeff₃, zero_add, smul_add,</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>      smul_smul, pow_one, pow_zero, inv_one, inv_mul_cancel₀ h0, ← mul_inv, sq]</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L108"><a id="defectCoeff_zero"></a><a class="no" href="#L108">108</a><span class="lk">theorem</span> defectCoeff_zero {p q c c' : ℕ → Matrix n n ℂ} :</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    defectCoeff 1 p q c c' 0 = c 0 * q 0 - p 0 * c 0 := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">simp</span> [defectCoeff, mulCoeff, shiftCoeff]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L113"><a id="defectCoeff_one"></a><a class="no" href="#L113">113</a><span class="lk">theorem</span> defectCoeff_one {p q c c' : ℕ → Matrix n n ℂ} :</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    defectCoeff 1 p q c c' 1 = c' 0 + (c 0 * q 1 + c 1 * q 0) - (p 0 * c 1 + p 1 * c 0) := <span class="lk">by</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">simp</span> [defectCoeff, mulCoeff, shiftCoeff, Finset.Nat.antidiagonal_succ]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L118"><a id="defectCoeff_two"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> defectCoeff_two {p q c c' : ℕ → Matrix n n ℂ} :</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    defectCoeff 1 p q c c' 2 = c' 1 + (c 0 * q 2 + (c 1 * q 1 + c 2 * q 0)) -</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>      (p 0 * c 2 + (p 1 * c 1 + p 2 * c 0)) := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">simp</span> [defectCoeff, mulCoeff, shiftCoeff, Finset.Nat.antidiagonal_succ]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a><span class="lc">/-- A finite list of coefficients, continued by zero. -/</span></span>
+<span class="ln" id="L124"><a id="coeffs"></a><a class="no" href="#L124">124</a><span class="lk">def</span> coeffs {E : Type*} [Zero E] (L : List E) (k : ℕ) : E := L.getD k 0</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a id="HasExpansion.of_list"></a><a class="no" href="#L126">126</a><span class="lk">theorem</span> HasExpansion.of_list {E : Type*} [NormedAddCommGroup E]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    [NormedSpace ℂ E] {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N d : ℕ) (L : List E) {P : ℂ → E}</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    (h : ∀ᶠ z <span class="lk">in</span> l, z ≠ 0 →</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>      P z = ∑ k ∈ Finset.range L.length, (z ^ d * (z ^ k)⁻¹) • coeffs L k) :</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    HasExpansion l N (coeffs L) <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">refine</span> .of_sum hl N L.length</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    (<span class="lk">fun</span> k hk ↦ <span class="lk">by</span> <span class="lk">rw</span> [coeffs, List.getD_eq_getElem?_getD, List.getElem?_eq_none hk]; rfl) ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  filter_upwards [h, (tendsto_norm_cobounded_atTop.eventually_gt_atTop 0).filter_mono hl]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">with</span> z hz hz0</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> h0 : z ≠ 0 := norm_pos_iff.1 hz0</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">rw</span> [hz h0, Finset.smul_sum]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> k _ ↦ ?_</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">rw</span> [smul_smul, ← mul_assoc, inv_mul_cancel₀ (pow_ne_zero d h0), one_mul]</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a><span class="lc">/-- Up to the order `d`, the derivative does not contribute to the defect. -/</span></span>
+<span class="ln" id="L142"><a id="defectCoeff_le"></a><a class="no" href="#L142">142</a><span class="lk">theorem</span> defectCoeff_le {d k : ℕ} (hk : k ≤ d)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    (a q c : ℕ → Matrix n n ℂ) :</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    defectCoeff d a q c (derivCoeff c) k = mulCoeff c q k - mulCoeff a c k := <span class="lk">by</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> h : ∀ d k, k ≤ d → ∀ f : ℕ → Matrix n n ℂ, f 0 = 0 →</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      shiftCoeff^[d] f k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    intro d</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    induction d <span class="lk">with</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    | zero =&gt; intro k hk f hf; <span class="lk">rw</span> [Nat.le_zero.1 hk]; <span class="lk">exact</span> hf</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    | succ d ih =&gt;</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      intro k hk f hf</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      <span class="lk">rw</span> [Function.iterate_succ_apply']</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      | 0 =&gt; rfl</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      | k + 1 =&gt; <span class="lk">exact</span> ih k (<span class="lk">by</span> omega) f hf</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">rw</span> [defectCoeff, h d k hk _ rfl, zero_add]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a></span>
+<span class="ln" id="L158"><a id="coeffs_zero"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> coeffs_zero {E : Type*} [Zero E] (x : E) (L : List E) : coeffs (x :: L) 0 = x := rfl</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a></span>
+<span class="ln" id="L160"><a id="coeffs_succ"></a><a class="no" href="#L160">160</a><span class="lk">theorem</span> coeffs_succ {E : Type*} [Zero E] (x : E) (L : List E) (k : ℕ) :</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    coeffs (x :: L) (k + 1) = coeffs L k := rfl</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a></span>
+<span class="ln" id="L163"><a id="coeffs_nil"></a><a class="no" href="#L163">163</a><span class="lk">theorem</span> coeffs_nil {E : Type*} [Zero E] (k : ℕ) : coeffs ([] : List E) k = 0 := rfl</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a></span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L166"><a id="mulCoeff_zero"></a><a class="no" href="#L166">166</a><span class="lk">theorem</span> mulCoeff_zero (a c : ℕ → Matrix n n ℂ) : mulCoeff a c 0 = a 0 * c 0 := <span class="lk">by</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">simp</span> [mulCoeff]</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L170"><a id="mulCoeff_one"></a><a class="no" href="#L170">170</a><span class="lk">theorem</span> mulCoeff_one (a c : ℕ → Matrix n n ℂ) : mulCoeff a c 1 = a 0 * c 1 + a 1 * c 0 := <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">simp</span> [mulCoeff, Finset.Nat.antidiagonal_succ]</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L174"><a id="mulCoeff_two"></a><a class="no" href="#L174">174</a><span class="lk">theorem</span> mulCoeff_two (a c : ℕ → Matrix n n ℂ) :</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    mulCoeff a c 2 = a 0 * c 2 + a 1 * c 1 + a 2 * c 0 := <span class="lk">by</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">simp</span> [mulCoeff, Finset.Nat.antidiagonal_succ, add_assoc]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a><span class="lk">omit</span> [DecidableEq n] <span class="lk">in</span></span>
+<span class="ln" id="L179"><a id="mulCoeff_three"></a><a class="no" href="#L179">179</a><span class="lk">theorem</span> mulCoeff_three (a c : ℕ → Matrix n n ℂ) :</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    mulCoeff a c 3 = a 0 * c 3 + a 1 * c 2 + a 2 * c 1 + a 3 * c 0 := <span class="lk">by</span></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">simp</span> [mulCoeff, Finset.Nat.antidiagonal_succ, add_assoc]</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a><span class="lc">/-! ### The problems -/</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a><span class="lc">/-- Problems `R s`, `s ∈ U`, with the same rays and the same piecewise constant jumps, whose right</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a><span class="lc">factors satisfy linear equations with the matrices `Q` in `z` and `Q'` in `s`. Far out, the jumps</span></span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a><span class="lc">are `J`. -/</span></span>
+<span class="ln" id="L188"><a id="IsLaxProblem"></a><a class="no" href="#L188">188</a><span class="lk">structure</span> IsLaxProblem (R : ℂ → ModelRHP n ι) (D : JumpData n ι) (J : ι → Matrix n n ℂ) (U : Set ℂ)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    (Q Q' : ℂ → ℂ → Matrix n n ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  isOpen : IsOpen U</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  toJumpData : ∀ s, (R s).toJumpData = D</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  admissible : ∀ s ∈ U, (R s).Admissible</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  jump : D.IsPiecewiseConst J</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  leftFactor : ∀ s z, (R s).leftFactor z = 1</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  expansion : ∀ s z, (R s).expansion z = 1</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  separated : D.Separated 1</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  gauge : ∀ s ∈ U, ∀ N : ℕ, ∀ k, ∃ Rr Rl, RayGauge (D.ray k) (R s).rightFactor (J k) 1 N Rr Rl</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  det_rightFactor : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, ∀ s ∈ U, ((R s).rightFactor z).det = 1</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  hasDerivAt : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, ∀ s ∈ U,</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    HasDerivAt (R s).rightFactor (Q s z * (R s).rightFactor z) z</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  hasDerivAt_param : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, ∀ s ∈ U,</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    HasDerivAt (<span class="lk">fun</span> s ↦ (R s).rightFactor z) (Q' s z * (R s).rightFactor z) s</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  continuousAt : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, ∀ s ∈ U,</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    ContinuousAt (<span class="lk">fun</span> p : ℂ × ℂ ↦ (R p.1).rightFactor p.2) (s, z)</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  ratio : ∀ s₀ ∈ U, ∀ᶠ r : ℝ <span class="lk">in</span> atTop, ∃ C, ∀ᶠ s <span class="lk">in</span> 𝓝 s₀, ∀ z ∈ D.contourᶜ, r &lt; ‖z‖ →</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    ‖z‖ &lt; r + 1 → ‖(R s).rightFactor z * ((R s₀).rightFactor z)⁻¹‖ ≤ C</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a><span class="lc">/-- Solutions of the problems `R s`, `s ∈ U`, which are holomorphic in `s` and whose expansion at</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a><span class="lc">infinity to the order `N` is locally uniform in `s`. -/</span></span>
+<span class="ln" id="L210"><a id="IsSolutionFamily"></a><a class="no" href="#L210">210</a><span class="lk">structure</span> IsSolutionFamily (R : ℂ → ModelRHP n ι) (D : JumpData n ι) (U : Set ℂ) (N : ℕ)</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    (Ψ : ℂ → ℂ → Matrix n n ℂ) (c : ℕ → ℂ → Matrix n n ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  isSolution : ∀ s ∈ U, (R s).IsSolution (Ψ s)</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  differentiableAt : ∀ s ∈ U, ∀ z ∈ D.contourᶜ, DifferentiableAt ℂ (<span class="lk">fun</span> s ↦ Ψ s z) s</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  expansion : ∀ s ∈ U, HasUniformExpansion s (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N c</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">fun</span> s z ↦ Ψ s z * ((R s).rightFactor z)⁻¹</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a><span class="lk">namespace</span> IsSolutionFamily</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a><span class="lk">variable</span> [Finite ι] {R : ℂ → ModelRHP n ι} {D : JumpData n ι} {J : ι → Matrix n n ℂ} {U : Set ℂ}</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  {Q Q' : ℂ → ℂ → Matrix n n ℂ} {N d : ℕ} {Ψ : ℂ → ℂ → Matrix n n ℂ} {c : ℕ → ℂ → Matrix n n ℂ}</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  {s : ℂ}</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a><span class="lk">omit</span> [Finite ι] <span class="lk">in</span></span>
+<span class="ln" id="L224"><a id="_root_.RiemannHilbert.IsLaxProblem.disjoint"></a><a class="no" href="#L224">224</a><span class="lk">theorem</span> _root_.RiemannHilbert.IsLaxProblem.disjoint (hR : IsLaxProblem R D J U Q Q') (hs : s ∈ U) :</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    Pairwise <span class="lk">fun</span> j k ↦ Disjoint (D.ray j).carrier (D.ray k).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">rw</span> [← hR.toJumpData s]; <span class="lk">exact</span> (hR.admissible s hs).disjoint</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a></span>
+<span class="ln" id="L228"><a id="_root_.RiemannHilbert.IsLaxProblem.neBot"></a><a class="no" href="#L228">228</a><span class="lk">theorem</span> _root_.RiemannHilbert.IsLaxProblem.neBot (hR : IsLaxProblem R D J U Q Q') (hs : s ∈ U) :</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    (cobounded ℂ ⊓ 𝓟 D.contourᶜ).NeBot := (D.isPiecewiseLinear (hR.disjoint hs)).neBot_infinity</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a></span>
+<span class="ln" id="L231"><a id="det_eq_one"></a><a class="no" href="#L231">231</a><span class="lk">theorem</span> det_eq_one (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    (hs : s ∈ U) : ∀ z ∈ D.contourᶜ, (Ψ s z).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">rw</span> [← hR.toJumpData s]; <span class="lk">exact</span> (hR.admissible s hs).det_eq_one (h.isSolution s hs)</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a><span class="lk">omit</span> [Finite ι] <span class="lk">in</span></span>
+<span class="ln" id="L236"><a id="differentiableOn"></a><a class="no" href="#L236">236</a><span class="lk">theorem</span> differentiableOn (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    (hs : s ∈ U) : DifferentiableOn ℂ (Ψ s) D.contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">rw</span> [← hR.toJumpData s]; <span class="lk">exact</span> (h.isSolution s hs).differentiableOn</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a><span class="lk">omit</span> [Finite ι] <span class="lk">in</span></span>
+<span class="ln" id="L241"><a id="hasJump"></a><a class="no" href="#L241">241</a><span class="lk">theorem</span> hasJump (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    (hs : s ∈ U) : D.HasJump (Ψ s) := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">rw</span> [← hR.toJumpData s]; <span class="lk">exact</span> (h.isSolution s hs).hasJump</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lk">omit</span> [Finite ι] <span class="lk">in</span></span>
+<span class="ln" id="L246"><a id="tendsto_one"></a><a class="no" href="#L246">246</a><span class="lk">theorem</span> tendsto_one (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    (hs : s ∈ U) : Tendsto (<span class="lk">fun</span> z ↦ Ψ s z * ((R s).rightFactor z)⁻¹)</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      (cobounded ℂ ⊓ 𝓟 D.contourᶜ) (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> h1 := (h.isSolution s hs).tendsto_one (hR.admissible s hs)</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">rw</span> [ModelRHP.atInfinity, hR.toJumpData s] at h1</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">simpa</span> only [hR.leftFactor, inv_one, Matrix.one_mul] using h1</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a></span>
+<span class="ln" id="L253"><a id="coeff_zero"></a><a class="no" href="#L253">253</a><span class="lk">theorem</span> coeff_zero (h : IsSolutionFamily R D U (N + 1) Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    (hs : s ∈ U) : c 0 s = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">exact</span> tendsto_nhds_unique ((h.expansion s hs).hasExpansion.tendsto inf_le_left)</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    (h.tendsto_one hR hs)</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a></span>
+<span class="ln" id="L259"><a id="deriv_coeff_zero"></a><a class="no" href="#L259">259</a><span class="lk">theorem</span> deriv_coeff_zero (h : IsSolutionFamily R D U (N + 1) Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    (hs : s ∈ U) : deriv (c 0) s = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  <span class="lk">have</span> h1 : c 0 =ᶠ[𝓝 s] <span class="lk">fun</span> _ ↦ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    filter_upwards [hR.isOpen.mem_nhds hs] <span class="lk">with</span> t ht using h.coeff_zero hR ht</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  <span class="lk">exact</span> h1.deriv_eq.trans (deriv_const s 1)</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a><span class="lk">omit</span> [Finite ι] <span class="lk">in</span></span>
+<span class="ln" id="L266"><a id="eventually_param"></a><a class="no" href="#L266">266</a><span class="lk">theorem</span> eventually_param (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    (hs : s ∈ U) : ∀ᶠ p <span class="lk">in</span> 𝓝 s ×ˢ (cobounded ℂ ⊓ 𝓟 D.contourᶜ), ((R p.1).rightFactor p.2).det = 1 ∧</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      DifferentiableAt ℂ (<span class="lk">fun</span> s ↦ (R s).rightFactor p.2) p.1 ∧</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      DifferentiableAt ℂ (<span class="lk">fun</span> s ↦ Ψ s p.2) p.1 := <span class="lk">by</span></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">have</span> h1 : ∀ᶠ t <span class="lk">in</span> 𝓝 s, t ∈ U := hR.isOpen.mem_nhds hs</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  filter_upwards [h1.prod_mk ((hR.det_rightFactor.and hR.hasDerivAt_param).and</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    (mem_inf_of_right (mem_principal_self _)))] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">exact</span> ⟨hp.2.1.1 _ hp.1, (hp.2.1.2 _ hp.1).differentiableAt, h.differentiableAt _ hp.1 _ hp.2.2⟩</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a></span>
+<span class="ln" id="L275"><a id="differentiableAt_coeff"></a><a class="no" href="#L275">275</a><span class="lk">theorem</span> differentiableAt_coeff (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    (hs : s ∈ U) {k : ℕ} (hk : k &lt; N) : DifferentiableAt ℂ (c k) s := <span class="lk">by</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">refine</span> (RiemannHilbert.differentiableAt_coeff (N := N) (c := c)</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    (f := <span class="lk">fun</span> s z ↦ Ψ s z * ((R s).rightFactor z)⁻¹) inf_le_left ?_</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    (h.expansion s hs)).self_of_nhds k hk</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  filter_upwards [h.eventually_param hR hs] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">exact</span> hp.2.2.mul (hp.2.1.matrix_inv_of_ne (<span class="lk">by</span> <span class="lk">rw</span> [hp.1]; <span class="lk">exact</span> one_ne_zero))</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a></span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a><span class="lc">/-- The coefficients of a two by two problem are restricted by `det G = 1`. -/</span></span>
+<span class="ln" id="L285"><a id="coeff_det"></a><a class="no" href="#L285">285</a><span class="lk">theorem</span> coeff_det {R : ℂ → ModelRHP (Fin 2) ι} {D : JumpData (Fin 2) ι}</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    {J : ι → Matrix (Fin 2) (Fin 2) ℂ} {Q Q' : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} {c : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q') (hs : s ∈ U) :</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    ∀ k &lt; N, mulCoeff (<span class="lk">fun</span> k ↦ c k s) (<span class="lk">fun</span> k ↦ (c k s).adjugate) k = <span class="lk">if</span> k = 0 <span class="lk">then</span> 1 <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> h1 := (h.expansion s hs).hasExpansion</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">have</span> h2 : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N (<span class="lk">fun</span> k ↦ (c k s).adjugate)</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>      <span class="lk">fun</span> z ↦ (Ψ s z * ((R s).rightFactor z)⁻¹).adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    <span class="lk">have</span> e : ∀ A : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        A.adjugate = !![0, 1; -1, 0] * A.transpose * !![0, -1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      intro A</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      ext i j</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; </span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>        <span class="lk">simp</span> [Matrix.adjugate_fin_two, Matrix.mul_apply, Matrix.vecMul, dotProduct]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">simp</span> only [e]</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">exact</span> ((h1.map (LinearMap.toContinuousLinearMap</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>      (Matrix.transposeLinearEquiv (Fin 2) (Fin 2) ℂ ℂ).toLinearMap)).const_mul _).mul_const _</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">have</span> h3 : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      (<span class="lk">fun</span> k ↦ <span class="lk">if</span> k = 0 <span class="lk">then</span> (1 : Matrix (Fin 2) (Fin 2) ℂ) <span class="lk">else</span> 0) <span class="lk">fun</span> _ ↦ 1 :=</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    .of_sum inf_le_left N 1 (<span class="lk">fun</span> k hk ↦ ite_eq_right (<span class="lk">by</span> omega))</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">refine</span> ((h1.mul h2 inf_le_left).congr ?_ <span class="lk">fun</span> _ _ ↦ rfl).unique inf_le_left h3</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  filter_upwards [hR.det_rightFactor, mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz hzD</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">rw</span> [Matrix.mul_adjugate, Matrix.det_mul, h.det_eq_one hR hs z hzD, Matrix.det_nonsing_inv,</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    hz s hs, Ring.inverse_one, one_mul, one_smul]</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a><span class="lc">/-- The first coefficient of a two by two problem has trace zero. -/</span></span>
+<span class="ln" id="L313"><a id="coeff_trace"></a><a class="no" href="#L313">313</a><span class="lk">theorem</span> coeff_trace {R : ℂ → ModelRHP (Fin 2) ι} {D : JumpData (Fin 2) ι}</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    {J : ι → Matrix (Fin 2) (Fin 2) ℂ} {Q Q' : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} {c : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    (h : IsSolutionFamily R D U (N + 2) Ψ c) (hR : IsLaxProblem R D J U Q Q') (hs : s ∈ U) :</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    c 1 s 1 1 = -c 1 s 0 0 := <span class="lk">by</span></span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">have</span> h1 := h.coeff_det hR hs 1 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  <span class="lk">have</span> h0 : c 0 s = 1 := h.coeff_zero hR hs</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  <span class="lk">have</span> e : mulCoeff (<span class="lk">fun</span> k ↦ c k s) (<span class="lk">fun</span> k ↦ (c k s).adjugate) 1 =</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      c 0 s * (c 1 s).adjugate + c 1 s * (c 0 s).adjugate := <span class="lk">by</span></span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">simp</span> [mulCoeff, Finset.Nat.antidiagonal_succ]</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  <span class="lk">rw</span> [e, h0, Matrix.adjugate_one, Matrix.one_mul, Matrix.mul_one, Matrix.adjugate_fin_two] at h1</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">have</span> h2 : c 1 s 1 1 + c 1 s 0 0 = 0 := congrFun (congrFun h1 0) 0</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  linear_combination h2</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a></span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a><span class="lc">/-- The expansion of `∂_z G`. -/</span></span>
+<span class="ln" id="L328"><a id="expansion_z"></a><a class="no" href="#L328">328</a><span class="lk">theorem</span> expansion_z (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    (hs : s ∈ U) : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N (derivCoeff <span class="lk">fun</span> k ↦ c k s)</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      (deriv <span class="lk">fun</span> z ↦ Ψ s z * ((R s).rightFactor z)⁻¹) :=</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  (h.expansion s hs).hasExpansion.deriv_of_gauge one_pos (hR.disjoint hs) hR.jump</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    (h.differentiableOn hR hs) (h.hasJump hR hs) hR.separated (hR.gauge s hs N) (<span class="lk">by</span></span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      filter_upwards [hR.hasDerivAt, hR.det_rightFactor] <span class="lk">with</span> z h1 h2</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      <span class="lk">exact</span> ⟨(h1 s hs).differentiableAt, h2 s hs⟩)</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a><span class="lc">/-- The expansion of `∂_s G`. -/</span></span>
+<span class="ln" id="L337"><a id="expansion_s"></a><a class="no" href="#L337">337</a><span class="lk">theorem</span> expansion_s (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    (hs : s ∈ U) : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N (<span class="lk">fun</span> k ↦ deriv (c k) s)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      <span class="lk">fun</span> z ↦ deriv (<span class="lk">fun</span> s ↦ Ψ s z * ((R s).rightFactor z)⁻¹) s := <span class="lk">by</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">refine</span> (h.expansion s hs).deriv inf_le_left ?_</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  filter_upwards [h.eventually_param hR hs] <span class="lk">with</span> p hp</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">exact</span> hp.2.2.mul (hp.2.1.matrix_inv_of_ne (<span class="lk">by</span> <span class="lk">rw</span> [hp.1]; <span class="lk">exact</span> one_ne_zero))</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a><span class="lc">/-- **The Lax equation in `z`.** -/</span></span>
+<span class="ln" id="L346"><a id="lax_z"></a><a class="no" href="#L346">346</a><span class="lk">theorem</span> lax_z (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    (hs : s ∈ U) {P : ℂ → Matrix n n ℂ} {p q : ℕ → Matrix n n ℂ}</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    (hP : DifferentiableOn ℂ P D.basePointsᶜ)</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    (hsing : ∀ b ∈ D.basePoints,</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>      HasWeakSingularity (<span class="lk">fun</span> z ↦ deriv (Ψ s) z * (Ψ s z)⁻¹ - P z) D.contour b)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    (hp : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) (d + 1) p <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z)</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    (hq : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) (d + 1) q <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • Q s z)</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    (hN : d + 1 ≤ N)</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    (h0 : ∀ k &lt; d + 1, defectCoeff d p q (<span class="lk">fun</span> k ↦ c k s) (derivCoeff <span class="lk">fun</span> k ↦ c k s) k = 0) :</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    ∀ z ∈ D.contourᶜ, HasDerivAt (Ψ s) (P z * Ψ s z) z := <span class="lk">by</span></span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">refine</span> hasDerivAt_of_defect (R := (R s).rightFactor) (Q := Q s) (hR.disjoint hs) hR.jump</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    (h.differentiableOn hR hs) (h.hasJump hR hs) (h.det_eq_one hR hs) hP hsing ?_</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>    (h.tendsto_one hR hs) ?_</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  · filter_upwards [hR.hasDerivAt, hR.det_rightFactor] <span class="lk">with</span> z h1 h2 using ⟨h1 s hs, h2 s hs⟩</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  · <span class="lk">exact</span> (HasExpansion.defect inf_le_left hp hq</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>      ((h.expansion s hs).hasExpansion.mono hN inf_le_left)</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>      ((h.expansion_z hR hs).mono hN inf_le_left)).tendsto_zero inf_le_left h0</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a><span class="lc">/-- If the Lax equation in `z` holds, then all coefficients of the defect vanish. -/</span></span>
+<span class="ln" id="L365"><a id="coeff_z"></a><a class="no" href="#L365">365</a><span class="lk">theorem</span> coeff_z (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    (hs : s ∈ U) {P : ℂ → Matrix n n ℂ} {p q : ℕ → Matrix n n ℂ}</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    (hp : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N p <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z)</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    (hq : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N q <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • Q s z)</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    (hlax : ∀ z ∈ D.contourᶜ, HasDerivAt (Ψ s) (P z * Ψ s z) z) :</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    ∀ k &lt; N, defectCoeff d p q (<span class="lk">fun</span> k ↦ c k s) (derivCoeff <span class="lk">fun</span> k ↦ c k s) k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">refine</span> HasExpansion.eq_zero inf_le_left ((HasExpansion.defect inf_le_left hp hq</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    (h.expansion s hs).hasExpansion (h.expansion_z hR hs)).congr ?_ <span class="lk">fun</span> _ _ ↦ rfl)</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  filter_upwards [hR.hasDerivAt, hR.det_rightFactor, mem_inf_of_right (mem_principal_self _)]</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">with</span> z h1 h2 hz</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">rw</span> [(hasDerivAt_mul_inv (hlax z hz) (h1 s hs) (h2 s hs)).deriv, sub_add_cancel, sub_self,</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    smul_zero]</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a><span class="lc">/-- **The Lax equation in `s`**, if the behaviour at the base points does not depend on `s`. -/</span></span>
+<span class="ln" id="L380"><a id="lax_s"></a><a class="no" href="#L380">380</a><span class="lk">theorem</span> lax_s (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    (hloc : ∀ s t, (R s).localBehavior = (R t).localBehavior) (hs : s ∈ U)</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    {P : ℂ → Matrix n n ℂ} {p q : ℕ → Matrix n n ℂ} (hP : Differentiable ℂ P)</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    (hp : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) (d + 1) p <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z)</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    (hq : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) (d + 1) q <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • Q' s z)</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    (hN : d + 1 ≤ N)</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>    (h0 : ∀ k &lt; d + 1, defectCoeff d p q (<span class="lk">fun</span> k ↦ c k s) (<span class="lk">fun</span> k ↦ deriv (c k) s) k = 0) :</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    ∀ z ∈ D.contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s z) (P z * Ψ s z) s := <span class="lk">by</span></span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> hU : ∀ᶠ t <span class="lk">in</span> 𝓝 s, t ∈ U := hR.isOpen.mem_nhds hs</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">refine</span> hasDerivAt_param_of_defect (R := <span class="lk">fun</span> s ↦ (R s).rightFactor) (Q := Q' s) (hR.disjoint hs)</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    hR.jump.det_jump ?_ (h.det_eq_one hR hs) ?_ ?_ (hR.ratio s hs)</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    (h.expansion s hs) hP ?_ (h.tendsto_one hR hs) ?_</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  · filter_upwards [hU] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>    <span class="lk">refine</span> ⟨h.differentiableOn hR ht, h.hasJump hR ht, ?_⟩</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    <span class="lk">have</span> h1 := (hR.admissible s hs).weak_mul_adjugate (Ψ t) (Ψ s)</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      (hloc t s ▸ (h.isSolution t ht).localBehavior) (h.isSolution s hs).localBehavior</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    rwa [hR.toJumpData s] at h1</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  · filter_upwards [hU] <span class="lk">with</span> t ht using h.differentiableAt t ht</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  · filter_upwards [h.eventually_param hR hs] <span class="lk">with</span> p hp using ⟨hp.1, hp.2.1⟩</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>  · filter_upwards [hR.hasDerivAt_param] <span class="lk">with</span> z hz using hz s hs</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  · <span class="lk">exact</span> (HasExpansion.defect inf_le_left hp hq</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      ((h.expansion s hs).hasExpansion.mono hN inf_le_left)</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>      ((h.expansion_s hR hs).mono hN inf_le_left)).tendsto_zero inf_le_left h0</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a></span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a><span class="lc">/-- If the Lax equation in `s` holds, then all coefficients of the defect vanish. -/</span></span>
+<span class="ln" id="L405"><a id="coeff_s"></a><a class="no" href="#L405">405</a><span class="lk">theorem</span> coeff_s (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>    (hs : s ∈ U) {P : ℂ → Matrix n n ℂ} {p q : ℕ → Matrix n n ℂ}</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    (hp : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N p <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z)</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    (hq : HasExpansion (cobounded ℂ ⊓ 𝓟 D.contourᶜ) N q <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • Q' s z)</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>    (hlax : ∀ z ∈ D.contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s z) (P z * Ψ s z) s) :</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    ∀ k &lt; N, defectCoeff d p q (<span class="lk">fun</span> k ↦ c k s) (<span class="lk">fun</span> k ↦ deriv (c k) s) k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">refine</span> HasExpansion.eq_zero inf_le_left ((HasExpansion.defect inf_le_left hp hq</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    (h.expansion s hs).hasExpansion (h.expansion_s hR hs)).congr ?_ <span class="lk">fun</span> _ _ ↦ rfl)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  filter_upwards [hR.hasDerivAt_param, hR.det_rightFactor, mem_inf_of_right (mem_principal_self _)]</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    <span class="lk">with</span> z h1 h2 hz</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">rw</span> [(hasDerivAt_mul_inv (Ψ := <span class="lk">fun</span> s ↦ Ψ s z) (hlax z hz) (h1 s hs) (h2 s hs)).deriv,</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    sub_add_cancel, sub_self, smul_zero]</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a></span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a><span class="lc">/-- **The compatibility condition.** -/</span></span>
+<span class="ln" id="L420"><a id="compatibility"></a><a class="no" href="#L420">420</a><span class="lk">theorem</span> compatibility (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    (hs : s ∈ U) {A : ℂ → ℂ → Matrix n n ℂ} {B : ℂ → Matrix n n ℂ}</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    (hA : ∀ s ∈ U, ∀ z ∈ D.contourᶜ, HasDerivAt (Ψ s) (A s z * Ψ s z) z)</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    (hB : ∀ z ∈ D.contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s z) (B z * Ψ s z) s)</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    (hBd : Differentiable ℂ B) :</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ A s z)</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      (deriv B z + B z * A s z - A s z * B z) s := <span class="lk">by</span></span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  <span class="lk">have</span> hU : ∀ᶠ t <span class="lk">in</span> 𝓝 s, t ∈ U := hR.isOpen.mem_nhds hs</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  <span class="lk">have</span> hΓ := (D.isPiecewiseLinear (hR.disjoint hs)).isClosed.isOpen_compl</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>  <span class="lk">refine</span> hasDerivAt_lax_of_expansion (R := <span class="lk">fun</span> s ↦ (R s).rightFactor) hΓ ?_ ?_ ?_ ?_</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    (h.expansion s hs) ?_ hB hBd</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  · filter_upwards [hU] <span class="lk">with</span> t ht using h.det_eq_one hR ht</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  · filter_upwards [hU] <span class="lk">with</span> t ht using h.differentiableAt t ht</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  · filter_upwards [h.eventually_param hR hs] <span class="lk">with</span> p hp using ⟨hp.1, hp.2.1⟩</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  · filter_upwards [hR.continuousAt] <span class="lk">with</span> z hz using hz s hs</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>  · filter_upwards [hU] <span class="lk">with</span> t ht using hA t ht</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a></span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a><span class="lc">/-- The compatibility condition for `A = z L + A₀ + z⁻¹ Y` and `B = z L + B₀`, where `A₀ - B₀`</span></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a><span class="lc">commutes with `L`. -/</span></span>
+<span class="ln" id="L440"><a id="compatibility_pole"></a><a class="no" href="#L440">440</a><span class="lk">theorem</span> compatibility_pole (h : IsSolutionFamily R D U N Ψ c) (hR : IsLaxProblem R D J U Q Q')</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    (hs : s ∈ U) {L B₀ : Matrix n n ℂ} {A₀ Y : ℂ → Matrix n n ℂ}</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>    (hA : ∀ s ∈ U, ∀ z ∈ D.contourᶜ, HasDerivAt (Ψ s) ((z • L + A₀ s + z⁻¹ • Y s) * Ψ s z) z)</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    (hB : ∀ z ∈ D.contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s z) ((z • L + B₀) * Ψ s z) s)</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    (hL : L * A₀ s - A₀ s * L = L * B₀ - B₀ * L) :</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    HasDerivAt A₀ (L + (L * Y s - Y s * L) + (B₀ * A₀ s - A₀ s * B₀)) s ∧</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      HasDerivAt Y (B₀ * Y s - Y s * B₀) s := <span class="lk">by</span></span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>  <span class="lk">have</span> hBd : ∀ z : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ z • L + B₀) L z := <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>    (((hasDerivAt_id z).smul_const L).add_const B₀).congr_deriv (one_smul _ _)</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>  <span class="lk">have</span> h1 := h.compatibility hR hs (A := <span class="lk">fun</span> s z ↦ z • L + A₀ s + z⁻¹ • Y s)</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>    (B := <span class="lk">fun</span> z ↦ z • L + B₀) hA hB <span class="lk">fun</span> z ↦ (hBd z).differentiableAt</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  <span class="lk">refine</span> hasDerivAt_of_laurent (l := cobounded ℂ ⊓ 𝓟 D.contourᶜ) inf_le_left ?_</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>  <span class="lk">have</span> hoff : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, z ≠ 0 :=</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>    (eventually_ne_cobounded (0 : ℂ)).filter_mono inf_le_left</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  filter_upwards [h1, hoff] <span class="lk">with</span> z hz h0</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  <span class="lk">have</span> h2 := hz.sub (hasDerivAt_const s (z • L))</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  <span class="lk">refine</span> (h2.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>  · <span class="lk">simp</span> only [Pi.sub_apply]; abel</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>  · <span class="lk">have</span> e2 : L + (z • L + B₀) * (z • L + A₀ s + z⁻¹ • Y s) -</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>        (z • L + A₀ s + z⁻¹ • Y s) * (z • L + B₀) =</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>        L + z • ((L * A₀ s - A₀ s * L) - (L * B₀ - B₀ * L)) +</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>        (z * z⁻¹) • (L * Y s - Y s * L) + (B₀ * A₀ s - A₀ s * B₀) +</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>        z⁻¹ • (B₀ * Y s - Y s * B₀) := <span class="lk">by</span></span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>      <span class="lk">simp</span> only [Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul]</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      <span class="lk">module</span></span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    <span class="lk">rw</span> [(hBd z).deriv, sub_zero, e2, hL, sub_self, smul_zero, add_zero, mul_inv_cancel₀ h0,</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      one_smul]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a></span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a><span class="lk">end</span> IsSolutionFamily</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a></span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

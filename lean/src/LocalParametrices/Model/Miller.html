@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/Miller.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/Miller.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/Miller.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Sectors</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.ParabolicCylinder</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Chapter 10: the parabolic cylinder parametrix with complex parameters (Miller form)</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">The parameters are complex numbers `p`, `τp = τ₊`, `τm = τ₋` with `τ₊ τ₋ = exp (2πp) - 1`.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">-/</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">/-! ### The model problem -/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">/-- The angles of the five rays, in increasing order. In the numbering of the chapter these are</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">`Σ₄, Σ₅, Σ₁, Σ₂, Σ₃`. -/</span></span>
+<span class="ln" id="L23"><a id="millerAngle"></a><a class="no" href="#L23">23</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerAngle : Fin 5 → ℝ := ![-(3 * π / 4), -(π / 4), π / 4, 3 * π / 4, π]</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-- Rays and jumps. The jumps are those of `Σ₄, Σ₅, Σ₁, Σ₂, Σ₃`, in this order. -/</span></span>
+<span class="ln" id="L26"><a id="millerJumpData"></a><a class="no" href="#L26">26</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerJumpData (p τp τm : ℂ) : JumpData (Fin 2) (Fin 5) <span class="lk">where</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  ray k := Ray.ofAngle (millerAngle k)</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  jump := ![<span class="lk">fun</span> ξ ↦ !![1, 0; -τp * exp (-(2 * π * p)) * exp (I * ξ ^ 2), 1],</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>    <span class="lk">fun</span> ξ ↦ !![1, τm * exp (-(I * ξ ^ 2)); 0, 1],</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>    <span class="lk">fun</span> ξ ↦ !![1, 0; τp * exp (I * ξ ^ 2), 1],</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    <span class="lk">fun</span> ξ ↦ !![1, -τm * exp (-(2 * π * p)) * exp (-(I * ξ ^ 2)); 0, 1],</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    <span class="lk">fun</span> _ ↦ !![exp (-(2 * π * p)), 0; 0, exp (2 * π * p)]]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- `ξ ^ (-i p σ₃)`. -/</span></span>
+<span class="ln" id="L35"><a id="millerRight"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerRight (p ξ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  !![ξ ^ (-(I * p)), 0; 0, ξ ^ (I * p)]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- **The model problem.** The chapter only asks for `P ξ^(i p σ₃) → 1` at infinity, that is, for a</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lc">solution in the sense of `ModelRHP.IsLimitSolution`. -/</span></span>
+<span class="ln" id="L40"><a id="millerRHP"></a><a class="no" href="#L40">40</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerRHP (p τp τm : ℂ) : ModelRHP (Fin 2) (Fin 5) <span class="lk">where</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  toJumpData := millerJumpData p τp τm</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  localBehavior P := P =O[𝓝[(millerJumpData p τp τm).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  leftFactor _ := 1</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  rightFactor := millerRight p</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  expansion _ := 1</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  decay := 1</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lk">variable</span> {p τp τm r s ξ : ℂ}</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a id="millerAngle_isSectorAngles"></a><a class="no" href="#L50">50</a><span class="lk">theorem</span> millerAngle_isSectorAngles : IsSectorAngles millerAngle <span class="lk">where</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  strictMono := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    <span class="lk">have</span> := Real.pi_pos</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    <span class="lk">refine</span> Fin.strictMono_iff_lt_succ.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerAngle] &lt;;&gt; linarith</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  neg_pi_lt := <span class="lk">by</span> <span class="lk">simp</span> [millerAngle]; linarith [Real.pi_pos]</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  last := rfl</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a id="det_millerRight"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> det_millerRight (h : ξ ≠ 0) : (millerRight p ξ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">rw</span> [millerRight, Matrix.det_fin_two_of, ← cpow_add _ _ h]; <span class="lk">simp</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a id="millerRight_inv"></a><a class="no" href="#L61">61</a><span class="lk">theorem</span> millerRight_inv (h : ξ ≠ 0) :</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    (millerRight p ξ)⁻¹ = !![ξ ^ (I * p), 0; 0, ξ ^ (-(I * p))] := <span class="lk">by</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">rw</span> [inv_eq_of_det_one (det_millerRight h), millerRight]; <span class="lk">simp</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a></span>
+<span class="ln" id="L65"><a id="millerRHP_admissible"></a><a class="no" href="#L65">65</a><span class="lk">theorem</span> millerRHP_admissible (p τp τm : ℂ) : (millerRHP p τp τm).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">refine</span> .of_bounded (<span class="lk">fun</span> _ ↦ rfl) millerAngle_isSectorAngles.disjoint (<span class="lk">fun</span> _ h ↦ h) (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    (<span class="lk">fun</span> j z _ ↦ ?_) ?_ tendsto_const_nhds one_pos</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  · change ((millerJumpData p τp τm).jump j z).det = 1</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerJumpData, Matrix.det_fin_two, ← exp_add]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  · filter_upwards [(eventually_ne_cobounded (0 : ℂ)).filter_mono inf_le_left] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    <span class="lk">exact</span> det_millerRight hz</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a><span class="lc">/-! ### The connection coefficients -/</span></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a><span class="lc">/-- The relations between the parameters and the coefficients `r`, `s` of the chapter, written</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lc">without division, so that they make sense for all values of `p`. -/</span></span>
+<span class="ln" id="L77"><a id="MillerCoeff"></a><a class="no" href="#L77">77</a><span class="lk">structure</span> MillerCoeff (p τp τm r s : ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  compat : τp * τm = exp (2 * π * p) - 1</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  mul_eq : r * s = -2 * p</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  r_minus : r * (Gamma (1 - I * p))⁻¹ * √π =</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    exp (3 * π / 4 * I) * τm * exp (-(π * p / 2)) * 2 ^ (I * p)</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  r_plus : r * τp = 2 * exp (π / 4 * I) * √π * exp (π * p / 2) * 2 ^ (I * p) * (Gamma (I * p))⁻¹</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  s_plus : s * (Gamma (1 + I * p))⁻¹ * √π =</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    exp (π / 4 * I) * τp * exp (-(π * p / 2)) * 2 ^ (-(I * p))</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  s_minus : s * τm =</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    2 * exp (3 * π / 4 * I) * √π * exp (π * p / 2) * 2 ^ (-(I * p)) * (Gamma (-(I * p)))⁻¹</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a><span class="lc">/-! ### The explicit solution -/</span></span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a><span class="lc">/-- The first column, on the sheet determined by the angle `γ`. -/</span></span>
+<span class="ln" id="L91"><a id="millerU"></a><a class="no" href="#L91">91</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerU (p s : ℂ) (γ : ℝ) (ξ : ℂ) : Fin 2 → ℂ :=</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  ![2 ^ (I * p / 2) * exp (γ * (I * p) * I) * weberH (I * p) (√2 * (exp (γ * I) * ξ)),</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    I * s / 2 * (√2 * exp (γ * I)) * (2 ^ (I * p / 2) * exp (γ * (I * p) * I)) *</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      weberH (1 + I * p) (√2 * (exp (γ * I) * ξ))]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a><span class="lc">/-- The second column, on the sheet determined by the angle `γ`. -/</span></span>
+<span class="ln" id="L97"><a id="millerV"></a><a class="no" href="#L97">97</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerV (p r : ℂ) (γ : ℝ) (ξ : ℂ) : Fin 2 → ℂ :=</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  ![-(I * r / 2) * (√2 * exp (γ * I)) * (2 ^ (-(I * p / 2)) * exp (γ * -(I * p) * I)) *</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>      weberH (1 - I * p) (√2 * (exp (γ * I) * ξ)),</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    2 ^ (-(I * p / 2)) * exp (γ * -(I * p) * I) * weberH (-(I * p)) (√2 * (exp (γ * I) * ξ))]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a><span class="lc">/-- The entire matrix with columns `millerU` and `millerV`. -/</span></span>
+<span class="ln" id="L103"><a id="millerMat"></a><a class="no" href="#L103">103</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerMat (p r s : ℂ) (γ₁ γ₂ : ℝ) (ξ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  !![millerU p s γ₁ ξ 0, millerV p r γ₂ ξ 0; millerU p s γ₁ ξ 1, millerV p r γ₂ ξ 1]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a><span class="lc">/-- The sheets used in the sectors `S₋₂, S₋₁, S₀, S₁, S₂`. -/</span></span>
+<span class="ln" id="L107"><a id="millerSheet"></a><a class="no" href="#L107">107</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerSheet : Fin 5 → ℝ × ℝ :=</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  ![(5 * π / 4, 3 * π / 4), (π / 4, 3 * π / 4), (π / 4, -(π / 4)), (-(3 * π / 4), -(π / 4)),</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    (-(3 * π / 4), -(5 * π / 4))]</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a><span class="lc">/-- A function given, in each of the five sectors, by a member `F γ₁ γ₂` of a family of functions</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a><span class="lc">which depends on two sheets. -/</span></span>
+<span class="ln" id="L113"><a id="onSheets"></a><a class="no" href="#L113">113</a><span class="lk">noncomputable</span> <span class="lk">def</span> onSheets (F : ℝ → ℝ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (ξ : ℂ) :</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">if</span> arg ξ &lt; -(3 * π / 4) <span class="lk">then</span> F (5 * π / 4) (3 * π / 4) ξ</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">else</span> <span class="lk">if</span> arg ξ &lt; -(π / 4) <span class="lk">then</span> F (π / 4) (3 * π / 4) ξ</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">else</span> <span class="lk">if</span> arg ξ &lt; π / 4 <span class="lk">then</span> F (π / 4) (-(π / 4)) ξ</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">else</span> <span class="lk">if</span> arg ξ &lt; 3 * π / 4 <span class="lk">then</span> F (-(3 * π / 4)) (-(π / 4)) ξ</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">else</span> F (-(3 * π / 4)) (-(5 * π / 4)) ξ</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a id="onSheets_isSectorial"></a><a class="no" href="#L121">121</a><span class="lk">theorem</span> onSheets_isSectorial (F : ℝ → ℝ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    IsSectorial millerAngle (onSheets F) <span class="lk">fun</span> k ↦ F (millerSheet k).1 (millerSheet k).2 := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  intro k z _ hz</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := hz</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  fin_cases k</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  · change arg z &lt; -(3 * π / 4) at h2</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">rw</span> [onSheets, ite_eq_left h2]; rfl</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  · change -(3 * π / 4) &lt; arg z at h1</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    change arg z &lt; -(π / 4) at h2</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">rw</span> [onSheets, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left h2]; rfl</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  · change -(π / 4) &lt; arg z at h1</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    change arg z &lt; π / 4 at h2</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">rw</span> [onSheets, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left h2]; rfl</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  · change π / 4 &lt; arg z at h1</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    change arg z &lt; 3 * π / 4 at h2</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">rw</span> [onSheets, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left h2]; rfl</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  · change 3 * π / 4 &lt; arg z at h1</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">rw</span> [onSheets, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]; rfl</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a><span class="lc">/-- **The explicit solution**, sector by sector. -/</span></span>
+<span class="ln" id="L144"><a id="millerP"></a><a class="no" href="#L144">144</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerP (p r s ξ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  onSheets (millerMat p r s) ξ</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a></span>
+<span class="ln" id="L147"><a id="millerP_isSectorial"></a><a class="no" href="#L147">147</a><span class="lk">theorem</span> millerP_isSectorial (p r s : ℂ) : IsSectorial millerAngle (millerP p r s)</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">fun</span> k ↦ millerMat p r s (millerSheet k).1 (millerSheet k).2 :=</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  onSheets_isSectorial _</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a><span class="lc">/-- Complex conjugation exchanges the sheets. -/</span></span>
+<span class="ln" id="L152"><a id="onSheets_conj"></a><a class="no" href="#L152">152</a><span class="lk">theorem</span> onSheets_conj (F G : ℝ → ℝ → ℂ → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    (h0 : ∀ k, arg ξ ≠ millerAngle k) :</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    ∃ γ₁ γ₂ : ℝ, onSheets F ξ = F γ₁ γ₂ ξ ∧</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      onSheets G ((starRingEnd ℂ) ξ) = G (-γ₂) (-γ₁) ((starRingEnd ℂ) ξ) := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">have</span> n0 : arg ξ ≠ -(3 * π / 4) := h0 0</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> n1 : arg ξ ≠ -(π / 4) := h0 1</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  <span class="lk">have</span> n2 : arg ξ ≠ π / 4 := h0 2</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">have</span> n3 : arg ξ ≠ 3 * π / 4 := h0 3</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">have</span> n4 : arg ξ ≠ π := h0 4</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">simp</span> only [onSheets, arg_conj, ite_eq_right n4]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  rcases lt_or_gt_of_ne n0 <span class="lk">with</span> h1 | h1</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  · <span class="lk">refine</span> ⟨_, _, ite_eq_left h1, ?_⟩</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  rcases lt_or_gt_of_ne n1 <span class="lk">with</span> h2 | h2</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  · <span class="lk">refine</span> ⟨_, _, (ite_eq_right (<span class="lk">by</span> linarith)).trans (ite_eq_left h2), ?_⟩</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  rcases lt_or_gt_of_ne n2 <span class="lk">with</span> h3 | h3</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  · <span class="lk">refine</span> ⟨π / 4, -(π / 4), ?_, ?_⟩</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left h3]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>        neg_neg]</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  rcases lt_or_gt_of_ne n3 <span class="lk">with</span> h4 | h4</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  · <span class="lk">refine</span> ⟨-(3 * π / 4), -(π / 4), ?_, ?_⟩</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>        ite_eq_left h4]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left (<span class="lk">by</span> linarith), neg_neg, neg_neg]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  · <span class="lk">refine</span> ⟨-(3 * π / 4), -(5 * π / 4), ?_, ?_⟩</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    · <span class="lk">rw</span> [ite_eq_left (<span class="lk">by</span> linarith), neg_neg, neg_neg]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a><span class="lc">/-- The rotation by `π` shifts the sheets. -/</span></span>
+<span class="ln" id="L187"><a id="onSheets_neg"></a><a class="no" href="#L187">187</a><span class="lk">theorem</span> onSheets_neg (F G : ℝ → ℝ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (hξ : 0 &lt; ξ.im)</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    (h0 : ∀ k, arg ξ ≠ millerAngle k) : ∃ γ₁ γ₂ : ℝ,</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      onSheets F ξ = F (γ₁ - π) (γ₂ - π) ξ ∧ onSheets G (-ξ) = G γ₁ γ₂ (-ξ) := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> h1 : 0 ≤ arg ξ := arg_nonneg_iff.2 hξ.le</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> n1 : arg ξ ≠ π / 4 := h0 2</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">have</span> n2 : arg ξ ≠ 3 * π / 4 := h0 3</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">have</span> n3 : arg ξ ≠ 0 := <span class="lk">fun</span> h ↦ hξ.ne' (arg_eq_zero_iff.1 h).2</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">have</span> h1' : 0 &lt; arg ξ := lt_of_le_of_ne h1 n3.symm</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">simp</span> only [onSheets, arg_neg_eq_arg_sub_pi_of_im_pos hξ]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> e1 : 5 * π / 4 - π = π / 4 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">have</span> e2 : 3 * π / 4 - π = -(π / 4) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> e3 : π / 4 - π = -(3 * π / 4) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">have</span> e4 : -(π / 4) - π = -(5 * π / 4) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  rcases lt_or_gt_of_ne n1 <span class="lk">with</span> h2 | h2</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  · <span class="lk">refine</span> ⟨5 * π / 4, 3 * π / 4, ?_, ?_⟩</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left h2, e1, e2]</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    · <span class="lk">rw</span> [ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  rcases lt_or_gt_of_ne n2 <span class="lk">with</span> h3 | h3</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  · <span class="lk">refine</span> ⟨π / 4, 3 * π / 4, ?_, ?_⟩</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>        ite_eq_left h3, e3, e2]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  · <span class="lk">have</span> h4 := arg_le_pi ξ</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    <span class="lk">refine</span> ⟨π / 4, -(π / 4), ?_, ?_⟩</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>        ite_eq_right (<span class="lk">by</span> linarith), e3, e4]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    · <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a id="differentiable_millerMat"></a><a class="no" href="#L216">216</a><span class="lk">theorem</span> differentiable_millerMat (p r s : ℂ) (γ₁ γ₂ : ℝ) :</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    Differentiable ℂ (millerMat p r s γ₁ γ₂) := <span class="lk">by</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> h : ∀ (a : ℂ) (γ : ℝ), Differentiable ℂ <span class="lk">fun</span> ξ ↦ weberH a (√2 * (exp (γ * I) * ξ)) :=</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">fun</span> a γ ↦ (differentiable_weberH a).comp (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  intro z</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">rw</span> [← differentiableWithinAt_univ]</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">refine</span> ModelRHP.differentiableWithinAt_matrix <span class="lk">fun</span> i j ↦ DifferentiableAt.differentiableWithinAt ?_</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  | 0, 0 =&gt; <span class="lk">exact</span> ((h _ _) z).const_mul _</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  | 0, 1 =&gt; <span class="lk">exact</span> ((h _ _) z).const_mul _</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  | 1, 0 =&gt; <span class="lk">exact</span> ((h _ _) z).const_mul _</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  | 1, 1 =&gt; <span class="lk">exact</span> ((h _ _) z).const_mul _</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a><span class="lc">/-! ### The jumps -/</span></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a></span>
+<span class="ln" id="L231"><a id="sqrt_two_mul_self&#x27;"></a><a class="no" href="#L231">231</a><span class="lk">theorem</span> sqrt_two_mul_self' : (√2 : ℂ) * √2 = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a></span>
+<span class="ln" id="L234"><a id="exp_quarter_sq"></a><a class="no" href="#L234">234</a><span class="lk">theorem</span> exp_quarter_sq : exp (π / 4 * I) ^ 2 = I := <span class="lk">by</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">rw</span> [← exp_natCast_mul]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">have</span> e : ((2 : ℕ) : ℂ) * (π / 4 * I) = π / 2 * I := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">rw</span> [e, exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a></span>
+<span class="ln" id="L239"><a id="exp_angles"></a><a class="no" href="#L239">239</a><span class="lk">theorem</span> exp_angles : exp (((π / 4 : ℝ) : ℂ) * I) = exp (π / 4 * I) ∧</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    exp ((-(π / 4) : ℝ) * I) = -I * exp (π / 4 * I) ∧</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    exp ((3 * π / 4 : ℝ) * I) = I * exp (π / 4 * I) ∧</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    exp ((-(3 * π / 4) : ℝ) * I) = -exp (π / 4 * I) ∧</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    exp ((5 * π / 4 : ℝ) * I) = -exp (π / 4 * I) ∧</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    exp ((-(5 * π / 4) : ℝ) * I) = I * exp (π / 4 * I) := <span class="lk">by</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">have</span> h1 := exp_pi_div_two_mul_I</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> h2 : exp (-(π / 2 * I)) = -I := <span class="lk">by</span> <span class="lk">rw</span> [exp_neg, h1, inv_I]</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> h3 := exp_pi_mul_I</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> h4 : exp (-(π * I)) = -1 := <span class="lk">by</span> <span class="lk">rw</span> [exp_neg, h3]; norm_num</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> push_cast; rfl, ?_, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  · <span class="lk">rw</span> [← h2, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  · trans exp (π / 2 * I) * exp (π / 4 * I)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    · <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    · <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  · trans exp (-(π * I)) * exp (π / 4 * I)</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    · <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    · <span class="lk">rw</span> [h4]; ring</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  · trans exp (π * I) * exp (π / 4 * I)</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    · <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    · <span class="lk">rw</span> [h3]; ring</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  · trans -1 * (-I * exp (π / 4 * I))</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    · <span class="lk">rw</span> [← h2, ← h4, ← exp_add, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    · ring</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a></span>
+<span class="ln" id="L264"><a id="exp_powers"></a><a class="no" href="#L264">264</a><span class="lk">theorem</span> exp_powers (p : ℂ) :</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    exp (((π / 4 : ℝ) : ℂ) * (I * p) * I) = (exp (π * p / 4))⁻¹ ∧</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    exp ((-(3 * π / 4) : ℝ) * (I * p) * I) = exp (π * p / 4) ^ 3 ∧</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    exp ((5 * π / 4 : ℝ) * (I * p) * I) = (exp (π * p / 4) ^ 5)⁻¹ ∧</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    exp ((-(π / 4) : ℝ) * -(I * p) * I) = (exp (π * p / 4))⁻¹ ∧</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    exp ((3 * π / 4 : ℝ) * -(I * p) * I) = exp (π * p / 4) ^ 3 ∧</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    exp ((-(5 * π / 4) : ℝ) * -(I * p) * I) = (exp (π * p / 4) ^ 5)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  all_goals</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_neg]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    congr 1</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    push_cast</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  · linear_combination (π / 4 * p) * I_sq</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  · linear_combination (-(3 * π / 4) * p) * I_sq</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  · linear_combination (5 * π / 4 * p) * I_sq</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  · linear_combination (π / 4 * p) * I_sq</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  · linear_combination (-(3 * π / 4) * p) * I_sq</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  · linear_combination (5 * π / 4 * p) * I_sq</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a></span>
+<span class="ln" id="L283"><a id="exp_connection"></a><a class="no" href="#L283">283</a><span class="lk">theorem</span> exp_connection (p : ℂ) :</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    exp (π * (I * p) * I) = (exp (π * p / 4) ^ 4)⁻¹ ∧</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    exp (π * (I * p - 1) / 2 * I) = -I * (exp (π * p / 4) ^ 2)⁻¹ ∧</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    exp (π * (1 + I * p) * I) = -(exp (π * p / 4) ^ 4)⁻¹ ∧</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    exp (π * (1 + I * p - 1) / 2 * I) = (exp (π * p / 4) ^ 2)⁻¹ ∧</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    exp (π * (1 - I * p) * I) = -exp (π * p / 4) ^ 4 ∧</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    exp (π * (1 - I * p - 1) / 2 * I) = exp (π * p / 4) ^ 2 ∧</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    exp (π * -(I * p) * I) = exp (π * p / 4) ^ 4 ∧</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    exp (π * (-(I * p) - 1) / 2 * I) = -I * exp (π * p / 4) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">have</span> h2 : exp (-(π / 2 * I)) = -I := <span class="lk">by</span> <span class="lk">rw</span> [exp_neg, exp_pi_div_two_mul_I, inv_I]</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  · <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_neg]; congr 1; push_cast; linear_combination π * p * I_sq</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  · <span class="lk">rw</span> [← h2]; <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_neg, ← exp_add]</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    congr 1; push_cast; linear_combination π * p / 2 * I_sq</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  · <span class="lk">rw</span> [← neg_one_mul, ← exp_pi_mul_I]; <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_neg, ← exp_add]</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    congr 1; push_cast; linear_combination π * p * I_sq</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  · <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_neg]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    congr 1; push_cast; linear_combination π * p / 2 * I_sq</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  · <span class="lk">rw</span> [← neg_one_mul, ← exp_pi_mul_I]; <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_add]</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    congr 1; push_cast; linear_combination -π * p * I_sq</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  · <span class="lk">simp</span> only [← exp_natCast_mul]; congr 1; push_cast; linear_combination -π * p / 2 * I_sq</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  · <span class="lk">simp</span> only [← exp_natCast_mul]; congr 1; push_cast; linear_combination -π * p * I_sq</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  · <span class="lk">rw</span> [← h2]; <span class="lk">simp</span> only [← exp_natCast_mul, ← exp_add]</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    congr 1; push_cast; linear_combination -π * p / 2 * I_sq</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a></span>
+<span class="ln" id="L308"><a id="two_cpow_facts"></a><a class="no" href="#L308">308</a><span class="lk">theorem</span> two_cpow_facts (p : ℂ) : (2 : ℂ) ^ (I * p) = (2 ^ (I * p / 2)) ^ 2 ∧</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    (2 : ℂ) ^ (-(I * p / 2)) = (2 ^ (I * p / 2))⁻¹ ∧</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    (2 : ℂ) ^ (-(I * p)) = ((2 ^ (I * p / 2)) ^ 2)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> h : (2 : ℂ) ^ (I * p) = (2 ^ (I * p / 2)) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">rw</span> [pow_two, ← cpow_add _ _ two_ne_zero]; ring_nf</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">exact</span> ⟨h, cpow_neg _ _, <span class="lk">by</span> <span class="lk">rw</span> [cpow_neg, h]⟩</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a></span>
+<span class="ln" id="L315"><a id="exp_coeff"></a><a class="no" href="#L315">315</a><span class="lk">theorem</span> exp_coeff (p : ℂ) : exp (3 * π / 4 * I) = I * exp (π / 4 * I) ∧</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    exp (-(π * p / 2)) = (exp (π * p / 4) ^ 2)⁻¹ ∧ exp (π * p / 2) = exp (π * p / 4) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">refine</span> ⟨?_, ?_, ?_⟩</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  · <span class="lk">rw</span> [← exp_angles.2.2.1]; congr 1; push_cast; ring</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  · <span class="lk">rw</span> [← exp_natCast_mul, ← exp_neg]; congr 1; push_cast; ring</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  · <span class="lk">rw</span> [← exp_natCast_mul]; congr 1; push_cast; ring</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a></span>
+<span class="ln" id="L322"><a id="millerU_jump"></a><a class="no" href="#L322">322</a><span class="lk">theorem</span> millerU_jump (h : MillerCoeff p τp τm r s) (ξ : ℂ) (i : Fin 2) :</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    millerU p s (-(3 * π / 4)) ξ i =</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>      millerU p s (π / 4) ξ i + τp * exp (I * ξ ^ 2) * millerV p r (-(π / 4)) ξ i := <span class="lk">by</span></span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">obtain</span> ⟨a1, a2, -, a4, -, -⟩ := exp_angles</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">obtain</span> ⟨b1, b2, -, b4, -, -⟩ := exp_powers p</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  <span class="lk">obtain</span> ⟨c1, c2, c3, c4, -, -, -, -⟩ := exp_connection p</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">obtain</span> ⟨d1, d2, d3⟩ := two_cpow_facts p</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">obtain</span> ⟨e1, e2, e3⟩ := exp_coeff p</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  <span class="lk">have</span> hr := h.r_plus</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  <span class="lk">have</span> hs := h.s_plus</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  <span class="lk">have</span> hω := exp_quarter_sq</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  <span class="lk">rw</span> [e3, d1] at hr</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">rw</span> [e2, d3] at hs</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (I * p / 2) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> hq := exp_ne_zero (π * p / 4)</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">have</span> x1 : (√2 : ℂ) * (-exp (π / 4 * I) * ξ) = -(√2 * (exp (π / 4 * I) * ξ)) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> x2 : I * -(√2 * (exp (π / 4 * I) * ξ)) = √2 * (-I * exp (π / 4 * I) * ξ) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">have</span> x3 : (-(√2 * (exp (π / 4 * I) * ξ))) ^ 2 / 2 = I * ξ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    linear_combination (exp (π / 4 * I) ^ 2 * ξ ^ 2 / 2) * h22 + ξ ^ 2 * hω</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">have</span> k1 := weberH_connection (I * p) (-(√2 * (exp (π / 4 * I) * ξ)))</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">have</span> k2 := weberH_connection (1 + I * p) (-(√2 * (exp (π / 4 * I) * ξ)))</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">rw</span> [x2, x3, neg_neg] at k1 k2</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">rw</span> [c1, c2] at k1</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  <span class="lk">rw</span> [c3, c4, <span class="lk">show</span> 1 - (1 + I * p) = -(I * p) <span class="lk">by</span> ring] at k2</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">simp</span> only [millerU, millerV, a1, a2, a4, b1, b2, b4, d2, x1]</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">set</span> ω := exp (π / 4 * I)</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">set</span> q := exp (π * p / 4)</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">set</span> T := (2 : ℂ) ^ (I * p / 2)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  fin_cases i</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  · <span class="lk">simp</span> only [Fin.zero_eta, Matrix.cons_val_zero]</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    <span class="lk">rw</span> [k1]</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    generalize (Gamma (I * p))⁻¹ = G at hr ⊢</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    generalize weberH (1 - I * p) (√2 * (-I * ω * ξ)) = W</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    field_simp</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    linear_combination (-I ^ 2 * √2 * exp (I * ξ ^ 2) * W * ω) * hr -</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      2 * √2 * √π * exp (I * ξ ^ 2) * W * q ^ 2 * T ^ 2 * G * (I ^ 2 * hω + I * I_sq)</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  · <span class="lk">simp</span> only [Fin.mk_one, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">rw</span> [k2]</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    generalize (Gamma (1 + I * p))⁻¹ = G at hs ⊢</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    generalize weberH (-(I * p)) (√2 * (-I * ω * ξ)) = W</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    field_simp at hs ⊢</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    linear_combination (-I * ω * √2 ^ 2 * exp (I * ξ ^ 2) * W) * hs -</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      exp (I * ξ ^ 2) * W * τp * (I * ω ^ 2 * h22 + 2 * I * hω + 2 * I_sq)</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a></span>
+<span class="ln" id="L367"><a id="millerV_jump"></a><a class="no" href="#L367">367</a><span class="lk">theorem</span> millerV_jump (h : MillerCoeff p τp τm r s) (ξ : ℂ) (i : Fin 2) :</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    millerV p r (-(π / 4)) ξ i =</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>      millerV p r (3 * π / 4) ξ i + τm * exp (-(I * ξ ^ 2)) * millerU p s (π / 4) ξ i := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">obtain</span> ⟨a1, a2, a3, -, -, -⟩ := exp_angles</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">obtain</span> ⟨b1, -, -, b4, b5, -⟩ := exp_powers p</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">obtain</span> ⟨-, -, -, -, c5, c6, c7, c8⟩ := exp_connection p</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">obtain</span> ⟨d1, d2, d3⟩ := two_cpow_facts p</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">obtain</span> ⟨e1, e2, e3⟩ := exp_coeff p</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">have</span> hr := h.r_minus</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> hs := h.s_minus</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> hω := exp_quarter_sq</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">have</span> h22 := sqrt_two_mul_self'</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">rw</span> [e1, e2, d1] at hr</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  <span class="lk">rw</span> [e1, e3, d3] at hs</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (I * p / 2) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  <span class="lk">have</span> hq := exp_ne_zero (π * p / 4)</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">have</span> x1 : (√2 : ℂ) * (I * exp (π / 4 * I) * ξ) = -(√2 * (-I * exp (π / 4 * I) * ξ)) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  <span class="lk">have</span> x2 : I * (√2 * (-I * exp (π / 4 * I) * ξ)) = √2 * (exp (π / 4 * I) * ξ) := <span class="lk">by</span></span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    linear_combination -√2 * exp (π / 4 * I) * ξ * I_sq</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">have</span> x3 : (√2 * (-I * exp (π / 4 * I) * ξ)) ^ 2 / 2 = -(I * ξ ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    linear_combination (I ^ 2 * exp (π / 4 * I) ^ 2 * ξ ^ 2 / 2) * h22 + I ^ 2 * ξ ^ 2 * hω +</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>      I * ξ ^ 2 * I_sq</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">have</span> k1 := weberH_connection (1 - I * p) (√2 * (-I * exp (π / 4 * I) * ξ))</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  <span class="lk">have</span> k2 := weberH_connection (-(I * p)) (√2 * (-I * exp (π / 4 * I) * ξ))</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  <span class="lk">rw</span> [x2, x3] at k1 k2</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">rw</span> [c5, c6, <span class="lk">show</span> 1 - (1 - I * p) = I * p <span class="lk">by</span> ring] at k1</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">rw</span> [c7, c8, <span class="lk">show</span> 1 - -(I * p) = 1 + I * p <span class="lk">by</span> ring] at k2</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">simp</span> only [millerU, millerV, a1, a2, a3, b1, b4, b5, d2, x1]</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  <span class="lk">set</span> ω := exp (π / 4 * I)</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  <span class="lk">set</span> q := exp (π * p / 4)</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  <span class="lk">set</span> T := (2 : ℂ) ^ (I * p / 2)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  fin_cases i</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>  · <span class="lk">simp</span> only [Fin.zero_eta, Matrix.cons_val_zero]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    <span class="lk">rw</span> [k1]</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    generalize (Gamma (1 - I * p))⁻¹ = G at hr ⊢</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    generalize weberH (I * p) (√2 * (ω * ξ)) = W</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    field_simp at hr ⊢</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    linear_combination (I ^ 2 * ω * √2 ^ 2 * exp (-(I * ξ ^ 2)) * W) * hr +</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>      exp (-(I * ξ ^ 2)) * W * τm * T ^ 2 *</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>        (I ^ 3 * ω ^ 2 * h22 + 2 * I ^ 3 * hω + 2 * (I ^ 2 - 1) * I_sq)</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  · <span class="lk">simp</span> only [Fin.mk_one, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    <span class="lk">rw</span> [k2]</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>    generalize (Gamma (-(I * p)))⁻¹ = G at hs ⊢</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    generalize weberH (1 + I * p) (√2 * (ω * ξ)) = W</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    field_simp at hs ⊢</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    linear_combination (-I * ω * √2 * exp (-(I * ξ ^ 2)) * W) * hs -</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>      2 * √2 * √π * q ^ 2 * G * exp (-(I * ξ ^ 2)) * W * (I ^ 2 * hω + I * I_sq)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a></span>
+<span class="ln" id="L415"><a id="exp_period"></a><a class="no" href="#L415">415</a><span class="lk">theorem</span> exp_period (p : ℂ) : exp (-(2 * π * p)) = (exp (π * p / 4) ^ 8)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">rw</span> [← exp_natCast_mul, ← exp_neg]; congr 1; push_cast; ring</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a></span>
+<span class="ln" id="L418"><a id="millerU_period"></a><a class="no" href="#L418">418</a><span class="lk">theorem</span> millerU_period (p s ξ : ℂ) (i : Fin 2) :</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    millerU p s (5 * π / 4) ξ i = exp (-(2 * π * p)) * millerU p s (-(3 * π / 4)) ξ i := <span class="lk">by</span></span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  <span class="lk">obtain</span> ⟨-, -, -, a4, a5, -⟩ := exp_angles</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">obtain</span> ⟨-, b2, b3, -, -, -⟩ := exp_powers p</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  <span class="lk">have</span> hq := exp_ne_zero (π * p / 4)</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>  <span class="lk">simp</span> only [millerU, a4, a5, b2, b3, exp_period]</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  fin_cases i &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; field_simp</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a></span>
+<span class="ln" id="L426"><a id="millerV_period"></a><a class="no" href="#L426">426</a><span class="lk">theorem</span> millerV_period (p r ξ : ℂ) (i : Fin 2) :</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    millerV p r (-(5 * π / 4)) ξ i = exp (-(2 * π * p)) * millerV p r (3 * π / 4) ξ i := <span class="lk">by</span></span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  <span class="lk">obtain</span> ⟨-, -, a3, -, -, a6⟩ := exp_angles</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  <span class="lk">obtain</span> ⟨-, -, -, -, b5, b6⟩ := exp_powers p</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>  <span class="lk">have</span> hq := exp_ne_zero (π * p / 4)</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>  <span class="lk">simp</span> only [millerV, a3, a6, b5, b6, exp_period]</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  fin_cases i &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; field_simp</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a></span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a><span class="lc">/-- **The jump relations** between the entire matrices of adjacent sectors, at every point. -/</span></span>
+<span class="ln" id="L435"><a id="millerMat_jump"></a><a class="no" href="#L435">435</a><span class="lk">theorem</span> millerMat_jump (h : MillerCoeff p τp τm r s) (z : ℂ) :</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    (∀ j : Fin 4, millerMat p r s (millerSheet j.succ).1 (millerSheet j.succ).2 z =</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>      millerMat p r s (millerSheet j.castSucc).1 (millerSheet j.castSucc).2 z *</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>        (millerJumpData p τp τm).jump j.castSucc z) ∧</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>    millerMat p r s (millerSheet 0).1 (millerSheet 0).2 z =</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>      millerMat p r s (millerSheet 4).1 (millerSheet 4).2 z *</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>        (millerJumpData p τp τm).jump 4 z := <span class="lk">by</span></span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">have</span> e3 : exp (-(2 * π * p)) * exp (2 * π * p) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">have</span> e4 : ∀ z : ℂ, exp (I * z ^ 2) * exp (-(I * z ^ 2)) = 1 := <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>  <span class="lk">have</span> e5 := h.compat</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lc">-- the two jumps which follow from the others</span></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>  <span class="lk">have</span> j4 : ∀ z i, millerU p s (π / 4) z i = millerU p s (5 * π / 4) z i +</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      millerV p r (3 * π / 4) z i * (-τp * exp (-(2 * π * p)) * exp (I * z ^ 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    intro z i</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>    <span class="lk">rw</span> [millerU_period, millerU_jump h, millerV_jump h]</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    linear_combination -(millerU p s (π / 4) z i) * (exp (-(2 * π * p)) * τp * τm * e4 z +</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      exp (-(2 * π * p)) * e5 + e3)</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  <span class="lk">have</span> j2 : ∀ z i, millerV p r (-(5 * π / 4)) z i =</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      millerU p s (-(3 * π / 4)) z i * (-τm * exp (-(2 * π * p)) * exp (-(I * z ^ 2))) +</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>        millerV p r (-(π / 4)) z i := <span class="lk">by</span></span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    intro z i</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    <span class="lk">rw</span> [millerV_period, millerU_jump h, millerV_jump h]</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    linear_combination (millerV p r (3 * π / 4) z i + τm * exp (-(I * z ^ 2)) *</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      millerU p s (π / 4) z i) * (exp (-(2 * π * p)) * τp * τm * e4 z +</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>        exp (-(2 * π * p)) * e5 + e3)</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> j ↦ ?_, ?_⟩</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  · fin_cases j</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    · change millerMat p r s (π / 4) (3 * π / 4) z = millerMat p r s (5 * π / 4) (3 * π / 4) z *</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>        !![1, 0; -τp * exp (-(2 * π * p)) * exp (I * z ^ 2), 1]</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>      ext i j</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerMat, j4 z, -neg_mul]</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    · change millerMat p r s (π / 4) (-(π / 4)) z = millerMat p r s (π / 4) (3 * π / 4) z *</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>        !![1, τm * exp (-(I * z ^ 2)); 0, 1]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>      ext i j</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerMat, millerV_jump h z] &lt;;&gt; ring</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    · change millerMat p r s (-(3 * π / 4)) (-(π / 4)) z = millerMat p r s (π / 4) (-(π / 4)) z *</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>        !![1, 0; τp * exp (I * z ^ 2), 1]</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>      ext i j</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerMat, millerU_jump h z] &lt;;&gt; ring</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    · change millerMat p r s (-(3 * π / 4)) (-(5 * π / 4)) z =</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>        millerMat p r s (-(3 * π / 4)) (-(π / 4)) z *</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>          !![1, -τm * exp (-(2 * π * p)) * exp (-(I * z ^ 2)); 0, 1]</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>      ext i j</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerMat, j2 z, -neg_mul]</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>  · change millerMat p r s (5 * π / 4) (3 * π / 4) z =</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      millerMat p r s (-(3 * π / 4)) (-(5 * π / 4)) z *</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>        !![exp (-(2 * π * p)), 0; 0, exp (2 * π * p)]</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    <span class="lk">have</span> j3 : ∀ i, millerV p r (3 * π / 4) z i =</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>        millerV p r (-(5 * π / 4)) z i * exp (2 * π * p) := <span class="lk">fun</span> i ↦ <span class="lk">by</span></span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>      <span class="lk">rw</span> [millerV_period]; linear_combination -(millerV p r (3 * π / 4) z i) * e3</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    ext i j</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [millerMat, Matrix.mul_fin_two, Matrix.of_apply,</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>      Fin.zero_eta, Fin.mk_one, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>      Matrix.cons_val_fin_one, millerU_period, j3] &lt;;&gt; ring</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a></span>
+<span class="ln" id="L490"><a id="millerP_hasJump"></a><a class="no" href="#L490">490</a><span class="lk">theorem</span> millerP_hasJump (h : MillerCoeff p τp τm r s) :</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>    (millerJumpData p τp τm).HasJump (millerP p r s) := <span class="lk">by</span></span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  <span class="lk">have</span> hc := <span class="lk">fun</span> k z ↦ (differentiable_millerMat p r s (millerSheet k).1</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    (millerSheet k).2).continuous.continuousAt (x := z)</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>  <span class="lk">exact</span> (millerP_isSectorial p r s).hasJump millerAngle_isSectorAngles (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    (<span class="lk">fun</span> k z _ _ ↦ hc k z) (<span class="lk">fun</span> k z _ _ ↦ hc _ z) (<span class="lk">fun</span> z _ _ ↦ hc 0 z)</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    (<span class="lk">fun</span> j z _ _ ↦ (millerMat_jump h z).1 j) <span class="lk">fun</span> z _ _ ↦ (millerMat_jump h z).2</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a></span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

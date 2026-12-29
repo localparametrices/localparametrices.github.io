@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/Stirling.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/Stirling.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/Stirling.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.NumberTheory.ZetaValues</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Stirling</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Gamma.Beta</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Complex.LogBounds</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">/-!</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc"># Stirling's formula in the complex plane</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">Mathlib has Stirling's formula for the factorial. This file proves the expansion of</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">`Γ(w + h)` to every order, for `0 ≤ h ≤ 1`, uniformly in every sector `|arg w| ≤ θ` with `θ &lt; π`</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">[DLMF 5.11.8].</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `norm_sub_sum_bernoulliFun_le`: the expansion of a function on `[0, 1]` in Bernoulli polynomials,</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  which is the Euler-Maclaurin formula with a parameter.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `stirlingCoeff h k`: the coefficient `(-1)^k B_{k+2}(h) / ((k+2)(k+1))` of `w^(-k-1)`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `exists_Gamma_stirling`: `Γ(w + h) = √(2π) exp ((w + h - 1/2) log w - w + ∑ … + O(w^(-K-1)))`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">The proof sums the formula for `log (w + h)` over `w, w + 1, w + 2, …` and uses Euler's limit</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">formula for `Γ`. The constant comes from Mathlib's Stirling formula.</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">-/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">open</span> <span class="lk">scoped</span> Real Nat</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### Expansion in Bernoulli polynomials -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a id="norm_le_of_integral_eq_zero"></a><a class="no" href="#L32">32</a><span class="lk">private</span> <span class="lk">theorem</span> norm_le_of_integral_eq_zero {g g' : ℝ → ℂ} {M : ℝ}</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    (hg : ∀ t ∈ Icc (0 : ℝ) 1, HasDerivAt g (g' t) t) (hM : ∀ t ∈ Icc (0 : ℝ) 1, ‖g' t‖ ≤ M)</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    (h0 : ∫ t <span class="lk">in</span> (0 : ℝ)..1, g t = 0) {h : ℝ} (hh : h ∈ Icc (0 : ℝ) 1) : ‖g h‖ ≤ M := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">have</span> hc : ContinuousOn g (uIcc 0 1) := <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    <span class="lk">rw</span> [uIcc_of_le zero_le_one]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    <span class="lk">exact</span> <span class="lk">fun</span> t ht ↦ (hg t ht).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">have</span> h1 : g h = ∫ t <span class="lk">in</span> (0 : ℝ)..1, (g h - g t) := <span class="lk">by</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    <span class="lk">rw</span> [intervalIntegral.integral_sub (<span class="lk">by</span> <span class="lk">simp</span>) hc.intervalIntegrable, h0]; <span class="lk">simp</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">have</span> hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 (<span class="lk">by</span> <span class="lk">simp</span>))</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">refine</span> (intervalIntegral.norm_integral_le_of_norm_le_const (C := M) <span class="lk">fun</span> t ht ↦ ?_).trans</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">rw</span> [uIoc_of_le zero_le_one] at ht</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">have</span> ht' : t ∈ Icc (0 : ℝ) 1 := Ioc_subset_Icc_self ht</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">refine</span> ((convex_Icc (0 : ℝ) 1).norm_image_sub_le_of_norm_hasDerivWithin_le</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    (<span class="lk">fun</span> x hx ↦ (hg x hx).hasDerivWithinAt) hM ht' hh).trans ?_</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">have</span> : ‖h - t‖ ≤ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    <span class="lk">rw</span> [Real.norm_eq_abs, abs_le]; constructor &lt;;&gt; linarith [hh.1, hh.2, ht'.1, ht'.2]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  nlinarith</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a><span class="lc">/-- **Expansion in Bernoulli polynomials.** Here `f j` is the `j`-th derivative of `f 0`. -/</span></span>
+<span class="ln" id="L53"><a id="norm_sub_sum_bernoulliFun_le"></a><a class="no" href="#L53">53</a><span class="lk">theorem</span> norm_sub_sum_bernoulliFun_le (K : ℕ) {f : ℕ → ℝ → ℂ} {M : ℝ}</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    (hf : ∀ j, ∀ t ∈ Icc (0 : ℝ) 1, HasDerivAt (f j) (f (j + 1) t) t)</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    (hM : ∀ t ∈ Icc (0 : ℝ) 1, ‖f (K + 1) t‖ ≤ M) {h : ℝ} (hh : h ∈ Icc (0 : ℝ) 1) :</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    ‖f 0 h - (∫ t <span class="lk">in</span> (0 : ℝ)..1, f 0 t) - ∑ k ∈ Finset.range K,</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      ((bernoulliFun (k + 1) h / (k + 1)! : ℝ) : ℂ) * (f k 1 - f k 0)‖ ≤ M := <span class="lk">by</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  induction K generalizing f h <span class="lk">with</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  | zero =&gt;</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">have</span> hc : ContinuousOn (f 0) (uIcc 0 1) := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      <span class="lk">rw</span> [uIcc_of_le zero_le_one]</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      <span class="lk">exact</span> <span class="lk">fun</span> t ht ↦ (hf 0 t ht).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    <span class="lk">simp</span> only [Finset.range_zero, Finset.sum_empty, sub_zero]</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">refine</span> norm_le_of_integral_eq_zero (g := <span class="lk">fun</span> h ↦ f 0 h - ∫ t <span class="lk">in</span> (0 : ℝ)..1, f 0 t)</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      (<span class="lk">fun</span> t ht ↦ (hf 0 t ht).sub_const _) hM ?_ hh</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    <span class="lk">rw</span> [intervalIntegral.integral_sub hc.intervalIntegrable (<span class="lk">by</span> <span class="lk">simp</span>)]; <span class="lk">simp</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  | succ K ih =&gt;</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">have</span> hc : ∀ j, ContinuousOn (f j) (uIcc 0 1) := <span class="lk">fun</span> j ↦ <span class="lk">by</span></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>      <span class="lk">rw</span> [uIcc_of_le zero_le_one]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      <span class="lk">exact</span> <span class="lk">fun</span> t ht ↦ (hf j t ht).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    <span class="lk">have</span> hb : ∀ k (t : ℝ), HasDerivAt (<span class="lk">fun</span> h ↦ ((bernoulliFun (k + 1) h / (k + 1)! : ℝ) : ℂ))</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>        ((bernoulliFun k t / k ! : ℝ) : ℂ) t := <span class="lk">fun</span> k t ↦ <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>      <span class="lk">have</span> h1 := ((hasDerivAt_bernoulliFun (k + 1) t).div_const ((k + 1)! : ℝ)).ofReal_comp</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>      convert h1 using 2</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      <span class="lk">rw</span> [Nat.factorial_succ]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>      <span class="lk">have</span> : (k ! : ℝ) ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      push_cast</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      field_simp</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">refine</span> norm_le_of_integral_eq_zero (g := <span class="lk">fun</span> h ↦ f 0 h - (∫ t <span class="lk">in</span> (0 : ℝ)..1, f 0 t) -</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>      ∑ k ∈ Finset.range (K + 1), ((bernoulliFun (k + 1) h / (k + 1)! : ℝ) : ℂ) *</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>        (f k 1 - f k 0)) (g' := <span class="lk">fun</span> h ↦ f 1 h - ∑ k ∈ Finset.range (K + 1),</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>        ((bernoulliFun k h / k ! : ℝ) : ℂ) * (f k 1 - f k 0)) (<span class="lk">fun</span> t ht ↦ ?_) (<span class="lk">fun</span> t ht ↦ ?_) ?_ hh</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    · <span class="lk">exact</span> ((hf 0 t ht).sub_const _).sub</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>        (HasDerivAt.fun_sum <span class="lk">fun</span> k _ ↦ (hb k t).mul_const _)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    · <span class="lk">have</span> h1 := ih (f := <span class="lk">fun</span> j ↦ f (j + 1)) (<span class="lk">fun</span> j ↦ hf (j + 1)) hM ht</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>      <span class="lk">have</span> h2 : ∫ t <span class="lk">in</span> (0 : ℝ)..1, f (0 + 1) t = f 0 1 - f 0 0 :=</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>        intervalIntegral.integral_eq_sub_of_hasDerivAt</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>          (<span class="lk">fun</span> x hx ↦ hf 0 x (<span class="lk">by</span> rwa [uIcc_of_le zero_le_one] at hx)) (hc 1).intervalIntegrable</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>      <span class="lk">rw</span> [h2] at h1</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>      <span class="lk">refine</span> le_of_eq_of_le (congrArg _ ?_) h1</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>      <span class="lk">rw</span> [Finset.sum_range_succ']</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      <span class="lk">simp</span> [bernoulliFun_zero]</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>      ring</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    · <span class="lk">have</span> hi : ∀ k ∈ Finset.range (K + 1), IntervalIntegrable (<span class="lk">fun</span> h ↦</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>          ((bernoulliFun (k + 1) h / (k + 1)! : ℝ) : ℂ) * (f k 1 - f k 0)) volume 0 1 :=</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>        <span class="lk">fun</span> k _ ↦ (Continuous.intervalIntegrable (<span class="lk">by</span></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>          <span class="lk">have</span> := continuous_bernoulliFun (k + 1)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>          fun_prop) _ _)</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>      <span class="lk">have</span> hs : IntervalIntegrable (<span class="lk">fun</span> h ↦ ∑ k ∈ Finset.range (K + 1),</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>          ((bernoulliFun (k + 1) h / (k + 1)! : ℝ) : ℂ) * (f k 1 - f k 0)) volume 0 1 :=</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>        Continuous.intervalIntegrable (continuous_finsetSum _ <span class="lk">fun</span> k _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>          <span class="lk">have</span> := continuous_bernoulliFun (k + 1)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>          fun_prop) _ _</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      <span class="lk">rw</span> [intervalIntegral.integral_sub ((hc 0).intervalIntegrable.sub (<span class="lk">by</span> <span class="lk">simp</span>))</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>        hs, intervalIntegral.integral_sub (hc 0).intervalIntegrable</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>        (<span class="lk">by</span> <span class="lk">simp</span>), intervalIntegral.integral_finsetSum hi, Finset.sum_eq_zero]</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      · <span class="lk">simp</span></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      · intro k _</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>        <span class="lk">rw</span> [intervalIntegral.integral_mul_const, intervalIntegral.integral_ofReal,</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>          intervalIntegral.integral_div, integral_bernoulliFun]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>        <span class="lk">simp</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a><span class="lc">/-! ### The main part of `log Γ` -/</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lc">/-- The coefficients in Stirling's formula: `(-1)^k B_{k+2}(h) / ((k+2)(k+1))`. -/</span></span>
+<span class="ln" id="L118"><a id="stirlingCoeff"></a><a class="no" href="#L118">118</a><span class="lk">noncomputable</span> <span class="lk">def</span> stirlingCoeff (h : ℝ) (k : ℕ) : ℝ :=</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  (-1) ^ k * bernoulliFun (k + 2) h / ((k + 2) * (k + 1))</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lc">/-- The sum of the first `K` inverse powers in Stirling's formula. -/</span></span>
+<span class="ln" id="L122"><a id="stirlingSum"></a><a class="no" href="#L122">122</a><span class="lk">noncomputable</span> <span class="lk">def</span> stirlingSum (h : ℝ) (K : ℕ) (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  ∑ k ∈ Finset.range K, (stirlingCoeff h k : ℂ) * (w⁻¹) ^ (k + 1)</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a><span class="lc">/-- The main part of `log (Γ(w + h) / √(2π))`. -/</span></span>
+<span class="ln" id="L126"><a id="stirlingMain"></a><a class="no" href="#L126">126</a><span class="lk">noncomputable</span> <span class="lk">def</span> stirlingMain (h : ℝ) (K : ℕ) (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  (w + h - 1 / 2) * log w - w + stirlingSum h K w</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a><span class="lk">variable</span> {w : ℂ}</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a></span>
+<span class="ln" id="L131"><a id="add_ofReal_mem_slitPlane"></a><a class="no" href="#L131">131</a><span class="lk">theorem</span> add_ofReal_mem_slitPlane (hw : w ∈ slitPlane) {t : ℝ} (ht : 0 ≤ t) :</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    w + t ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">rw</span> [mem_slitPlane_iff] at hw ⊢</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  rcases hw <span class="lk">with</span> h | h</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  · left; <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  · right; <span class="lk">simpa</span> using h</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a><span class="lc">/-- The derivatives of `t ↦ log (w + t)`. -/</span></span>
+<span class="ln" id="L139"><a id="logDerivs"></a><a class="no" href="#L139">139</a><span class="lk">private</span> <span class="lk">noncomputable</span> <span class="lk">def</span> logDerivs (w : ℂ) : ℕ → ℝ → ℂ</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  | 0, t =&gt; log (w + t)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  | j + 1, t =&gt; (-1) ^ j * j ! * ((w + t)⁻¹) ^ (j + 1)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a></span>
+<span class="ln" id="L143"><a id="hasDerivAt_logDerivs"></a><a class="no" href="#L143">143</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_logDerivs (hw : w ∈ slitPlane) (j : ℕ) {t : ℝ}</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    (ht : t ∈ Icc (0 : ℝ) 1) : HasDerivAt (logDerivs w j) (logDerivs w (j + 1) t) t := <span class="lk">by</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> h1 := add_ofReal_mem_slitPlane hw ht.1</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">have</span> h0 := slitPlane_ne_zero h1</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> t : ℝ ↦ w + (t : ℂ)) 1 t := (hasDerivAt_id t).ofReal_comp.const_add w</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  cases j <span class="lk">with</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  | zero =&gt;</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">have</span> h3 := h2.clog_real h1</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">refine</span> h3.congr_deriv ?_</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">simp</span> [logDerivs]</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  | succ j =&gt;</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">have</span> h3 := ((h2.fun_inv h0).fun_pow (j + 1)).const_mul ((-1 : ℂ) ^ j * j !)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">refine</span> h3.congr_deriv ?_</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    <span class="lk">simp</span> only [logDerivs, Nat.factorial_succ, Nat.add_sub_cancel]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">rw</span> [div_eq_mul_inv, ← inv_pow]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    push_cast</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    ring</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a></span>
+<span class="ln" id="L161"><a id="integral_log_add"></a><a class="no" href="#L161">161</a><span class="lk">private</span> <span class="lk">theorem</span> integral_log_add (hw : w ∈ slitPlane) : ∫ t <span class="lk">in</span> (0 : ℝ)..1, log (w + t) =</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    (w + 1) * log (w + 1) - w * log w - 1 := <span class="lk">by</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> h : ∀ t ∈ uIcc (0 : ℝ) 1, HasDerivAt (<span class="lk">fun</span> t : ℝ ↦ (w + t) * log (w + t) - (w + t))</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>      (log (w + t)) t := <span class="lk">fun</span> t ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    <span class="lk">rw</span> [uIcc_of_le zero_le_one] at ht</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">have</span> h1 := add_ofReal_mem_slitPlane hw ht.1</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> t : ℝ ↦ w + (t : ℂ)) 1 t :=</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      (hasDerivAt_id t).ofReal_comp.const_add w</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">refine</span> ((h2.mul (h2.clog_real h1)).sub h2).congr_deriv ?_</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">have</span> h0 := slitPlane_ne_zero h1</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    field_simp</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    ring</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">rw</span> [intervalIntegral.integral_eq_sub_of_hasDerivAt h]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  · push_cast; ring_nf</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  · <span class="lk">refine</span> ContinuousOn.intervalIntegrable <span class="lk">fun</span> t ht ↦ ?_</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [uIcc_of_le zero_le_one] at ht</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">exact</span> (hasDerivAt_logDerivs hw 0 ht).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a><span class="lc">/-- One step: `log (w + h)` is the difference of the main parts at `w + 1` and `w`. -/</span></span>
+<span class="ln" id="L180"><a id="norm_log_sub_stirlingMain_le"></a><a class="no" href="#L180">180</a><span class="lk">theorem</span> norm_log_sub_stirlingMain_le (K : ℕ) (hw : w ∈ slitPlane) {h c : ℝ}</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    (hh : h ∈ Icc (0 : ℝ) 1) (hc : 0 &lt; c) (hcw : ∀ t ∈ Icc (0 : ℝ) 1, c ≤ ‖w + t‖) :</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    ‖log (w + h) - (stirlingMain h K (w + 1) - stirlingMain h K w)‖ ≤ (K + 1)! / c ^ (K + 2) := <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">have</span> h1 := norm_sub_sum_bernoulliFun_le (K + 1) (f := logDerivs w) (M := (K + 1)! / c ^ (K + 2))</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    (<span class="lk">fun</span> j t ht ↦ hasDerivAt_logDerivs hw j ht) (<span class="lk">fun</span> t ht ↦ ?_) hh</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  · <span class="lk">refine</span> le_of_eq_of_le (congrArg _ ?_) h1</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">have</span> h2 : ∫ t <span class="lk">in</span> (0 : ℝ)..1, logDerivs w 0 t = _ := integral_log_add hw</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">rw</span> [h2, Finset.sum_range_succ']</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">have</span> h3 : ∑ k ∈ Finset.range K, ((bernoulliFun (k + 1 + 1) h / (k + 1 + 1)! : ℝ) : ℂ) *</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>        (logDerivs w (k + 1) 1 - logDerivs w (k + 1) 0) =</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>        stirlingSum h K (w + 1) - stirlingSum h K w := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      <span class="lk">rw</span> [stirlingSum, stirlingSum, ← Finset.sum_sub_distrib]</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> k _ ↦ ?_</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      <span class="lk">have</span> h4 : (k ! : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast k.factorial_ne_zero</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      <span class="lk">have</span> h5 : (k + 1 : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast k.succ_ne_zero</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>      <span class="lk">have</span> h6 : (k + 2 : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast (k + 1).succ_ne_zero</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      <span class="lk">have</span> h7 : (((k + 1 + 1)! : ℕ) : ℂ) = (k + 2) * ((k + 1) * k !) := <span class="lk">by</span></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>        <span class="lk">rw</span> [Nat.factorial_succ, Nat.factorial_succ]; push_cast; ring</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>      <span class="lk">simp</span> only [logDerivs, stirlingCoeff, ofReal_one, ofReal_zero, add_zero]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      push_cast</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      <span class="lk">rw</span> [h7]</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      field_simp</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">rw</span> [h3]</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">simp</span> only [logDerivs, stirlingMain, bernoulliFun_one, ofReal_one, ofReal_zero, add_zero,</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      zero_add, Nat.factorial_one]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    push_cast</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    ring</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  · <span class="lk">have</span> h3 := hcw t ht</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">simp</span> only [logDerivs]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">rw</span> [norm_mul, norm_mul, norm_pow, norm_pow, norm_neg, norm_one, one_pow, one_mul, norm_inv,</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      norm_natCast, inv_pow, ← div_eq_mul_inv]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    gcongr</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a><span class="lc">/-! ### Lower bounds in a sector -/</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a></span>
+<span class="ln" id="L215"><a id="norm_add_ofReal_ge"></a><a class="no" href="#L215">215</a><span class="lk">theorem</span> norm_add_ofReal_ge {θ : ℝ} (hθ : θ ≤ π) (hw : |arg w| ≤ θ) {s : ℝ} (hs : 0 ≤ s) :</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    √((1 + Real.cos θ) / 2) * (‖w‖ + s) ≤ ‖w + s‖ := <span class="lk">by</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">have</span> hcos : Real.cos θ ≤ Real.cos (arg w) := <span class="lk">by</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">rw</span> [← Real.cos_abs (arg w)]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">exact</span> Real.cos_le_cos_of_nonneg_of_le_pi (abs_nonneg _) hθ hw</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> h1 := Real.neg_one_le_cos θ</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">have</span> h2 := Real.cos_le_one θ</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">refine</span> abs_le_of_sq_le_sq' ?_ (norm_nonneg _) |&gt;.2</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">rw</span> [mul_pow, Real.sq_sqrt (<span class="lk">by</span> linarith), ← normSq_eq_norm_sq (w + s), normSq_apply]</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> h3 : w.re = ‖w‖ * Real.cos (arg w) := (norm_mul_cos_arg w).symm</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> h4 : w.re * w.re + w.im * w.im = ‖w‖ ^ 2 := <span class="lk">by</span> <span class="lk">rw</span> [← normSq_eq_norm_sq, normSq_apply]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">have</span> h5 : ‖w‖ * s * Real.cos θ ≤ ‖w‖ * s * Real.cos (arg w) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">simp</span> only [add_re, ofReal_re, add_im, ofReal_im, add_zero]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  nlinarith [mul_nonneg (sub_nonneg.2 h2) (sq_nonneg (‖w‖ - s))]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a></span>
+<span class="ln" id="L230"><a id="sum_inv_sq_le"></a><a class="no" href="#L230">230</a><span class="lk">private</span> <span class="lk">theorem</span> sum_inv_sq_le {r : ℝ} (hr : 1 ≤ r) (n : ℕ) :</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    ∑ j ∈ Finset.range n, ((r + j) ^ 2)⁻¹ ≤ 2 * r⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> h : ∑ j ∈ Finset.range n, ((r + j) ^ 2)⁻¹ ≤ 2 * (r⁻¹ - (r + n)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    induction n <span class="lk">with</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    | succ n ih =&gt;</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      <span class="lk">rw</span> [Finset.sum_range_succ]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      <span class="lk">have</span> h1 : 1 ≤ r + n := <span class="lk">by</span> linarith [n.cast_nonneg (α := ℝ)]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      <span class="lk">have</span> h2 : ((r + n) ^ 2)⁻¹ ≤ 2 * ((r + n)⁻¹ - (r + (n + 1 : ℕ))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>        push_cast</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>        <span class="lk">rw</span> [← sub_nonneg]</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>        <span class="lk">have</span> h3 : 2 * ((r + n)⁻¹ - (r + (n + 1))⁻¹) - ((r + n) ^ 2)⁻¹ =</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>            (r + n - 1) / ((r + n) ^ 2 * (r + n + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>          <span class="lk">have</span> : r + n ≠ 0 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>          <span class="lk">have</span> : r + n + 1 ≠ 0 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>          <span class="lk">rw</span> [← add_assoc]</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>          field_simp</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>          ring</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>        <span class="lk">rw</span> [h3]</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>        <span class="lk">exact</span> div_nonneg (<span class="lk">by</span> linarith) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      linarith</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> : 0 ≤ (r + n)⁻¹ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  linarith</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a><span class="lc">/-! ### Euler's limit formula -/</span></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a></span>
+<span class="ln" id="L256"><a id="tendsto_stirling_factor"></a><a class="no" href="#L256">256</a><span class="lk">private</span> <span class="lk">theorem</span> tendsto_stirling_factor (h : ℝ) (K : ℕ) (hw : w ∈ slitPlane) :</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    Tendsto (<span class="lk">fun</span> n : ℕ ↦ (n : ℂ) ^ (w + h) * n ! * exp (-stirlingMain h K (w + (n + 1 : ℕ))))</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      atTop (𝓝 (√(2 * π) : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">have</span> hinv : Tendsto (<span class="lk">fun</span> n : ℕ ↦ ((n : ℂ))⁻¹) atTop (𝓝 0) := tendsto_inv_atTop_nhds_zero_nat</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">have</span> hlog : Tendsto (<span class="lk">fun</span> n : ℕ ↦ (n : ℂ) * log (1 + (w + 1) / n)) atTop (𝓝 (w + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">refine</span> tendsto_nat_mul_log_one_add_of_tendsto (tendsto_const_nhds.congr' ?_)</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    filter_upwards [eventually_ne_atTop 0] <span class="lk">with</span> n hn</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    <span class="lk">have</span> : (n : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hn</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    field_simp</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">have</span> hlog0 : Tendsto (<span class="lk">fun</span> n : ℕ ↦ log (1 + (w + 1) / n)) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">have</span> h1 := hinv.mul hlog</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    <span class="lk">rw</span> [zero_mul] at h1</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    filter_upwards [eventually_ne_atTop 0] <span class="lk">with</span> n hn</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">have</span> : (n : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hn</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    field_simp</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">have</span> hsum : Tendsto (<span class="lk">fun</span> n : ℕ ↦ stirlingSum h K (w + (n + 1 : ℕ))) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> n : ℕ ↦ (w + (n + 1 : ℕ))⁻¹) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      <span class="lk">refine</span> tendsto_inv₀_cobounded.comp ?_</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>      <span class="lk">exact</span> (tendsto_const_add_cobounded w).comp</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>        (tendsto_natCast_atTop_cobounded.comp (tendsto_add_atTop_nat 1))</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    <span class="lk">have</span> h2 := tendsto_finsetSum (Finset.range K) <span class="lk">fun</span> k _ ↦</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>      (h1.pow (k + 1)).const_mul (stirlingCoeff h k : ℂ)</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    <span class="lk">simpa</span> [stirlingSum] using h2</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> hE : Tendsto (<span class="lk">fun</span> n : ℕ ↦ -((n : ℂ) * log (1 + (w + 1) / n)) -</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      (w + h + 1 / 2) * log (1 + (w + 1) / n) + (w + 1) - stirlingSum h K (w + (n + 1 : ℕ)))</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">have</span> := (((hlog.neg.sub (hlog0.const_mul (w + h + 1 / 2))).add_const (w + 1)).sub hsum)</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> hS : Tendsto (<span class="lk">fun</span> n : ℕ ↦ ((Stirling.stirlingSeq n * √2 : ℝ) : ℂ)) atTop</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>      (𝓝 (√(2 * π) : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">have</span> := (Stirling.tendsto_stirlingSeq_sqrt_pi.mul_const √2)</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">rw</span> [← Real.sqrt_mul Real.pi_pos.le, mul_comm π] at this</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">exact</span> (continuous_ofReal.tendsto _).comp this</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> hfin := hS.mul ((continuous_exp.tendsto 0).comp hE)</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">rw</span> [exp_zero, mul_one] at hfin</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">refine</span> hfin.congr' ?_</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  filter_upwards [eventually_ne_atTop 0] <span class="lk">with</span> n hn</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">have</span> hn' : (n : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hn</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> hnr : (0 : ℝ) &lt; n := <span class="lk">by</span> exact_mod_cast Nat.pos_of_ne_zero hn</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> h1 : w + (n + 1 : ℕ) = ((n : ℝ) : ℂ) * (1 + (w + 1) / n) := <span class="lk">by</span></span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    push_cast; field_simp; ring</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">have</span> h0 : 1 + (w + 1) / n ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    intro h2</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">have</span> h3 := slitPlane_ne_zero (add_ofReal_mem_slitPlane hw (t := (n + 1 : ℕ)) (<span class="lk">by</span> positivity))</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">rw</span> [ofReal_natCast, h1, h2, mul_zero] at h3</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    <span class="lk">exact</span> h3 rfl</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">have</span> h2 : log (w + (n + 1 : ℕ)) = log n + log (1 + (w + 1) / n) := <span class="lk">by</span></span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    <span class="lk">rw</span> [h1, log_ofReal_mul hnr h0, ofReal_log hnr.le, ofReal_natCast]</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">have</span> h3 : ((Stirling.stirlingSeq n * √2 : ℝ) : ℂ) =</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      n ! * exp (-((1 / 2 : ℂ) * log n + n * log n - n)) := <span class="lk">by</span></span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    <span class="lk">have</span> h4 : Stirling.stirlingSeq n * √2 =</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>        n ! * Real.exp (-(1 / 2 * Real.log n + n * Real.log n - n)) := <span class="lk">by</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>      <span class="lk">have</span> e1 : √(2 * n : ℝ) = √2 * √n := Real.sqrt_mul (<span class="lk">by</span> norm_num) _</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>      <span class="lk">have</span> e2 : √(n : ℝ) = Real.exp (1 / 2 * Real.log n) := <span class="lk">by</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>        <span class="lk">rw</span> [Real.sqrt_eq_rpow, Real.rpow_def_of_pos hnr, mul_comm]</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      <span class="lk">have</span> e3 : ((n : ℝ) / Real.exp 1) ^ n = Real.exp (n * Real.log n - n) := <span class="lk">by</span></span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>        <span class="lk">rw</span> [Real.exp_sub, div_pow, ← Real.exp_natCast_mul, mul_one, Real.exp_natCast_mul,</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>          Real.exp_log hnr]</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>      <span class="lk">rw</span> [Stirling.stirlingSeq, e1, e2, e3, Real.exp_neg, add_sub_assoc, Real.exp_add]</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>      <span class="lk">have</span> : √2 ≠ 0 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      field_simp</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">rw</span> [h4]</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    push_cast</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    ring</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  change _ * exp _ = _</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  <span class="lk">rw</span> [h3, cpow_def_of_ne_zero hn', mul_assoc, ← exp_add, mul_right_comm, ← exp_add, mul_comm,</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    stirlingMain, h2]</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  congr 2</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  push_cast</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  ring</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a></span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a><span class="lc">/-! ### Stirling's formula -/</span></span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a><span class="lc">/-- **Stirling's formula in a sector, to every order** [DLMF 5.11.8]. -/</span></span>
+<span class="ln" id="L331"><a id="exists_Gamma_stirling"></a><a class="no" href="#L331">331</a><span class="lk">theorem</span> exists_Gamma_stirling (K : ℕ) {h θ : ℝ} (hh : h ∈ Icc (0 : ℝ) 1) (hθ : θ &lt; π) :</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    ∃ C : ℝ, 0 ≤ C ∧ ∀ w : ℂ, 1 ≤ ‖w‖ → |arg w| ≤ θ → ∃ S : ℂ, ‖S‖ ≤ C / ‖w‖ ^ (K + 1) ∧</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      Gamma (w + h) = (√(2 * π) : ℝ) * exp (stirlingMain h K w + S) := <span class="lk">by</span></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  rcases lt_or_ge θ 0 <span class="lk">with</span> hneg | hθ0</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  · <span class="lk">exact</span> ⟨0, le_rfl, <span class="lk">fun</span> w _ hw ↦ absurd ((abs_nonneg _).trans hw) (not_le.2 hneg)⟩</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  <span class="lk">set</span> κ := √((1 + Real.cos θ) / 2)</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> hκ : 0 &lt; κ := <span class="lk">by</span></span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    <span class="lk">have</span> h1 : Real.cos π &lt; Real.cos θ :=</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      Real.cos_lt_cos_of_nonneg_of_le_pi hθ0 le_rfl hθ</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">rw</span> [Real.cos_pi] at h1</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    <span class="lk">exact</span> Real.sqrt_pos.2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">set</span> A : ℝ := (K + 1)! / κ ^ (K + 2)</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">have</span> hA : 0 ≤ A := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">refine</span> ⟨2 * A, <span class="lk">by</span> positivity, <span class="lk">fun</span> w hw1 hw ↦ ?_⟩</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">have</span> hs : w ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">refine</span> mem_slitPlane_iff_arg.2 ⟨<span class="lk">fun</span> h ↦ ?_, norm_pos_iff.1 (<span class="lk">by</span> linarith)⟩</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">rw</span> [h, abs_of_pos Real.pi_pos] at hw; linarith</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">set</span> r := ‖w‖</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lc">-- the error of each step</span></span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">set</span> D : ℕ → ℂ := <span class="lk">fun</span> j ↦ log (w + j + h) -</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    (stirlingMain h K (w + (j + 1 : ℕ)) - stirlingMain h K (w + j))</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> hD : ∀ j, ‖D j‖ ≤ A / r ^ K * ((r + j) ^ 2)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    intro j</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">have</span> hj : (0 : ℝ) ≤ j := j.cast_nonneg</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">have</span> h1 := norm_log_sub_stirlingMain_le K (w := w + j) (c := κ * (r + j))</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>      (<span class="lk">by</span> <span class="lk">simpa</span> using add_ofReal_mem_slitPlane hs hj) hh (<span class="lk">by</span> positivity) <span class="lk">fun</span> t ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>        <span class="lk">have</span> h2 := norm_add_ofReal_ge hθ.le hw (s := j + t) (<span class="lk">by</span> linarith [ht.1])</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>        push_cast at h2</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>        <span class="lk">rw</span> [← add_assoc w] at h2</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>        <span class="lk">have</span> h3 : κ * (r + j) ≤ κ * (r + (j + t)) :=</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>          mul_le_mul_of_nonneg_left (<span class="lk">by</span> linarith [ht.1]) hκ.le</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>        <span class="lk">exact</span> h3.trans h2</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    <span class="lk">have</span> h3 : D j = log (w + j + h) -</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>        (stirlingMain h K (w + j + 1) - stirlingMain h K (w + j)) := <span class="lk">by</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      <span class="lk">simp</span> only [D]; push_cast; <span class="lk">rw</span> [add_assoc w (j : ℂ) 1]</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">rw</span> [h3]</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    <span class="lk">refine</span> h1.trans ?_</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    <span class="lk">have</span> h4 : (K + 1)! / (κ * (r + j)) ^ (K + 2) = A * ((r + j) ^ K)⁻¹ * ((r + j) ^ 2)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>      <span class="lk">simp</span> only [A]; <span class="lk">rw</span> [mul_pow, pow_add (r + j)]; field_simp</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    <span class="lk">rw</span> [h4, div_eq_mul_inv]</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>    gcongr</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    linarith</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> hD1 : ∀ n, ∑ j ∈ Finset.range n, A / r ^ K * ((r + j) ^ 2)⁻¹ ≤ 2 * A / r ^ (K + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    intro n</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">rw</span> [← Finset.mul_sum]</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">refine</span> (mul_le_mul_of_nonneg_left (sum_inv_sq_le hw1 n) (<span class="lk">by</span> positivity)).trans (le_of_eq ?_)</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">have</span> : r ≠ 0 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    <span class="lk">rw</span> [pow_succ]</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    field_simp</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  <span class="lk">have</span> hsum : Summable <span class="lk">fun</span> j : ℕ ↦ A / r ^ K * ((r + j) ^ 2)⁻¹ :=</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    summable_of_sum_range_le (<span class="lk">fun</span> j ↦ <span class="lk">by</span> positivity) hD1</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  <span class="lk">have</span> hsumD : Summable D := .of_norm_bounded hsum hD</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">refine</span> ⟨-∑' j, D j, ?_, ?_⟩</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  · <span class="lk">rw</span> [norm_neg]</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    <span class="lk">exact</span> (tsum_of_norm_bounded hsum.hasSum hD).trans</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>      (hsum.tsum_le_of_sum_range_le hD1)</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lc">-- Euler's formula</span></span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> h1 : ∀ n : ℕ, ∏ j ∈ Finset.range (n + 1), (w + h + j) =</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      exp (stirlingMain h K (w + (n + 1 : ℕ)) - stirlingMain h K w +</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>        ∑ j ∈ Finset.range (n + 1), D j) := <span class="lk">by</span></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    intro n</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    <span class="lk">have</span> h2 : stirlingMain h K (w + (n + 1 : ℕ)) - stirlingMain h K w =</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>        ∑ j ∈ Finset.range (n + 1), (stirlingMain h K (w + (j + 1 : ℕ)) -</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>          stirlingMain h K (w + j)) := <span class="lk">by</span></span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      <span class="lk">rw</span> [Finset.sum_range_sub <span class="lk">fun</span> j : ℕ ↦ stirlingMain h K (w + j)]; <span class="lk">simp</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">rw</span> [h2, ← Finset.sum_add_distrib, exp_sum]</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    <span class="lk">refine</span> Finset.prod_congr rfl <span class="lk">fun</span> j _ ↦ ?_</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    <span class="lk">have</span> h3 : w + j + h ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>      <span class="lk">have</span> := add_ofReal_mem_slitPlane hs (t := j + h) (add_nonneg j.cast_nonneg hh.1)</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>      push_cast at this</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      rwa [← add_assoc] at this</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    <span class="lk">simp</span> only [D, add_sub_cancel]</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    <span class="lk">rw</span> [exp_log (slitPlane_ne_zero h3)]; ring</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  <span class="lk">have</span> h2 := (tendsto_stirling_factor h K hs).mul ((continuous_exp.tendsto _).comp</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    ((hsumD.hasSum.tendsto_sum_nat.comp (tendsto_add_atTop_nat 1)).neg.const_add</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      (stirlingMain h K w)))</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">refine</span> tendsto_nhds_unique (GammaSeq_tendsto_Gamma (w + h)) (h2.congr <span class="lk">fun</span> n ↦ ?_)</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">rw</span> [GammaSeq, h1, div_eq_mul_inv, ← exp_neg]</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">simp</span> only [Function.comp_apply]</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">rw</span> [mul_assoc, ← exp_add]</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  congr 2</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  ring</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a></span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

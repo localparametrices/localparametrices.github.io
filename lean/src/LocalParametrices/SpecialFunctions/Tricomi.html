@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/Tricomi.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/Tricomi.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/Tricomi.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.KummerRelations</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.TricomiIntegral</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.BesselConnection</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Analytic.Uniqueness</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Analytic.IsolatedZeros</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Normed.Module.Connected</span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.LinearAlgebra.Complex.FiniteDimensional</span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">/-!</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc"># Tricomi's confluent hypergeometric function</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">Tricomi's function `U(a, b, z)` is many-valued in `z`. We therefore work with the entire function</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">`tricomiLog a b L = U(a, b, exp L)` of the logarithm `L` of `z`, for `b ∉ ℤ`; it is defined by</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">[DLMF 13.2.42].</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `tricomiLog_contiguous`, `hasDerivAt_tricomiLog`, `hasDerivAt_tricomiLog_add_one`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `tricomiLog_symm`: the symmetry `b ↦ 2 - b` [DLMF 13.2.40].</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `tricomiLog_connection`: the connection formula [DLMF 13.2.44].</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `tricomiIntegral_eq`: the integral representation [DLMF 13.4.4], also along rotated paths.</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">The extension to `b ∈ ℤ` and the expansion at infinity are in `TricomiGeneral.lean`.</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lc">-/</span></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">open</span> Filter Topology Set</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">/-- Tricomi's function `U(a, b, z)` as an entire function of `L = log z`, for non-integer `b`</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">[DLMF 13.2.42]. -/</span></span>
+<span class="ln" id="L35"><a id="tricomiLog"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> tricomiLog (a b L : ℂ) : ℂ :=</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  π / sin (π * b) * ((Gamma (a - b + 1))⁻¹ * regularizedHGFun {a} {b} (exp L) -</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    (Gamma a)⁻¹ * (exp ((1 - b) * L) * regularizedHGFun {a - b + 1} {2 - b} (exp L)))</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lk">variable</span> {a b L : ℂ}</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lc">/-! ### Relations -/</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="sin_pi_add_one"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> sin_pi_add_one (b : ℂ) : sin (π * (b + 1)) = -sin (π * b) := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">rw</span> [mul_add, mul_one, sin_add_pi]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a id="ne_neg_nat_of_sin_ne_zero"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> ne_neg_nat_of_sin_ne_zero (hb : sin (π * b) ≠ 0) (k : ℕ) : b ≠ -k := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  rintro rfl</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  apply hb</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">rw</span> [mul_neg, sin_neg, mul_comm, sin_nat_mul_pi, neg_zero]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a id="sin_pi_two_sub_ne_zero"></a><a class="no" href="#L51">51</a><span class="lk">theorem</span> sin_pi_two_sub_ne_zero (hb : sin (π * b) ≠ 0) : sin (π * (2 - b)) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">rw</span> [<span class="lk">show</span> π * (2 - b) = 2 * π - π * b <span class="lk">by</span> ring, sin_two_pi_sub]; <span class="lk">exact</span> neg_ne_zero.2 hb</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a id="inv_Gamma_mul_inv_Gamma_one_sub"></a><a class="no" href="#L54">54</a><span class="lk">theorem</span> inv_Gamma_mul_inv_Gamma_one_sub (s : ℂ) :</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    (Gamma s)⁻¹ * (Gamma (1 - s))⁻¹ = sin (π * s) / π := <span class="lk">by</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">rw</span> [← mul_inv, Gamma_mul_Gamma_one_sub, inv_div]</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a id="inv_Gamma_eq"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> inv_Gamma_eq (s : ℂ) : (Gamma s)⁻¹ = s * (Gamma (s + 1))⁻¹ :=</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  one_div_Gamma_eq_self_mul_one_div_Gamma_add_one s</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a><span class="lc">/-- A contiguous relation [DLMF 13.3.10]. -/</span></span>
+<span class="ln" id="L62"><a id="tricomiLog_contiguous"></a><a class="no" href="#L62">62</a><span class="lk">theorem</span> tricomiLog_contiguous (a b L : ℂ) : tricomiLog a b L =</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    exp L * tricomiLog (a + 1) (b + 1) L - (b - a - 1) * tricomiLog (a + 1) b L := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">have</span> h1 := kummer_add_one_sub a b (exp L)</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> h2 := kummer_eq_add (a - b + 1) (1 - b) (exp L)</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> h3 := inv_Gamma_eq a</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> h4 := inv_Gamma_eq (a - b + 1)</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> h5 : exp ((1 - b) * L) = exp L * exp (-b * L) := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">rw</span> [<span class="lk">show</span> (1 : ℂ) - b + 1 = 2 - b <span class="lk">by</span> ring] at h2</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">simp</span> only [tricomiLog]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">rw</span> [sin_pi_add_one, <span class="lk">show</span> a + 1 - (b + 1) + 1 = a - b + 1 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    <span class="lk">show</span> a + 1 - b + 1 = a - b + 1 + 1 <span class="lk">by</span> ring, <span class="lk">show</span> (2 : ℂ) - (b + 1) = 1 - b <span class="lk">by</span> ring,</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    <span class="lk">show</span> (1 : ℂ) - (b + 1) = -b <span class="lk">by</span> ring, h2, h3, h4, h5, div_neg]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  generalize π / sin (π * b) = S</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  linear_combination S * (a - b + 1) * (Gamma (a - b + 1 + 1))⁻¹ * -h1</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lc">/-- The symmetry `U(a, b, z) = z^(1 - b) U(a - b + 1, 2 - b, z)` [DLMF 13.2.40]. -/</span></span>
+<span class="ln" id="L78"><a id="tricomiLog_symm"></a><a class="no" href="#L78">78</a><span class="lk">theorem</span> tricomiLog_symm (a b L : ℂ) : tricomiLog a b L =</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    exp ((1 - b) * L) * tricomiLog (a - b + 1) (2 - b) L := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">have</span> h : exp ((1 - b) * L) * exp ((1 - (2 - b)) * L) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    <span class="lk">rw</span> [← exp_add, <span class="lk">show</span> (1 - b) * L + (1 - (2 - b)) * L = 0 <span class="lk">by</span> ring, exp_zero]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">simp</span> only [tricomiLog]</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">rw</span> [<span class="lk">show</span> π * (2 - b) = 2 * π - π * b <span class="lk">by</span> ring, sin_two_pi_sub,</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    <span class="lk">show</span> a - b + 1 - (2 - b) + 1 = a <span class="lk">by</span> ring, <span class="lk">show</span> 2 - (2 - b) = b <span class="lk">by</span> ring, div_neg]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  linear_combination -(π / sin (π * b) * (Gamma (a - b + 1))⁻¹ *</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    regularizedHGFun {a} {b} (exp L)) * h</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a id="hasDerivAt_kummer_exp"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> hasDerivAt_kummer_exp (a b L : ℂ) :</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    HasDerivAt (<span class="lk">fun</span> L ↦ regularizedHGFun {a} {b} (exp L))</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>      (a * (regularizedHGFun {a + 1} {b} (exp L) - regularizedHGFun {a} {b} (exp L))) L := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">refine</span> ((hasDerivAt_kummer a b (exp L)).comp L (hasDerivAt_exp L)).congr_deriv ?_</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">rw</span> [kummer_add_one_sub]; ring</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a></span>
+<span class="ln" id="L94"><a id="hasDerivAt_exp_mul"></a><a class="no" href="#L94">94</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_exp_mul (c L : ℂ) :</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    HasDerivAt (<span class="lk">fun</span> L ↦ exp (c * L)) (c * exp (c * L)) L := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">have</span> h : HasDerivAt (<span class="lk">fun</span> L : ℂ ↦ c * L) c L := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id L).const_mul c</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">exact</span> h.cexp.congr_deriv (mul_comm _ _)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a><span class="lc">/-- `z U'(a) = a (a - b + 1) U(a + 1) - a U(a)` [DLMF 13.3.25]. -/</span></span>
+<span class="ln" id="L100"><a id="hasDerivAt_tricomiLog"></a><a class="no" href="#L100">100</a><span class="lk">theorem</span> hasDerivAt_tricomiLog (a b L : ℂ) : HasDerivAt (tricomiLog a b)</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    (a * (a - b + 1) * tricomiLog (a + 1) b L - a * tricomiLog a b L) L := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">refine</span> ((((hasDerivAt_kummer_exp a b L).const_mul (Gamma (a - b + 1))⁻¹).sub</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    (((hasDerivAt_exp_mul (1 - b) L).mul</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      (hasDerivAt_kummer_exp (a - b + 1) (2 - b) L)).const_mul (Gamma a)⁻¹)).const_mul</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>        (π / sin (π * b))).congr_deriv ?_</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">simp</span> only [tricomiLog]</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">rw</span> [<span class="lk">show</span> a + 1 - b + 1 = a - b + 1 + 1 <span class="lk">by</span> ring, inv_Gamma_eq a, inv_Gamma_eq (a - b + 1)]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  ring</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a><span class="lc">/-- `z U'(a + 1) = (a + 1 - b + z) U(a + 1) - U(a)` [DLMF 13.3.24]. -/</span></span>
+<span class="ln" id="L111"><a id="hasDerivAt_tricomiLog_add_one"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> hasDerivAt_tricomiLog_add_one (a b L : ℂ) : HasDerivAt (tricomiLog (a + 1) b)</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    ((a + 1 - b + exp L) * tricomiLog (a + 1) b L - tricomiLog a b L) L := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">refine</span> (hasDerivAt_tricomiLog (a + 1) b L).congr_deriv ?_</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">have</span> h1 := kummer_three_term a b (exp L)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">have</span> h2 := kummer_three_term (a - b + 1) (2 - b) (exp L)</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">simp</span> only [tricomiLog]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">rw</span> [<span class="lk">show</span> a + 1 + 1 - b + 1 = a - b + 1 + 1 + 1 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    <span class="lk">show</span> a + 1 - b + 1 = a - b + 1 + 1 <span class="lk">by</span> ring, inv_Gamma_eq a, inv_Gamma_eq (a + 1),</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    inv_Gamma_eq (a - b + 1), inv_Gamma_eq (a - b + 1 + 1)]</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  generalize π / sin (π * b) = S</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  linear_combination S * (a - b + 1 + 1) * (Gamma (a - b + 1 + 1 + 1))⁻¹ * h1 -</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    S * (a + 1) * (Gamma (a + 1 + 1))⁻¹ * exp ((1 - b) * L) * h2</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a id="differentiable_tricomiLog"></a><a class="no" href="#L124">124</a><span class="lk">theorem</span> differentiable_tricomiLog (a b : ℂ) : Differentiable ℂ (tricomiLog a b) :=</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">fun</span> L ↦ (hasDerivAt_tricomiLog a b L).differentiableAt</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a><span class="lc">/-- **The connection formula** [DLMF 13.2.44]. -/</span></span>
+<span class="ln" id="L128"><a id="tricomiLog_connection"></a><a class="no" href="#L128">128</a><span class="lk">theorem</span> tricomiLog_connection (hb : sin (π * b) ≠ 0) (a L : ℂ) :</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    exp (π * a * I) * tricomiLog a b (L + π * I) -</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      exp (-(π * a * I)) * tricomiLog a b (L - π * I) =</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    2 * π * I * (Gamma a)⁻¹ * (Gamma (a - b + 1))⁻¹ * (exp (-exp L) * tricomiLog (b - a) b L) := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">have</span> e1 : exp (L + π * I) = -exp L := <span class="lk">by</span> <span class="lk">rw</span> [exp_add, exp_pi_mul_I]; ring</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> e2 : exp (L - π * I) = -exp L := <span class="lk">by</span> <span class="lk">rw</span> [exp_sub, exp_pi_mul_I]; ring</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> k1 := kummer_transformation (ne_neg_nat_of_sin_ne_zero hb) a (exp L)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> k2 := kummer_transformation (ne_neg_nat_of_sin_ne_zero (sin_pi_two_sub_ne_zero hb))</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    (a - b + 1) (exp L)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">rw</span> [<span class="lk">show</span> (2 : ℂ) - b - (a - b + 1) = 1 - a <span class="lk">by</span> ring] at k2</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> k3 : exp (-exp L) * exp (exp L) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> g1 := inv_Gamma_mul_inv_Gamma_one_sub a</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> g2 := inv_Gamma_mul_inv_Gamma_one_sub (a - b + 1)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  <span class="lk">rw</span> [<span class="lk">show</span> 1 - (a - b + 1) = b - a <span class="lk">by</span> ring] at g2</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> s1 : sin (π * a) = (exp (-(π * a * I)) - exp (π * a * I)) * I / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">rw</span> [sin]; ring_nf</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  <span class="lk">have</span> s2 : sin (π * (a - b + 1)) = -(exp (-(π * a * I)) * exp (π * b * I) -</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      exp (π * a * I) * exp (-(π * b * I))) * I / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">rw</span> [sin_pi_add_one, sin, ← exp_add, ← exp_add]; ring_nf</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> p1 : exp ((1 - b) * (L + π * I)) = -(exp ((1 - b) * L) * exp (-(π * b * I))) := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">rw</span> [<span class="lk">show</span> (1 - b) * (L + π * I) = (1 - b) * L + -(π * b * I) + π * I <span class="lk">by</span> ring, exp_add, exp_add,</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      exp_pi_mul_I]; ring</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> p2 : exp ((1 - b) * (L - π * I)) = -(exp ((1 - b) * L) * exp (π * b * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">rw</span> [<span class="lk">show</span> (1 - b) * (L - π * I) = (1 - b) * L + π * b * I - π * I <span class="lk">by</span> ring, exp_sub, exp_add,</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      exp_pi_mul_I]; ring</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">have</span> hpi : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">rw</span> [eq_div_iff hpi, s1] at g1</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">rw</span> [eq_div_iff hpi, s2] at g2</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">simp</span> only [tricomiLog]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">rw</span> [e1, e2, p1, p2, <span class="lk">show</span> b - a - b + 1 = 1 - a <span class="lk">by</span> ring, k1, k2]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  generalize regularizedHGFun {a} {b} (-exp L) = m₁</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  generalize regularizedHGFun {a - b + 1} {2 - b} (-exp L) = m₂</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  generalize π / sin (π * b) = S</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  generalize exp ((1 - b) * L) = E</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  generalize exp (-exp L) = F at k3 ⊢</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  generalize exp (exp L) = F' at k3 ⊢</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  generalize exp (π * a * I) = A at g1 g2 ⊢</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  generalize exp (-(π * a * I)) = A' at g1 g2 ⊢</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  generalize exp (π * b * I) = B at g2 ⊢</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  generalize exp (-(π * b * I)) = B' at g2 ⊢</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  generalize (Gamma a)⁻¹ = c₁ at g1 ⊢</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  generalize (Gamma (1 - a))⁻¹ = c₂ at g1 ⊢</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  generalize (Gamma (a - b + 1))⁻¹ = c₃ at g2 ⊢</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  generalize (Gamma (b - a))⁻¹ = c₄ at g2 ⊢</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  linear_combination -(2 * π * I * c₁ * c₃ * S * (c₂ * m₁ - c₄ * E * m₂)) * k3 -</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    2 * I * S * c₃ * m₁ * g1 + 2 * I * S * c₁ * E * m₂ * g2 -</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    S * (c₃ * m₁ * (A' - A) + c₁ * E * m₂ * (A' * B - A * B')) * I_sq</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a><span class="lc">/-! ### The integral representation -/</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a><span class="lc">/-- `y` solves Kummer's equation in the right half-plane, with derivative `y'`. -/</span></span>
+<span class="ln" id="L179"><a id="IsKummer"></a><a class="no" href="#L179">179</a><span class="lk">private</span> <span class="lk">def</span> IsKummer (a b : ℂ) (y y' : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  ∀ z : ℂ, 0 &lt; z.re → HasDerivAt y (y' z) z ∧ HasDerivAt y' (((z - b) * y' z + a * y z) / z) z</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a></span>
+<span class="ln" id="L182"><a id="ne_zero_of_re_pos&#x27;"></a><a class="no" href="#L182">182</a><span class="lk">private</span> <span class="lk">theorem</span> ne_zero_of_re_pos' {z : ℂ} (hz : 0 &lt; z.re) : z ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hz</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a><span class="lc">/-- The Wronskian of two solutions. -/</span></span>
+<span class="ln" id="L185"><a id="IsKummer.wronskian"></a><a class="no" href="#L185">185</a><span class="lk">private</span> <span class="lk">theorem</span> IsKummer.wronskian {y y' u u' : ℂ → ℂ} (h : IsKummer a b y y')</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    (hu : IsKummer a b u u') {ℓ : ℂ} (hl : Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ) ^ b * exp (-r) *</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>      (y r * u' r - y' r * u r)) (𝓝[&gt;] 0) (𝓝 ℓ)) {z : ℂ} (hz : 0 &lt; z.re) :</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    z ^ b * exp (-z) * (y z * u' z - y' z * u z) = ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">set</span> W : ℂ → ℂ := <span class="lk">fun</span> z ↦ z ^ b * exp (-z) * (y z * u' z - y' z * u z)</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> hW : ∀ w ∈ {w : ℂ | 0 &lt; w.re}, HasDerivWithinAt W 0 {w : ℂ | 0 &lt; w.re} w := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    intro w hw</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">have</span> hw : 0 &lt; w.re := hw</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">have</span> h0 := ne_zero_of_re_pos' hw</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">obtain</span> ⟨h1, h2⟩ := h w hw</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">obtain</span> ⟨h3, h4⟩ := hu w hw</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">have</span> h5 := ((hasStrictDerivAt_cpow_const (c := b) (Or.inl hw : w ∈ slitPlane)).hasDerivAt.mul</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      (hasDerivAt_id w).fun_neg.cexp).mul ((h1.mul h4).sub (h2.mul h3))</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">refine</span> (h5.congr_deriv ?_).hasDerivWithinAt</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    <span class="lk">rw</span> [cpow_sub _ _ h0, cpow_one]</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">simp</span> only [Pi.mul_apply, Pi.sub_apply, id]</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    field_simp</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    ring</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">have</span> hc : ∀ r : ℝ, 0 &lt; r → W r = W z := <span class="lk">by</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    intro r hr</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">have</span> h1 := (convex_halfSpace_re_gt 0).norm_image_sub_le_of_norm_hasDerivWithin_le (C := 0) hW</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      (<span class="lk">by</span> <span class="lk">simp</span>) (x := z) (y := r) hz (<span class="lk">by</span> <span class="lk">simpa</span> using hr)</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    rwa [zero_mul, norm_le_zero_iff, sub_eq_zero] at h1</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">refine</span> tendsto_nhds_unique (tendsto_const_nhds.congr' ?_) hl</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> r hr using (hc r hr).symm</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a></span>
+<span class="ln" id="L211"><a id="tendsto_ofReal_cpow_zero"></a><a class="no" href="#L211">211</a><span class="lk">private</span> <span class="lk">theorem</span> tendsto_ofReal_cpow_zero {w : ℂ} (hw : 0 &lt; w.re) :</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ) ^ w) (𝓝[&gt;] 0) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">have</span> h := (continuousAt_ofReal_cpow_const 0 w (Or.inl hw)).tendsto</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">have</span> h0 : w ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hw</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">rw</span> [ofReal_zero, zero_cpow h0] at h</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">exact</span> h.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a></span>
+<span class="ln" id="L218"><a id="isKummer_M"></a><a class="no" href="#L218">218</a><span class="lk">private</span> <span class="lk">theorem</span> isKummer_M (a b : ℂ) : IsKummer a b (regularizedHGFun {a} {b})</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">fun</span> z ↦ a * regularizedHGFun {a + 1} {b + 1} z := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> h0 := ne_zero_of_re_pos' hz</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">refine</span> ⟨hasDerivAt_kummer a b z, (hasDerivAt_kummer_deriv a b z).congr_deriv ?_⟩</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">rw</span> [eq_div_iff h0]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  linear_combination -a * kummer_contiguous a b z</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a></span>
+<span class="ln" id="L225"><a id="isKummer_N"></a><a class="no" href="#L225">225</a><span class="lk">private</span> <span class="lk">theorem</span> isKummer_N (a b : ℂ) : IsKummer a b</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    (<span class="lk">fun</span> z ↦ z ^ (1 - b) * regularizedHGFun {a - b + 1} {2 - b} z)</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">fun</span> z ↦ (1 - b) * z ^ (-b) * regularizedHGFun {a - b + 1} {2 - b} z +</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>      z ^ (1 - b) * ((a - b + 1) * regularizedHGFun {a - b + 1 + 1} {2 - b + 1} z) := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> h0 := ne_zero_of_re_pos' hz</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">have</span> hp : ∀ c : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ z ^ c) (c * z ^ (c - 1)) z := <span class="lk">fun</span> c ↦</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    (hasStrictDerivAt_cpow_const (Or.inl hz : z ∈ slitPlane)).hasDerivAt</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> hm := hasDerivAt_kummer (a - b + 1) (2 - b) z</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hm1 := hasDerivAt_kummer_deriv (a - b + 1) (2 - b) z</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> p1 : z ^ (1 - b) = z ^ (-b) * z := <span class="lk">by</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">rw</span> [<span class="lk">show</span> 1 - b = -b + 1 <span class="lk">by</span> ring, cpow_add _ _ h0, cpow_one]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">have</span> p2 : z ^ (-b - 1) * z = z ^ (-b) := <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    <span class="lk">rw</span> [cpow_sub _ _ h0, cpow_one, div_mul_cancel₀ _ h0]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">refine</span> ⟨((hp (1 - b)).mul hm).congr_deriv ?_,</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    ((((hp (-b)).const_mul (1 - b)).mul hm).add ((hp (1 - b)).mul hm1)).congr_deriv ?_⟩</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  · <span class="lk">rw</span> [<span class="lk">show</span> (1 : ℂ) - b - 1 = -b <span class="lk">by</span> ring]</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  · dsimp only</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">rw</span> [<span class="lk">show</span> (1 : ℂ) - b - 1 = -b <span class="lk">by</span> ring, p1, eq_div_iff h0]</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    generalize z ^ (-b) = P at p2 ⊢</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    linear_combination -P * z * (a - b + 1) * kummer_contiguous (a - b + 1) (2 - b) z -</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      b * (1 - b) * regularizedHGFun {a - b + 1} {2 - b} z * p2</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a></span>
+<span class="ln" id="L247"><a id="isKummer_integral"></a><a class="no" href="#L247">247</a><span class="lk">private</span> <span class="lk">theorem</span> isKummer_integral (ha : 0 &lt; a.re) (b : ℂ) :</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    IsKummer a b (<span class="lk">fun</span> z ↦ tricomiIntegral z a (b - a - 1) 1)</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">fun</span> z ↦ -tricomiIntegral z (a + 1) (b - a - 1) 1 := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> h0 := ne_zero_of_re_pos' hz</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> h1 := one_mem_besselSector</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">have</span> ha1 : 0 &lt; (a + 1).re := <span class="lk">by</span> <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">refine</span> ⟨hasDerivAt_tricomiIntegral hz ha _ h1,</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    (hasDerivAt_tricomiIntegral hz ha1 _ h1).fun_neg.congr_deriv ?_⟩</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">have</span> e1 := tricomiIntegral_by_parts hz ha (b - a - 1) h1</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">have</span> e2 := tricomiIntegral_add_one hz ha (b - a - 1) h1</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">have</span> e3 := tricomiIntegral_add_one hz ha1 (b - a - 1) h1</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">rw</span> [e2, e3] at e1</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">rw</span> [eq_div_iff h0]</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">simp</span> only [inv_one] at e1</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  linear_combination e1</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a><span class="lc">/-- The integral representation in the strip `0 &lt; re b &lt; 1`. -/</span></span>
+<span class="ln" id="L264"><a id="integral_strip"></a><a class="no" href="#L264">264</a><span class="lk">private</span> <span class="lk">theorem</span> integral_strip (ha : 0 &lt; a.re) (h0 : 0 &lt; b.re) (h1 : b.re &lt; 1)</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    (hb : sin (π * b) ≠ 0) {z : ℂ} (hz : 0 &lt; z.re) :</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    tricomiIntegral z a (b - a - 1) 1 = Gamma a * tricomiLog a b (log z) := <span class="lk">by</span></span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">have</span> hpi : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> hGa : Gamma a ≠ 0 := Gamma_ne_zero_of_re_pos ha</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">have</span> hGb : Gamma b ≠ 0 := Gamma_ne_zero_of_re_pos h0</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">have</span> hGb1 : Gamma (1 - b) ≠ 0 := Gamma_ne_zero_of_re_pos (<span class="lk">by</span> <span class="lk">simp</span>; linarith)</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">have</span> hrefl := inv_Gamma_mul_inv_Gamma_one_sub b</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">set</span> A := Gamma a * (π / sin (π * b) * (Gamma (a - b + 1))⁻¹)</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">set</span> B := π / sin (π * b)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">have</span> hM := isKummer_M a b</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">have</span> hN := isKummer_N a b</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">have</span> hJ := isKummer_integral ha b</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> hBs : B * (sin (π * b) / π) = 1 := <span class="lk">by</span> <span class="lk">simp</span> only [B]; field_simp</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> hBb : B * (Gamma b)⁻¹ = Gamma (1 - b) := <span class="lk">by</span></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    linear_combination B * Gamma (1 - b) * hrefl + Gamma (1 - b) * hBs -</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      B * (Gamma b)⁻¹ * mul_inv_cancel₀ hGb1</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> hBb1 : B * (Gamma (1 - b))⁻¹ = Gamma b := <span class="lk">by</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    linear_combination B * Gamma b * hrefl + Gamma b * hBs -</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>      B * (Gamma (1 - b))⁻¹ * mul_inv_cancel₀ hGb</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">set</span> M := regularizedHGFun {a} {b}</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">set</span> M' : ℂ → ℂ := <span class="lk">fun</span> z ↦ a * regularizedHGFun {a + 1} {b + 1} z</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">set</span> m := regularizedHGFun {a - b + 1} {2 - b}</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">set</span> m' : ℂ → ℂ := <span class="lk">fun</span> z ↦ (a - b + 1) * regularizedHGFun {a - b + 1 + 1} {2 - b + 1} z</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  <span class="lk">set</span> J : ℂ → ℂ := <span class="lk">fun</span> z ↦ tricomiIntegral z a (b - a - 1) 1</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">set</span> J' : ℂ → ℂ := <span class="lk">fun</span> z ↦ -tricomiIntegral z (a + 1) (b - a - 1) 1</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">set</span> N : ℂ → ℂ := <span class="lk">fun</span> z ↦ z ^ (1 - b) * m z</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">set</span> N' : ℂ → ℂ := <span class="lk">fun</span> z ↦ (1 - b) * z ^ (-b) * m z + z ^ (1 - b) * m' z</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">set</span> D : ℂ → ℂ := <span class="lk">fun</span> z ↦ J z - (A * M z - B * N z)</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">set</span> D' : ℂ → ℂ := <span class="lk">fun</span> z ↦ J' z - (A * M' z - B * N' z)</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">have</span> hD : IsKummer a b D D' := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    <span class="lk">obtain</span> ⟨j1, j2⟩ := hJ z hz</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    <span class="lk">obtain</span> ⟨k1, k2⟩ := hM z hz</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    <span class="lk">obtain</span> ⟨n1, n2⟩ := hN z hz</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    <span class="lk">exact</span> ⟨j1.sub ((k1.const_mul A).sub (n1.const_mul B)),</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>      (j2.sub ((k2.const_mul A).sub (n2.const_mul B))).congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> only [D, D']; ring)⟩</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lc">-- limits at the origin</span></span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> hcont : ∀ f : ℂ → ℂ, ContinuousAt f 0 → Tendsto (<span class="lk">fun</span> r : ℝ ↦ f r) (𝓝[&gt;] 0) (𝓝 (f 0)) := <span class="lk">by</span></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    intro f hf</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ)) (𝓝[&gt;] 0) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      <span class="lk">simpa</span> using (continuous_ofReal.tendsto 0).mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    <span class="lk">exact</span> hf.tendsto.comp h2</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">have</span> lM := hcont M (hasDerivAt_kummer a b 0).continuousAt</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">have</span> lM' := hcont M' (hasDerivAt_kummer_deriv a b 0).continuousAt</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">have</span> lm := hcont m (hasDerivAt_kummer _ _ 0).continuousAt</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> lm' := hcont m' (hasDerivAt_kummer_deriv _ _ 0).continuousAt</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> le := hcont (<span class="lk">fun</span> z ↦ exp (-z)) (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> hM0 : M 0 = (Gamma b)⁻¹ := kummer_zero _ _</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">have</span> hm0 : m 0 = (Gamma (2 - b))⁻¹ := kummer_zero _ _</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">have</span> lb := tendsto_ofReal_cpow_zero h0</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> lb1 := tendsto_ofReal_cpow_zero (w := 1 - b) (<span class="lk">by</span> <span class="lk">simp</span>; linarith)</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">have</span> lr : Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ)) (𝓝[&gt;] 0) (𝓝 0) := hcont id continuousAt_id</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> lN : Tendsto (<span class="lk">fun</span> r : ℝ ↦ N r) (𝓝[&gt;] 0) (𝓝 0) := <span class="lk">by</span> <span class="lk">simpa</span> using lb1.mul lm</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">have</span> lN' : Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ) ^ b * N' r) (𝓝[&gt;] 0) (𝓝 (Gamma (1 - b))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">have</span> h2 := (lm.const_mul (1 - b)).add (lr.mul lm')</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">have</span> h3 : (1 - b) * m 0 + 0 * m' 0 = (Gamma (1 - b))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      <span class="lk">rw</span> [hm0, inv_Gamma_eq (1 - b), <span class="lk">show</span> 1 - b + 1 = 2 - b <span class="lk">by</span> ring]; ring</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lk">rw</span> [h3] at h2</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">refine</span> h2.congr' ?_</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> r hr</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">have</span> hr0 : (r : ℂ) ≠ 0 := ofReal_ne_zero.2 (ne_of_gt hr)</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    <span class="lk">have</span> p1 : (r : ℂ) ^ (1 - b) = (r : ℂ) ^ (-b) * r := <span class="lk">by</span></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      <span class="lk">rw</span> [<span class="lk">show</span> 1 - b = -b + 1 <span class="lk">by</span> ring, cpow_add _ _ hr0, cpow_one]</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    <span class="lk">have</span> p2 : (r : ℂ) ^ b * (r : ℂ) ^ (-b) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_add _ _ hr0]; <span class="lk">simp</span></span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    <span class="lk">simp</span> only [N']</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    <span class="lk">rw</span> [p1]</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    linear_combination -((1 - b) * m r + r * m' r) * p2</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  <span class="lk">have</span> lJ : Tendsto (<span class="lk">fun</span> r : ℝ ↦ J r) (𝓝[&gt;] 0) (𝓝 (A * (Gamma b)⁻¹)) := <span class="lk">by</span></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">have</span> h2 := tendsto_tricomiIntegral_zero (a := a) (s := b - a - 1) ha (<span class="lk">by</span> <span class="lk">simp</span>; linarith)</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    convert! h2 using 2</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    <span class="lk">rw</span> [<span class="lk">show</span> -(a + (b - a - 1)) = 1 - b <span class="lk">by</span> ring, <span class="lk">show</span> -(b - a - 1) = a - b + 1 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    <span class="lk">simp</span> only [A]</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    linear_combination Gamma a * (Gamma (a - b + 1))⁻¹ * hBb</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> lJ' : Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ) ^ b * J' r) (𝓝[&gt;] 0) (𝓝 (-(B * (Gamma (1 - b))⁻¹))) := <span class="lk">by</span></span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    <span class="lk">have</span> h2 := (tendsto_cpow_mul_tricomiIntegral_zero (a := a + 1) (s := b - a - 1)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      (<span class="lk">by</span> <span class="lk">simp</span>; linarith) (<span class="lk">by</span> <span class="lk">simp</span>; linarith)).neg</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">rw</span> [<span class="lk">show</span> a + 1 + (b - a - 1) = b <span class="lk">by</span> ring] at h2</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    convert! h2 using 2</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    · <span class="lk">simp</span> only [J']; ring</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    · <span class="lk">rw</span> [hBb1]</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">have</span> lD : Tendsto (<span class="lk">fun</span> r : ℝ ↦ D r) (𝓝[&gt;] 0) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    <span class="lk">have</span> h2 := lJ.sub ((lM.const_mul A).sub (lN.const_mul B))</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">rw</span> [hM0, mul_zero, sub_zero, sub_self] at h2</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">exact</span> h2</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">have</span> lD' : Tendsto (<span class="lk">fun</span> r : ℝ ↦ (r : ℂ) ^ b * D' r) (𝓝[&gt;] 0) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    <span class="lk">have</span> h2 := lJ'.sub (((lb.mul lM').const_mul A).sub (lN'.const_mul B))</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    <span class="lk">rw</span> [<span class="lk">show</span> -(B * (Gamma (1 - b))⁻¹) - (A * (0 * M' 0) - B * (Gamma (1 - b))⁻¹) = 0 <span class="lk">by</span> ring] at h2</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    <span class="lk">refine</span> h2.congr <span class="lk">fun</span> r ↦ ?_</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    <span class="lk">simp</span> only [D']; ring</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lc">-- the three Wronskians</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">have</span> w1 := hD.wronskian hM (ℓ := 0) (<span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">have</span> h2 := le.mul ((lD.mul (lb.mul lM')).sub (lD'.mul lM))</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    <span class="lk">rw</span> [<span class="lk">show</span> exp (-0) * (0 * (0 * M' 0) - 0 * M 0) = 0 <span class="lk">by</span> ring] at h2</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    <span class="lk">exact</span> h2.congr <span class="lk">fun</span> r ↦ <span class="lk">by</span> ring) hz</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">have</span> w2 := hD.wronskian hN (ℓ := 0) (<span class="lk">by</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    <span class="lk">have</span> h2 := le.mul ((lD.mul lN').sub (lD'.mul lN))</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">rw</span> [<span class="lk">show</span> exp (-0) * (0 * (Gamma (1 - b))⁻¹ - 0 * 0) = 0 <span class="lk">by</span> ring] at h2</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    <span class="lk">exact</span> h2.congr <span class="lk">fun</span> r ↦ <span class="lk">by</span> ring) hz</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">have</span> w3 := hM.wronskian hN (ℓ := (Gamma b)⁻¹ * (Gamma (1 - b))⁻¹) (<span class="lk">by</span></span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    <span class="lk">have</span> h2 := le.mul ((lM.mul lN').sub ((lb.mul lM').mul lN))</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    <span class="lk">rw</span> [hM0, <span class="lk">show</span> exp (-0) * ((Gamma b)⁻¹ * (Gamma (1 - b))⁻¹ - 0 * M' 0 * 0) =</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      (Gamma b)⁻¹ * (Gamma (1 - b))⁻¹ <span class="lk">by</span> <span class="lk">simp</span>] at h2</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">exact</span> h2.congr <span class="lk">fun</span> r ↦ <span class="lk">by</span> ring) hz</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">have</span> hz0 := ne_zero_of_re_pos' hz</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">have</span> hP : z ^ b * exp (-z) ≠ 0 := mul_ne_zero (cpow_ne_zero_iff_of_exponent_ne_zero</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    (<span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at h0) |&gt;.2 hz0) (exp_ne_zero _)</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">have</span> w1' := (mul_eq_zero.1 w1).resolve_left hP</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> w2' := (mul_eq_zero.1 w2).resolve_left hP</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> w4 : D z * ((Gamma b)⁻¹ * (Gamma (1 - b))⁻¹) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    <span class="lk">rw</span> [← w3]</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    linear_combination z ^ b * exp (-z) * (M z * w2' - N z * w1')</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">have</span> w5 := (mul_eq_zero.1 w4).resolve_right (mul_ne_zero (inv_ne_zero hGb) (inv_ne_zero hGb1))</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> e1 : exp ((1 - b) * log z) = z ^ (1 - b) := <span class="lk">by</span> <span class="lk">rw</span> [cpow_def_of_ne_zero hz0, mul_comm]</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">simp</span> only [D, J, N] at w5</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">rw</span> [tricomiLog, exp_log hz0, e1]</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">simp</span> only [A, B] at w5</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  linear_combination w5 + π / sin (π * b) * (z ^ (1 - b) * m z) * (mul_inv_cancel₀ hGa)</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a></span>
+<span class="ln" id="L382"><a id="sin_pi_ne_zero_iff"></a><a class="no" href="#L382">382</a><span class="lk">theorem</span> sin_pi_ne_zero_iff : sin (π * b) ≠ 0 ↔ b ∈ (range ((↑) : ℤ → ℂ))ᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">rw</span> [mem_compl_iff, not_iff_not, sin_eq_zero_iff]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  <span class="lk">have</span> hpi : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  constructor</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  · rintro ⟨n, hn⟩</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    <span class="lk">exact</span> ⟨n, mul_left_cancel₀ hpi (<span class="lk">by</span> <span class="lk">rw</span> [hn, mul_comm])⟩</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  · rintro ⟨n, rfl⟩</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>    <span class="lk">exact</span> ⟨n, mul_comm _ _⟩</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a><span class="lc">/-- `U(a, b, z)` is holomorphic in `b`, away from the integers. -/</span></span>
+<span class="ln" id="L392"><a id="differentiableAt_tricomiLog_param"></a><a class="no" href="#L392">392</a><span class="lk">theorem</span> differentiableAt_tricomiLog_param (hb : sin (π * b) ≠ 0) (a L : ℂ) :</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>    DifferentiableAt ℂ (<span class="lk">fun</span> b ↦ tricomiLog a b L) b := <span class="lk">by</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> h1 : Differentiable ℂ <span class="lk">fun</span> b : ℂ ↦ (Gamma (a - b + 1))⁻¹ :=</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    differentiable_one_div_Gamma.comp (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  <span class="lk">have</span> h2 := differentiable_kummer_param (α := <span class="lk">fun</span> _ ↦ a) (β := id) (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    (exp L)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  <span class="lk">have</span> h3 := differentiable_kummer_param (α := <span class="lk">fun</span> b ↦ a - b + 1) (β := <span class="lk">fun</span> b ↦ 2 - b)</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    (<span class="lk">by</span> fun_prop) (<span class="lk">by</span> fun_prop) (exp L)</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  <span class="lk">have</span> h4 : DifferentiableAt ℂ (<span class="lk">fun</span> b : ℂ ↦ π / sin (π * b)) b := <span class="lk">by</span></span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    fun_prop (disch := <span class="lk">exact</span> hb)</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  <span class="lk">have</span> h5 : Differentiable ℂ <span class="lk">fun</span> b : ℂ ↦ exp ((1 - b) * L) := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>  <span class="lk">exact</span> h4.mul (((h1.mul h2).sub ((h5.mul h3).const_mul _)) b)</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a></span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a><span class="lc">/-- The integral representation in the right half-plane [DLMF 13.4.4]. -/</span></span>
+<span class="ln" id="L406"><a id="tricomiIntegral_one_eq"></a><a class="no" href="#L406">406</a><span class="lk">theorem</span> tricomiIntegral_one_eq (ha : 0 &lt; a.re) (hb : sin (π * b) ≠ 0) {z : ℂ} (hz : 0 &lt; z.re) :</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    tricomiIntegral z a (b - a - 1) 1 = Gamma a * tricomiLog a b (log z) := <span class="lk">by</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">set</span> S : Set ℂ := (range ((↑) : ℤ → ℂ))ᶜ</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> hS : IsOpen S := <span class="lk">by</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    <span class="lk">have</span> : S = {b : ℂ | sin (π * b) ≠ 0} := <span class="lk">by</span> ext b; <span class="lk">exact</span> sin_pi_ne_zero_iff.symm</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    <span class="lk">exact</span> isOpen_ne_fun (<span class="lk">by</span> fun_prop) continuous_const</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">have</span> hS' : IsPreconnected S := ((countable_range _).isPathConnected_compl_of_one_lt_rank</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    (<span class="lk">by</span> <span class="lk">rw</span> [rank_real_complex]; <span class="lk">exact</span> Cardinal.one_lt_two)).isConnected.isPreconnected</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  <span class="lk">have</span> h1 : DifferentiableOn ℂ (<span class="lk">fun</span> b ↦ tricomiIntegral z a (b - a - 1) 1) S := <span class="lk">fun</span> b _ ↦</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    (((differentiable_tricomiIntegral_exponent hz ha one_mem_besselSector).comp</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>      (g := <span class="lk">fun</span> s ↦ tricomiIntegral z a s 1) (f := <span class="lk">fun</span> b ↦ b - a - 1) (<span class="lk">by</span> fun_prop))</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>        b).differentiableWithinAt</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  <span class="lk">have</span> h2 : DifferentiableOn ℂ (<span class="lk">fun</span> b ↦ Gamma a * tricomiLog a b (log z)) S := <span class="lk">fun</span> b hb ↦</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    ((differentiableAt_tricomiLog_param (sin_pi_ne_zero_iff.2 hb) a _).const_mul</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>      _).differentiableWithinAt</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  <span class="lk">have</span> hstrip : ∀ b : ℂ, 0 &lt; b.re → b.re &lt; 1 → b ∈ S := <span class="lk">by</span></span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    rintro _ h0 h1 ⟨n, rfl⟩</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    <span class="lk">rw</span> [intCast_re] at h0 h1</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    <span class="lk">have</span> h0' : 0 &lt; n := <span class="lk">by</span> exact_mod_cast h0</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>    <span class="lk">have</span> h1' : n &lt; 1 := <span class="lk">by</span> exact_mod_cast h1</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    omega</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  <span class="lk">refine</span> AnalyticOnNhd.eqOn_of_preconnected_of_eventuallyEq (h1.analyticOnNhd hS)</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    (h2.analyticOnNhd hS) hS'</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    (z₀ := 1 / 2) (hstrip _ (<span class="lk">by</span> norm_num) (<span class="lk">by</span> norm_num)) ?_ (sin_pi_ne_zero_iff.1 hb)</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>  <span class="lk">have</span> hnhds : {b : ℂ | 0 &lt; b.re ∧ b.re &lt; 1} ∈ 𝓝 (1 / 2 : ℂ) :=</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    ((isOpen_lt continuous_const continuous_re).inter</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>      (isOpen_lt continuous_re continuous_const)).mem_nhds</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>        (<span class="lk">show</span> 0 &lt; (1 / 2 : ℂ).re ∧ (1 / 2 : ℂ).re &lt; 1 <span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  filter_upwards [hnhds] <span class="lk">with</span> b hb</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>  <span class="lk">exact</span> integral_strip ha hb.1 hb.2 (sin_pi_ne_zero_iff.2 (hstrip b hb.1 hb.2)) hz</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a></span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a><span class="lc">/-- **The integral representation** along a rotated path: `c` is the direction of the path. -/</span></span>
+<span class="ln" id="L439"><a id="tricomiIntegral_eq"></a><a class="no" href="#L439">439</a><span class="lk">theorem</span> tricomiIntegral_eq {c x : ℂ} (hc : 0 &lt; c.re) (ha : 0 &lt; a.re) (hb : sin (π * b) ≠ 0)</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    (hx : x ∈ besselSector) : tricomiIntegral c a (b - a - 1) x =</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>      x ^ a * (Gamma a * tricomiLog a b (log x + log c)) := <span class="lk">by</span></span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">have</span> hs : ∀ w ∈ besselSector, w ∈ slitPlane := <span class="lk">fun</span> _ ↦ mem_slitPlane_of_mem_besselSector</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  <span class="lk">have</span> h1 : DifferentiableOn ℂ (tricomiIntegral c a (b - a - 1)) besselSector := <span class="lk">fun</span> x hx ↦</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    (differentiableAt_tricomiIntegral_right hc ha _ hx).differentiableWithinAt</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">have</span> h2 : DifferentiableOn ℂ</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      (<span class="lk">fun</span> x ↦ x ^ a * (Gamma a * tricomiLog a b (log x + log c))) besselSector := <span class="lk">fun</span> x hx ↦ <span class="lk">by</span></span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>    <span class="lk">refine</span> DifferentiableAt.differentiableWithinAt (DifferentiableAt.mul ?_</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>      (DifferentiableAt.const_mul ?_ _))</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>    · <span class="lk">exact</span> (hasStrictDerivAt_cpow_const (hs x hx)).hasDerivAt.differentiableAt</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    · <span class="lk">exact</span> (differentiable_tricomiLog a b _).comp x</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>        ((differentiableAt_id.clog (hs x hx)).add_const _)</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  <span class="lk">refine</span> AnalyticOnNhd.eqOn_of_preconnected_of_frequently_eq (h1.analyticOnNhd isOpen_besselSector)</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    (h2.analyticOnNhd isOpen_besselSector) isPreconnected_besselSector one_mem_besselSector ?_ hx</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  <span class="lk">have</span> hu : Tendsto (<span class="lk">fun</span> n : ℕ ↦ ((1 + 1 / (n + 1 : ℝ) : ℝ) : ℂ)) atTop (𝓝[≠] 1) := <span class="lk">by</span></span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    <span class="lk">refine</span> tendsto_nhdsWithin_iff.2 ⟨?_, .of_forall <span class="lk">fun</span> n ↦ ?_⟩</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    · <span class="lk">have</span> h3 := (tendsto_one_div_add_atTop_nhds_zero_nat (𝕜 := ℝ)).const_add 1</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>      <span class="lk">have</span> h4 := (continuous_ofReal.tendsto _).comp h3</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      <span class="lk">simpa</span> [Function.comp_def] using h4</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    · <span class="lk">have</span> : (0 : ℝ) &lt; 1 / (n + 1 : ℝ) := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>      <span class="lk">rw</span> [mem_compl_singleton_iff, ne_eq, ← ofReal_one, ofReal_inj]</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>      linarith</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  <span class="lk">refine</span> hu.frequently (.of_forall <span class="lk">fun</span> n ↦ ?_)</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  <span class="lk">set</span> r : ℝ := 1 + 1 / (n + 1 : ℝ)</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">have</span> hr : 0 &lt; r := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>  <span class="lk">have</span> hc0 := ne_zero_of_re_pos' hc</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">rw</span> [tricomiIntegral_ofReal _ _ _ hr, tricomiIntegral_one_eq ha hb (<span class="lk">by</span></span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>    <span class="lk">rw</span> [mul_comm, re_ofReal_mul]; positivity), mul_comm c, log_ofReal_mul hr hc0, ofReal_log hr.le]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a></span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

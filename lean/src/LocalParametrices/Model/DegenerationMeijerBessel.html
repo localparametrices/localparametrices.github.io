@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/DegenerationMeijerBessel.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/DegenerationMeijerBessel.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/DegenerationMeijerBessel.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.GeneralMeijerSolution</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.Bessel</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Hankel</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># Chapter 16, `r = 1`: the Meijer G-functions and the parametrix are Bessel functions</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">The functions `meijerG b J` of `ℓ = log z` are those of `SpecialFunctions/MeijerG.lean`: the</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">Mellin-Barnes integrals with the factor `1 / (2πi)`. Here there are two parameters `b₀`, `b₁`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `meijerG_univ_eq_besselK`: `G^{2,0}_{0,2}(z) = 2 z^((b₀+b₁)/2) K_{b₀-b₁}(2 √z)`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `meijerG_zero_eq_besselJ`: `G^{1,0}_{0,2}(z) = z^((b₀+b₁)/2) J_{b₀-b₁}(2 √z)`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `meijerG_univ_eq_besselK_pos`, `meijerG_zero_eq_besselJ_pos`: the same for `z &gt; 0`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `meijerPsi_eq_besselPsi_upper`, `meijerPsi_eq_besselPsi_lower`: for `r = 1` and `φ = π/3` the</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  explicit solution `meijerPsi` is the Bessel parametrix `besselPsi (b₀ - b₁)` of chapter 2 at `-ζ`,</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">  times explicit constant matrices. The right factor depends on the half-plane, because the cyclic</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  jump of the first problem is on `ζ &lt; 0`, and the Bessel problem has its cut on `-ζ &lt; 0`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `meijerPsi_alpha_zero`: the case `b = (α, 0)`.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">There is no condition on the real parameters `b₀`, `b₁`.</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">-/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> Complex Filter Topology Set Bornology</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-! ### The function `G^{2,0}_{0,2}` -/</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="exp_half_log"></a><a class="no" href="#L34">34</a><span class="lk">private</span> <span class="lk">theorem</span> exp_half_log {z : ℝ} (hz : 0 &lt; z) : exp ((Real.log z : ℂ) / 2) = (√z : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">rw</span> [<span class="lk">show</span> (Real.log z : ℂ) / 2 = ((Real.log z / 2 : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring, ← ofReal_exp,</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    ← Real.log_sqrt hz.le, Real.exp_log (Real.sqrt_pos.2 hz)]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a id="eulerProd_two"></a><a class="no" href="#L38">38</a><span class="lk">private</span> <span class="lk">theorem</span> eulerProd_two (b : Fin 2 → ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    HasDerivAt (eulerOp (b 0) (meijerG b Finset.univ))</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>      (b 1 * eulerOp (b 0) (meijerG b Finset.univ) ℓ + exp ℓ * meijerG b Finset.univ ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">have</span> hG := differentiable_meijerG b Finset.univ</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">have</span> h1 := eulerProd_meijerG b Finset.univ ℓ</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> h2 : (paramList b Finset.univ).Perm [b 0, b 1] := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    <span class="lk">rw</span> [← Multiset.coe_eq_coe, coe_paramList]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    rfl</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">rw</span> [eulerProd_perm h2 hG] at h1</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">simp</span> only [eulerProd_cons, eulerProd_nil, Finset.card_univ, Fintype.card_fin] at h1</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">refine</span> (differentiable_eulerOp (b 0) hG ℓ).hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">rw</span> [eulerOp] at h1</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  linear_combination h1</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a><span class="lc">/-- `(w/2)^(-(b₀+b₁)) G(z)` with `z = (w/2)²`. -/</span></span>
+<span class="ln" id="L53"><a id="redF"></a><a class="no" href="#L53">53</a><span class="lk">private</span> <span class="lk">noncomputable</span> <span class="lk">def</span> redF (b : Fin 2 → ℝ) (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  exp (-((b 0 + b 1) * log (w / 2))) * meijerG b Finset.univ (2 * log (w / 2))</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="redG"></a><a class="no" href="#L56">56</a><span class="lk">private</span> <span class="lk">noncomputable</span> <span class="lk">def</span> redG (b : Fin 2 → ℝ) (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  2 / w * (exp (-((b 0 + b 1) * log (w / 2))) *</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    eulerOp (b 0) (meijerG b Finset.univ) (2 * log (w / 2)))</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a id="besselSystem_red"></a><a class="no" href="#L60">60</a><span class="lk">private</span> <span class="lk">theorem</span> besselSystem_red (b : Fin 2 → ℝ) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    BesselSystem ((b 0 - b 1 : ℝ) : ℂ) slitPlane (redF b) (redG b) := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  intro w hw</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">have</span> h0 := slitPlane_ne_zero hw</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">have</span> hs : w / 2 ∈ slitPlane := <span class="lk">by</span> <span class="lk">simpa</span> [mem_slitPlane_iff] using hw</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> hl : HasDerivAt (<span class="lk">fun</span> w : ℂ ↦ log (w / 2)) w⁻¹ w := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    <span class="lk">refine</span> (((hasDerivAt_id w).div_const 2).clog hs).congr_deriv ?_</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    <span class="lk">simp</span> only [id]; field_simp</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> he : HasDerivAt (<span class="lk">fun</span> w : ℂ ↦ exp (-((b 0 + b 1) * log (w / 2))))</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>      (exp (-((b 0 + b 1) * log (w / 2))) * -((b 0 + b 1) * w⁻¹)) w :=</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    (hl.const_mul ((b 0 : ℂ) + b 1)).fun_neg.cexp</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> hl2 := hl.const_mul 2</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">have</span> hG := (differentiable_meijerG b Finset.univ (2 * log (w / 2))).hasDerivAt.comp w hl2</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">have</span> hE := (eulerProd_two b (2 * log (w / 2))).comp w hl2</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">have</span> hz : exp (2 * log (w / 2)) = (w / 2) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">rw</span> [two_mul, exp_add, exp_log (half_ne_zero h0)]; ring</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">rw</span> [hz] at hE</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> hd : HasDerivAt (<span class="lk">fun</span> w : ℂ ↦ 2 / w) (-2 / w ^ 2) w := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    <span class="lk">simpa</span> [div_eq_mul_inv] using (hasDerivAt_inv h0).const_mul 2</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  constructor</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  · <span class="lk">refine</span> (he.mul hG).congr_deriv ?_</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    <span class="lk">simp</span> only [redF, redG, eulerOp, Function.comp_apply]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    push_cast</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    field_simp</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    ring</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  · <span class="lk">refine</span> (hd.mul (he.mul hE)).congr_deriv ?_</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">simp</span> only [redF, redG, Function.comp_apply, Pi.mul_apply]</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    push_cast</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    field_simp</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    ring</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a id="tendsto_red"></a><a class="no" href="#L91">91</a><span class="lk">private</span> <span class="lk">theorem</span> tendsto_red (b : Fin 2 → ℝ) :</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    Tendsto (<span class="lk">fun</span> t : ℝ ↦ (2 * (2 * t : ℂ)) ^ (1 / 2 : ℂ) * exp (2 * t) * redF b (2 * t)) atTop</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>      (𝓝 (2 * (Real.sqrt π : ℝ))) := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> h := (tendsto_meijerG_univ b 0).const_mul 2</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> hc : (meijerConst (Fintype.card (Fin 2)) : ℂ) = (Real.sqrt π : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">rw</span> [ofReal_inj, meijerConst, Fintype.card_fin]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    norm_num</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">rw</span> [hc] at h</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> h.congr' ?_</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> ht0 : (t : ℂ) ≠ 0 := ofReal_ne_zero.2 ht.ne'</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">have</span> e1 : (2 * (2 * t : ℂ)) ^ (1 / 2 : ℂ) = 2 * exp (log t / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    <span class="lk">have</span> h4 : log (4 : ℂ) = 2 * log 2 := <span class="lk">by</span></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      <span class="lk">have</span> h5 : Real.log 4 = 2 * Real.log 2 := <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>        <span class="lk">rw</span> [<span class="lk">show</span> (4 : ℝ) = 2 ^ 2 <span class="lk">by</span> norm_num, Real.log_pow]; norm_num</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>      <span class="lk">have</span> h6 := congrArg ofReal h5</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      <span class="lk">rw</span> [ofReal_mul, ofReal_log (<span class="lk">by</span> norm_num), ofReal_log (<span class="lk">by</span> norm_num), ofReal_ofNat,</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>        ofReal_ofNat] at h6</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      <span class="lk">exact</span> h6</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    <span class="lk">have</span> h6 : log (((4 : ℝ) : ℂ) * t) = log 4 + log t := <span class="lk">by</span></span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>      <span class="lk">rw</span> [log_ofReal_mul (<span class="lk">by</span> norm_num) ht0, ofReal_log (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    <span class="lk">have</span> h7 : (2 * (2 * t : ℂ)) = ((4 : ℝ) : ℂ) * t := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">rw</span> [h7, cpow_def_of_ne_zero (mul_ne_zero (<span class="lk">by</span> norm_num) ht0), h6, h4,</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      <span class="lk">show</span> (2 * log 2 + log (t : ℂ)) * (1 / 2) = log 2 + log t / 2 <span class="lk">by</span> ring, exp_add,</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>      exp_log two_ne_zero]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">rw</span> [redF, e1, <span class="lk">show</span> (2 * t : ℂ) / 2 = t <span class="lk">by</span> ring, ← ofReal_log ht.le]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">simp</span> only [iteratedDeriv_zero, pow_zero, div_one, Fintype.card_fin, meijerGamma,</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    Fin.sum_univ_two]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  push_cast</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> e2 : exp (2 * t - (b 0 + b 1 - (2 - 1) / 2) * (Real.log t : ℂ)) =</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>      exp ((Real.log t : ℂ) / 2) * exp (2 * t) * exp (-((b 0 + b 1) * (Real.log t : ℂ))) := <span class="lk">by</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">rw</span> [e2]; ring</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a></span>
+<span class="ln" id="L125"><a id="redF_eq"></a><a class="no" href="#L125">125</a><span class="lk">private</span> <span class="lk">theorem</span> redF_eq {b : Fin 2 → ℝ} (hb : b 1 ≤ b 0) {w : ℂ} (hw : w ∈ besselSector) :</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    redF b w = 2 * besselK (b 0 - b 1) w := <span class="lk">by</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">set</span> ν := b 0 - b 1 <span class="lk">with</span> hνdef</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> hν : 0 ≤ ν := sub_nonneg.2 hb</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> hm : besselSector ⊆ slitPlane := <span class="lk">fun</span> _ ↦ mem_slitPlane_of_mem_besselSector</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> hsys := (besselSystem_red b).mono hm</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">obtain</span> ⟨A, B, hAB⟩ : ∃ A B : ℂ, ∀ z ∈ besselSector,</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      redF b z = A * besselI ν z + B * besselK ν z := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">refine</span> ⟨-(w * (redF b w * -besselK (ν + 1) w - redG b w * besselK ν w)),</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>      w * (redF b w * besselI (ν + 1) w - redG b w * besselI ν w), <span class="lk">fun</span> z hz ↦ ?_⟩</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">have</span> h := hsys.eq_add (k := besselK ν) (k' := <span class="lk">fun</span> w ↦ -besselK (ν + 1) w)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      (besselI_mul_besselK_wronskian hν hz)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">rw</span> [hsys.wronskian_const (besselSystem_K hν) isOpen_besselSector isPreconnected_besselSector</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>        (<span class="lk">fun</span> _ ↦ ne_zero_of_mem_besselSector) hz hw,</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      hsys.wronskian_const ((besselSystem_I (ν : ℂ)).mono hm) isOpen_besselSector</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>        isPreconnected_besselSector (<span class="lk">fun</span> _ ↦ ne_zero_of_mem_besselSector) hz hw] at h</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">exact</span> h</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> hsp := sqrt_pi_ne_zero</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">have</span> hsec : ∀ t : ℝ, 0 &lt; t → (2 * t : ℂ) ∈ besselSector := <span class="lk">fun</span> t ht ↦</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    mem_besselSector_of_re_pos (<span class="lk">by</span> <span class="lk">simpa</span> using ht)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> hinf : Tendsto (<span class="lk">fun</span> t : ℝ ↦ (2 * t : ℂ)) atTop (cobounded ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">refine</span> tendsto_norm_atTop_iff_cobounded.1 ?_</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">refine</span> (tendsto_id.const_mul_atTop (two_pos : (0 : ℝ) &lt; 2)).congr' ?_</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">simp</span> [abs_of_pos ht]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lc">-- the behaviour of `K` and `I`</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> tK : Tendsto (<span class="lk">fun</span> t : ℝ ↦ (2 * (2 * t : ℂ)) ^ (1 / 2 : ℂ) * exp (2 * t) *</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      besselK ν (2 * t)) atTop (𝓝 (Real.sqrt π : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">have</span> h := ((tendsto_besselK_normalized hν hinf (<span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      <span class="lk">rw</span> [eventually_map]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht using hsec t ht)).comp</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>        tendsto_map).mul_const ((Real.sqrt π : ℝ) : ℂ)</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">rw</span> [one_mul] at h</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    <span class="lk">refine</span> h.congr <span class="lk">fun</span> t ↦ ?_</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">simp</span> only [Function.comp_apply]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    field_simp</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">have</span> tI : Tendsto (<span class="lk">fun</span> t : ℝ ↦ besselIHat ν (2 * t)) atTop (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">obtain</span> ⟨C, R, hC, hR, h⟩ := exists_besselI_asymptotics hν</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">have</span> hn := tendsto_norm_cobounded_atTop.comp hinf</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    <span class="lk">have</span> t0 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ (2 * t : ℂ)⁻¹) atTop (𝓝 0) :=</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>      tendsto_inv₀_cobounded.comp hinf</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">have</span> t1 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ C / ‖(2 * t : ℂ)‖ ^ 2) atTop (𝓝 0) :=</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      tendsto_const_nhds.div_atTop ((tendsto_pow_atTop two_ne_zero).comp hn)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">have</span> t2 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ besselIHat ν (2 * t) - (1 - besselCoeff ν / (2 * t))) atTop</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>        (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      <span class="lk">refine</span> squeeze_zero_norm' ?_ t1</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      filter_upwards [hn.eventually_ge_atTop R, eventually_gt_atTop 0] <span class="lk">with</span> t h1 ht</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      <span class="lk">refine</span> h _ h1 ?_</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>      <span class="lk">have</span> h2 : ‖(2 * t : ℂ)‖ = 2 * t := <span class="lk">by</span> <span class="lk">simp</span> [abs_of_pos ht]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      <span class="lk">have</span> h3 : (2 * t : ℂ).re = 2 * t := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      <span class="lk">rw</span> [h2, h3]; linarith</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">have</span> t3 := t2.add ((t0.const_mul (besselCoeff ν)).const_sub 1)</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">rw</span> [mul_zero, sub_zero, zero_add] at t3</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">exact</span> t3.congr <span class="lk">fun</span> t ↦ <span class="lk">by</span> ring</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">have</span> t2 := tendsto_red b</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lc">-- the exponentially small factor</span></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> te : Tendsto (<span class="lk">fun</span> t : ℝ ↦ exp (-(4 * t : ℂ))) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">refine</span> tendsto_zero_iff_norm_tendsto_zero.2 ?_</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">refine</span> (Real.tendsto_exp_neg_atTop_nhds_zero.comp</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      (tendsto_id.const_mul_atTop (<span class="lk">by</span> norm_num : (0 : ℝ) &lt; 4))).congr <span class="lk">fun</span> t ↦ ?_</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">rw</span> [norm_exp]; <span class="lk">simp</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">have</span> hA : A = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">have</span> l1 := te.mul t2</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">have</span> l2 := ((tI.const_mul (A * ((Real.sqrt π : ℝ) : ℂ)⁻¹))).add ((te.mul tK).const_mul B)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">have</span> l3 := tendsto_nhds_unique (l1.congr' ?_) l2</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    · <span class="lk">rw</span> [zero_mul, zero_mul, mul_zero, add_zero, mul_one] at l3</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      <span class="lk">exact</span> (mul_eq_zero.1 l3.symm).resolve_right (inv_ne_zero hsp)</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    · filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      <span class="lk">rw</span> [hAB _ (hsec t ht), besselIHat]</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      <span class="lk">have</span> e : exp (-(4 * t : ℂ)) * exp (2 * t) = exp (-(2 * t)) := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>        <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      linear_combination A * besselI ν (2 * t) * (2 * (2 * t : ℂ)) ^ (1 / 2 : ℂ) *</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>        (e - exp (-(2 * t)) * mul_inv_cancel₀ hsp)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">have</span> hB : B = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    <span class="lk">have</span> l3 := tendsto_nhds_unique (t2.congr' ?_) (tK.const_mul B)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    · <span class="lk">exact</span> (mul_right_cancel₀ hsp l3).symm</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    · filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      <span class="lk">rw</span> [hAB _ (hsec t ht), hA]; ring</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">rw</span> [hAB w hw, hA, hB]; ring</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a></span>
+<span class="ln" id="L205"><a id="meijerG_swap"></a><a class="no" href="#L205">205</a><span class="lk">private</span> <span class="lk">theorem</span> meijerG_swap (b : Fin 2 → ℝ) :</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    meijerG ![b 1, b 0] Finset.univ = meijerG b Finset.univ := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  funext ℓ</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">have</span> h1 : meijerKernel ![b 1, b 0] Finset.univ = meijerKernel b Finset.univ := <span class="lk">by</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    funext s; <span class="lk">simp</span> [meijerKernel, mul_comm]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">have</span> h2 : meijerBase ![b 1, b 0] = meijerBase b := <span class="lk">by</span> <span class="lk">simp</span> [meijerBase, add_comm]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">rw</span> [meijerG, meijerG, h1, h2]</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a></span>
+<span class="ln" id="L213"><a id="two_exp_mem"></a><a class="no" href="#L213">213</a><span class="lk">private</span> <span class="lk">theorem</span> two_exp_mem {ℓ : ℂ} (hℓ : |ℓ.im| ≤ 3 * π / 2) :</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    2 * exp (ℓ / 2) ∈ besselSector := <span class="lk">by</span></span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_le.1 hℓ</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">have</span> him : (ℓ / 2).im = ℓ.im / 2 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> hc : -(3 / 4) &lt; Real.cos (ℓ.im / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">have</span> h3 : Real.cos (3 * π / 4) ≤ Real.cos |ℓ.im / 2| :=</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>      Real.cos_le_cos_of_nonneg_of_le_pi (abs_nonneg _) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>        (abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    <span class="lk">rw</span> [Real.cos_abs, <span class="lk">show</span> 3 * π / 4 = π - π / 4 <span class="lk">by</span> ring, Real.cos_pi_sub,</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      Real.cos_pi_div_four] at h3</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    <span class="lk">have</span> h4 : √2 &lt; 3 / 2 := <span class="lk">by</span> <span class="lk">rw</span> [Real.sqrt_lt' (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    linarith</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  change -(3 / 4) * ‖2 * exp (ℓ / 2)‖ &lt; (2 * exp (ℓ / 2)).re</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> h5 : (2 * exp (ℓ / 2)).re = 2 * (Real.exp (ℓ / 2).re * Real.cos (ℓ.im / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">rw</span> [<span class="lk">show</span> (2 : ℂ) = ((2 : ℝ) : ℂ) <span class="lk">by</span> norm_num, re_ofReal_mul, exp_re]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    push_cast; <span class="lk">rw</span> [← him]</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">rw</span> [h5, norm_mul, norm_exp, norm_ofNat]</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  nlinarith [Real.exp_pos (ℓ / 2).re]</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a><span class="lc">/-- **`G^{2,0}_{0,2}(-; b₀, b₁ | z) = 2 z^((b₀+b₁)/2) K_{b₀-b₁}(2 √z)`**, with `z = exp ℓ`, for all</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a><span class="lc">real parameters and `|arg z| ≤ 3π/2`, on the universal cover. -/</span></span>
+<span class="ln" id="L235"><a id="meijerG_univ_eq_besselK"></a><a class="no" href="#L235">235</a><span class="lk">theorem</span> meijerG_univ_eq_besselK (b : Fin 2 → ℝ) {ℓ : ℂ} (hℓ : |ℓ.im| ≤ 3 * π / 2) :</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    meijerG b Finset.univ ℓ =</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      2 * exp ((b 0 + b 1) / 2 * ℓ) * besselK (b 0 - b 1) (2 * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_le.1 hℓ</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> him : (ℓ / 2).im = ℓ.im / 2 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">have</span> hw := two_exp_mem hℓ</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> hl : log (2 * exp (ℓ / 2) / 2) = ℓ / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">rw</span> [mul_div_cancel_left₀ _ two_ne_zero, log_exp (<span class="lk">by</span> <span class="lk">rw</span> [him]; linarith) (<span class="lk">by</span> <span class="lk">rw</span> [him]; linarith)]</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">have</span> key : redF b (2 * exp (ℓ / 2)) = 2 * besselK (b 0 - b 1) (2 * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    rcases le_total (b 1) (b 0) <span class="lk">with</span> h | h</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    · <span class="lk">exact</span> redF_eq h hw</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    · <span class="lk">have</span> h3 := redF_eq (b := ![b 1, b 0]) (<span class="lk">by</span> <span class="lk">simpa</span> using h) hw</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      <span class="lk">rw</span> [redF, meijerG_swap] at h3</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">simp</span> only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one] at h3</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>      <span class="lk">rw</span> [← neg_sub, besselK_neg] at h3</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      <span class="lk">rw</span> [redF, ← h3, add_comm (b 0 : ℂ)]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">rw</span> [redF, hl, mul_div_cancel₀ _ two_ne_zero] at key</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> e : exp ((b 0 + b 1) / 2 * ℓ) * exp (-((b 0 + b 1) * (ℓ / 2))) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">rw</span> [← exp_add, ← exp_zero]; congr 1; ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  linear_combination exp ((b 0 + b 1) / 2 * ℓ) * key - meijerG b Finset.univ ℓ * e</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a><span class="lc">/-- The same for `z &gt; 0`. -/</span></span>
+<span class="ln" id="L258"><a id="meijerG_univ_eq_besselK_pos"></a><a class="no" href="#L258">258</a><span class="lk">theorem</span> meijerG_univ_eq_besselK_pos (b : Fin 2 → ℝ) {z : ℝ} (hz : 0 &lt; z) :</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    meijerG b Finset.univ (Real.log z) =</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>      2 * (z : ℂ) ^ ((b 0 + b 1) / 2 : ℂ) * besselK (b 0 - b 1) (2 * √z) := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  <span class="lk">rw</span> [meijerG_univ_eq_besselK b (<span class="lk">by</span> <span class="lk">rw</span> [ofReal_im, abs_zero]; positivity), exp_half_log hz,</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    cpow_def_of_ne_zero (ofReal_ne_zero.2 hz.ne'), ofReal_log hz.le, mul_comm (log (z : ℂ))]</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a><span class="lc">/-! ### The function `G^{1,0}_{0,2}` -/</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a></span>
+<span class="ln" id="L266"><a id="meijerG_zero_aux"></a><a class="no" href="#L266">266</a><span class="lk">private</span> <span class="lk">theorem</span> meijerG_zero_aux (b : Fin 2 → ℝ) {ℓ : ℂ} (hℓ : |ℓ.im| ≤ π / 2) :</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    meijerG b {0} ℓ = exp ((b 0 + b 1) / 2 * ℓ) * besselJ (b 0 - b 1) (2 * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_le.1 hℓ</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">have</span> h := meijerG_eq_sum b {0} ℓ</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">have</span> hc : ({0}ᶜ : Finset (Fin 2)) = {1} := <span class="lk">by</span> decide</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">have</span> k0 : expEsymm b {1} 0 = 1 := <span class="lk">by</span> <span class="lk">simp</span> [expEsymm]</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">have</span> k1 : expEsymm b {1} 1 = exp (-(2 * π * I * b 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    <span class="lk">simp</span> [expEsymm, Multiset.esymm, Multiset.powersetCard_one]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">rw</span> [hc, Finset.card_singleton, Finset.sum_singleton, Finset.sum_range_succ,</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    Finset.sum_range_one, k0, k1, meijerG_univ_eq_besselK, meijerG_univ_eq_besselK] at h</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  · <span class="lk">have</span> hre : 0 &lt; (2 * exp (ℓ / 2)).re := <span class="lk">by</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>      <span class="lk">rw</span> [<span class="lk">show</span> (2 : ℂ) = ((2 : ℝ) : ℂ) <span class="lk">by</span> norm_num, re_ofReal_mul, exp_re]</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      <span class="lk">have</span> := Real.cos_pos_of_mem_Ioo (x := (ℓ / 2).im)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>        ⟨<span class="lk">by</span> <span class="lk">simp</span>; linarith, <span class="lk">by</span> <span class="lk">simp</span>; linarith⟩</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      <span class="lk">exact</span> mul_pos two_pos (mul_pos (Real.exp_pos _) this)</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">have</span> e1 : 2 * exp ((ℓ - I * π * ((1 : ℕ) - 2 * (0 : ℕ))) / 2) = -(I * (2 * exp (ℓ / 2))) := <span class="lk">by</span></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>      <span class="lk">rw</span> [<span class="lk">show</span> (ℓ - I * π * ((1 : ℕ) - 2 * (0 : ℕ))) / 2 = ℓ / 2 - π / 2 * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>        exp_sub, exp_pi_div_two_mul_I, div_I]; ring</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">have</span> e2 : 2 * exp ((ℓ - I * π * ((1 : ℕ) - 2 * (1 : ℕ))) / 2) = I * (2 * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>      <span class="lk">rw</span> [<span class="lk">show</span> (ℓ - I * π * ((1 : ℕ) - 2 * (1 : ℕ))) / 2 = ℓ / 2 + π / 2 * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>        exp_add, exp_pi_div_two_mul_I]; ring</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">have</span> m1 : -(I * (2 * exp (ℓ / 2))) ∈ besselSector := <span class="lk">by</span></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>      <span class="lk">rw</span> [← e1]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      <span class="lk">refine</span> two_exp_mem ?_</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>      <span class="lk">rw</span> [<span class="lk">show</span> (ℓ - I * π * ((1 : ℕ) - 2 * (0 : ℕ))).im = ℓ.im - π <span class="lk">by</span> <span class="lk">simp</span>]</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>      <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    <span class="lk">have</span> m2 : I * (2 * exp (ℓ / 2)) ∈ besselSector := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      <span class="lk">rw</span> [← e2]</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>      <span class="lk">refine</span> two_exp_mem ?_</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      <span class="lk">simp</span> only [sub_im, mul_im, I_re, I_im, ofReal_re, ofReal_im]</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      norm_num</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    <span class="lk">rw</span> [e1, e2, besselK_neg_I_mul _ hre m1, besselK_I_mul _ hre m2] at h</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">have</span> x1 : exp (I * π * b 1) * exp ((b 0 + b 1) / 2 * (ℓ - I * π * ((1 : ℕ) - 2 * (0 : ℕ)))) *</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>        exp (π / 2 * (b 0 - b 1 : ℝ) * I) = exp ((b 0 + b 1) / 2 * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>      <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">have</span> x2 : exp (I * π * b 1) * exp (-(2 * π * I * b 1)) *</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>        exp ((b 0 + b 1) / 2 * (ℓ - I * π * ((1 : ℕ) - 2 * (1 : ℕ)))) *</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>        exp (-(π / 2 * (b 0 - b 1 : ℝ) * I)) = exp ((b 0 + b 1) / 2 * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      <span class="lk">rw</span> [← exp_add, ← exp_add, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    <span class="lk">have</span> hpi : (2 * π * I : ℂ) ≠ 0 := two_pi_I_ne_zero</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    <span class="lk">refine</span> mul_left_cancel₀ hpi ?_</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    <span class="lk">rw</span> [besselJ_eq_hankel, ← ofReal_sub]</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    generalize hankelH1 _ _ = H₁ at *</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    generalize hankelH2 _ _ = H₂ at *</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    linear_combination h + π * I * H₁ * x1 + π * I * H₂ * x2</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  · norm_num</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  · <span class="lk">simp</span> only [Nat.cast_one, Nat.cast_zero, mul_zero, sub_zero, mul_one, sub_im, mul_im, I_re,</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>      ofReal_im, I_im, ofReal_re, one_mul, zero_add]</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a><span class="lc">/-- **`G^{1,0}_{0,2}(-; b₀, b₁ | z) = z^((b₀+b₁)/2) J_{b₀-b₁}(2 √z)`**, with `z = exp ℓ`, for all</span></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a><span class="lc">real parameters and `|arg z| &lt; 2π`, on the universal cover. -/</span></span>
+<span class="ln" id="L321"><a id="meijerG_zero_eq_besselJ"></a><a class="no" href="#L321">321</a><span class="lk">theorem</span> meijerG_zero_eq_besselJ (b : Fin 2 → ℝ) {ℓ : ℂ} (hℓ : |ℓ.im| &lt; 2 * π) :</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    meijerG b {0} ℓ = exp ((b 0 + b 1) / 2 * ℓ) * besselJ (b 0 - b 1) (2 * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">set</span> S : Set ℂ := im ⁻¹' Ioo (-(2 * π)) (2 * π) <span class="lk">with</span> hS</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">have</span> hSo : IsOpen S := isOpen_Ioo.preimage continuous_im</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">have</span> hSc : IsPreconnected S :=</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    ((convex_Ioo _ _).is_linear_preimage imLm.isLinear).isPreconnected</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">have</span> a1 : AnalyticOnNhd ℂ (meijerG b {0}) S :=</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    (differentiable_meijerG b {0}).differentiableOn.analyticOnNhd hSo</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  <span class="lk">have</span> a2 : AnalyticOnNhd ℂ (<span class="lk">fun</span> ℓ ↦ exp ((b 0 + b 1) / 2 * ℓ) *</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      besselJ (b 0 - b 1) (2 * exp (ℓ / 2))) S := <span class="lk">by</span></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">refine</span> DifferentiableOn.analyticOnNhd (<span class="lk">fun</span> z hz ↦ ?_) hSo</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    <span class="lk">have</span> hs : 2 * exp (z / 2) ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      <span class="lk">have</span> h1 : (2 : ℂ) * exp (z / 2) = ((2 : ℝ) : ℂ) * exp (z / 2) := <span class="lk">by</span> norm_num</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>      <span class="lk">have</span> him : (z / 2).im = z.im / 2 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>      <span class="lk">rw</span> [mem_slitPlane_iff_arg, h1, arg_ofReal_mul two_pos, arg_exp,</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>        (toIocMod_eq_self _).2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [him]; linarith [hz.1], <span class="lk">by</span> <span class="lk">rw</span> [him]; linarith [hz.2]⟩, him]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>      <span class="lk">exact</span> ⟨<span class="lk">by</span> linarith [hz.2], mul_ne_zero (<span class="lk">by</span> norm_num) (exp_ne_zero _)⟩</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    <span class="lk">have</span> h2 : DifferentiableAt ℂ (<span class="lk">fun</span> z : ℂ ↦ 2 * exp (z / 2)) z := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">have</span> h3 : DifferentiableAt ℂ (<span class="lk">fun</span> z ↦ besselJ (b 0 - b 1) (2 * exp (z / 2))) z :=</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>      DifferentiableAt.comp (g := besselJ (b 0 - b 1)) (f := <span class="lk">fun</span> z : ℂ ↦ 2 * exp (z / 2)) z</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>        (analyticAt_besselJ _ hs).differentiableAt h2</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    <span class="lk">exact</span> (DifferentiableAt.mul (<span class="lk">by</span> fun_prop) h3).differentiableWithinAt</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">refine</span> a1.eqOn_of_preconnected_of_eventuallyEq a2 hSc (z₀ := 0) ⟨<span class="lk">by</span> <span class="lk">rw</span> [zero_im]; linarith,</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    <span class="lk">by</span> <span class="lk">rw</span> [zero_im]; linarith⟩ ?_ (abs_lt.1 hℓ)</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  <span class="lk">have</span> h3 : im ⁻¹' Ioo (-(π / 2)) (π / 2) ∈ 𝓝 (0 : ℂ) :=</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    (isOpen_Ioo.preimage continuous_im).mem_nhds</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>      ⟨<span class="lk">by</span> <span class="lk">rw</span> [zero_im]; linarith, <span class="lk">by</span> <span class="lk">rw</span> [zero_im]; linarith⟩</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  filter_upwards [h3] <span class="lk">with</span> z hz using meijerG_zero_aux b (abs_le.2 ⟨hz.1.le, hz.2.le⟩)</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a><span class="lc">/-- The same for `z &gt; 0`. -/</span></span>
+<span class="ln" id="L352"><a id="meijerG_zero_eq_besselJ_pos"></a><a class="no" href="#L352">352</a><span class="lk">theorem</span> meijerG_zero_eq_besselJ_pos (b : Fin 2 → ℝ) {z : ℝ} (hz : 0 &lt; z) :</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    meijerG b {0} (Real.log z) =</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>      (z : ℂ) ^ ((b 0 + b 1) / 2 : ℂ) * besselJ (b 0 - b 1) (2 * √z) := <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  <span class="lk">rw</span> [meijerG_zero_eq_besselJ b (<span class="lk">by</span> <span class="lk">rw</span> [ofReal_im, abs_zero]; positivity), exp_half_log hz,</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    cpow_def_of_ne_zero (ofReal_ne_zero.2 hz.ne'), ofReal_log hz.le, mul_comm (log (z : ℂ))]</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a></span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a><span class="lc">/-! ### The explicit solution for `r = 1` -/</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a></span>
+<span class="ln" id="L360"><a id="frame_col"></a><a class="no" href="#L360">360</a><span class="lk">private</span> <span class="lk">theorem</span> frame_col (b : Fin (1 + 1) → ℝ) (f : Fin (1 + 1) → ℂ → ℂ) (k : Fin (1 + 1))</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    {F : ℂ → ℂ} {c ε ℓ : ℂ}</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    (h : f k =ᶠ[𝓝 ℓ] <span class="lk">fun</span> ℓ ↦ c * exp ((b 0 + b 1) / 2 * ℓ) * F (ε * exp (ℓ / 2)))</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    (hF : DifferentiableAt ℂ F (ε * exp (ℓ / 2))) :</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    meijerFrame b f ℓ 0 k = (√(2 * π) : ℂ)⁻¹ * (c * F (ε * exp (ℓ / 2))) ∧</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    meijerFrame b f ℓ 1 k = (√(2 * π) : ℂ)⁻¹ * I * (c * ((b 0 + b 1) / 2 * F (ε * exp (ℓ / 2)) +</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>      1 / 2 * (ε * exp (ℓ / 2) * deriv F (ε * exp (ℓ / 2))))) := <span class="lk">by</span></span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">have</span> hσ : (meijerSigma b : ℂ) = -((b 0 + b 1) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    <span class="lk">rw</span> [meijerSigma, Fin.sum_univ_two]; push_cast; ring</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">have</span> e : exp (meijerSigma b * ℓ) * exp ((b 0 + b 1) / 2 * ℓ) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    <span class="lk">rw</span> [hσ, ← exp_add, ← exp_zero]; congr 1; ring</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> d1 : HasDerivAt (<span class="lk">fun</span> ℓ : ℂ ↦ ε * exp (ℓ / 2)) (ε * (exp (ℓ / 2) * (1 / 2))) ℓ :=</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    ((hasDerivAt_id ℓ).div_const 2).cexp.const_mul ε</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> d2 : HasDerivAt (<span class="lk">fun</span> ℓ : ℂ ↦ c * exp ((b 0 + b 1) / 2 * ℓ))</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>      (c * (exp ((b 0 + b 1) / 2 * ℓ) * ((b 0 + b 1) / 2 * 1))) ℓ :=</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    ((hasDerivAt_id ℓ).const_mul ((b 0 + b 1) / 2 : ℂ)).cexp.const_mul c</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> d3 := (d2.mul (HasDerivAt.comp (h₂ := F) (h := <span class="lk">fun</span> ℓ : ℂ ↦ ε * exp (ℓ / 2)) ℓ</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    hF.hasDerivAt d1)).congr_of_eventuallyEq h</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  constructor</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  · <span class="lk">simp</span> only [meijerFrame, Matrix.of_apply, Fin.val_zero, pow_zero, iteratedDeriv_zero, pow_one,</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>      h.self_of_nhds]</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    linear_combination (√(2 * π) : ℂ)⁻¹ * c * F (ε * exp (ℓ / 2)) * e</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  · <span class="lk">simp</span> only [meijerFrame, Matrix.of_apply, Fin.val_one, pow_one, iteratedDeriv_one, d3.deriv,</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>      Function.comp_apply]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    linear_combination (√(2 * π) : ℂ)⁻¹ * I * (c * ((b 0 + b 1) / 2 * F (ε * exp (ℓ / 2)) +</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>      1 / 2 * (ε * exp (ℓ / 2) * deriv F (ε * exp (ℓ / 2))))) * e</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a></span>
+<span class="ln" id="L387"><a id="shift_eq"></a><a class="no" href="#L387">387</a><span class="lk">private</span> <span class="lk">theorem</span> shift_eq (b : Fin (1 + 1) → ℝ) :</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    (meijerShift b : ℂ) = (b 0 + b 1) / 2 - 1 / 4 := <span class="lk">by</span></span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">rw</span> [meijerShift, meijerGamma, Fin.sum_univ_two]; <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a></span>
+<span class="ln" id="L391"><a id="sheet_zero"></a><a class="no" href="#L391">391</a><span class="lk">private</span> <span class="lk">theorem</span> sheet_zero (b : Fin (1 + 1) → ℝ) {ℓ : ℂ} (h1 : -(π / 2) &lt; ℓ.im)</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    (h2 : ℓ.im &lt; 5 * π / 2) : meijerSheet b 0 ℓ = 2 * exp (-(π * I / 4)) *</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>      exp ((b 0 + b 1) / 2 * ℓ) * besselK (b 0 - b 1) (-(2 * I) * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> him : (ℓ + I * π * (2 * (0 : ℕ) - (1 : ℕ))).im = ℓ.im - π := <span class="lk">by</span> <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  <span class="lk">have</span> e1 : 2 * exp ((ℓ + I * π * (2 * (0 : ℕ) - (1 : ℕ))) / 2) = -(2 * I) * exp (ℓ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">rw</span> [<span class="lk">show</span> (ℓ + I * π * (2 * (0 : ℕ) - (1 : ℕ))) / 2 = ℓ / 2 - π / 2 * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>      exp_sub, exp_pi_div_two_mul_I, div_I]; ring</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  <span class="lk">rw</span> [meijerSheet, meijerG_univ_eq_besselK b (<span class="lk">by</span></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    <span class="lk">rw</span> [him]; <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩), e1, shift_eq]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  <span class="lk">have</span> e2 : exp (-(I * π * (2 * (0 : ℕ) - (1 : ℕ)) * ((b 0 + b 1) / 2 - 1 / 4))) *</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      exp ((b 0 + b 1) / 2 * (ℓ + I * π * (2 * (0 : ℕ) - (1 : ℕ)))) =</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>      exp (-(π * I / 4)) * exp ((b 0 + b 1) / 2 * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  linear_combination 2 * besselK (b 0 - b 1) (-(2 * I) * exp (ℓ / 2)) * e2</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a></span>
+<span class="ln" id="L406"><a id="sheet_one"></a><a class="no" href="#L406">406</a><span class="lk">private</span> <span class="lk">theorem</span> sheet_one (b : Fin (1 + 1) → ℝ) {ℓ : ℂ} (h1 : -(5 * π / 2) &lt; ℓ.im)</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    (h2 : ℓ.im &lt; π / 2) : meijerSheet b 1 ℓ = 2 * exp (π * I / 4) *</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>      exp ((b 0 + b 1) / 2 * ℓ) * besselK (b 0 - b 1) (2 * I * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> him : (ℓ + I * π * (2 * (1 : ℕ) - (1 : ℕ))).im = ℓ.im + π := <span class="lk">by</span> <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">have</span> e1 : 2 * exp ((ℓ + I * π * (2 * (1 : ℕ) - (1 : ℕ))) / 2) = 2 * I * exp (ℓ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    <span class="lk">rw</span> [<span class="lk">show</span> (ℓ + I * π * (2 * (1 : ℕ) - (1 : ℕ))) / 2 = ℓ / 2 + π / 2 * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>      exp_add, exp_pi_div_two_mul_I]; ring</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">rw</span> [meijerSheet, meijerG_univ_eq_besselK b (<span class="lk">by</span></span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    <span class="lk">rw</span> [him]; <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩), e1, shift_eq]</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  <span class="lk">have</span> e2 : exp (-(I * π * (2 * (1 : ℕ) - (1 : ℕ)) * ((b 0 + b 1) / 2 - 1 / 4))) *</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>      exp ((b 0 + b 1) / 2 * (ℓ + I * π * (2 * (1 : ℕ) - (1 : ℕ)))) =</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>      exp (π * I / 4) * exp ((b 0 + b 1) / 2 * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  linear_combination 2 * besselK (b 0 - b 1) (2 * I * exp (ℓ / 2)) * e2</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a></span>
+<span class="ln" id="L421"><a id="rho_facts"></a><a class="no" href="#L421">421</a><span class="lk">private</span> <span class="lk">theorem</span> rho_facts (b : Fin (1 + 1) → ℝ) :</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    meijerRho b 0 1 = exp (π * I / 4) * exp (-(π / 2 * (b 0 - b 1) * I)) ∧</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    meijerRho b 1 1 = -(exp (-(π * I / 4)) * exp (π / 2 * (b 0 - b 1) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  <span class="lk">have</span> h : tailSet 1 1 = {1} := <span class="lk">by</span> decide</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>  <span class="lk">have</span> k0 : expEsymm b {1} 0 = 1 := <span class="lk">by</span> <span class="lk">simp</span> [expEsymm]</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>  <span class="lk">have</span> k1 : expEsymm b {1} 1 = exp (-(2 * π * I * b 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">simp</span> [expEsymm, Multiset.esymm, Multiset.powersetCard_one]</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  constructor</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  · <span class="lk">rw</span> [meijerRho, h, k0, shift_eq, Finset.sum_singleton, pow_zero, one_mul, mul_one, ← exp_add,</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>      ← exp_add]</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    congr 1; push_cast; ring</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  · <span class="lk">rw</span> [meijerRho, h, k1, shift_eq, Finset.sum_singleton, pow_one, neg_one_mul, neg_mul, neg_mul,</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>      ← exp_add, ← exp_add, ← exp_add]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    congr 2; push_cast; ring</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a></span>
+<span class="ln" id="L436"><a id="two_exp_re"></a><a class="no" href="#L436">436</a><span class="lk">private</span> <span class="lk">theorem</span> two_exp_re {ℓ : ℂ} (h : |ℓ.im| &lt; π) : 0 &lt; (2 * exp (ℓ / 2)).re := <span class="lk">by</span></span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_lt.1 h</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>  <span class="lk">rw</span> [<span class="lk">show</span> (2 : ℂ) = ((2 : ℝ) : ℂ) <span class="lk">by</span> norm_num, re_ofReal_mul, exp_re]</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>  <span class="lk">exact</span> mul_pos two_pos (mul_pos (Real.exp_pos _) (Real.cos_pos_of_mem_Ioo</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    ⟨<span class="lk">by</span> push_cast; <span class="lk">simp</span>; linarith, <span class="lk">by</span> push_cast; <span class="lk">simp</span>; linarith⟩))</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a></span>
+<span class="ln" id="L442"><a id="G0_upper"></a><a class="no" href="#L442">442</a><span class="lk">private</span> <span class="lk">theorem</span> G0_upper (b : Fin (1 + 1) → ℝ) {ℓ : ℂ} (h : |ℓ.im| &lt; π) :</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    meijerG0 b ℓ * (meijerRho b 1 1)⁻¹ = -(2 * π * I * exp (π * I / 4)) *</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>      exp ((b 0 + b 1) / 2 * ℓ) * besselI (b 0 - b 1 : ℝ) (-(2 * I) * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">have</span> hI := besselI_neg_I_mul ((b 0 - b 1 : ℝ) : ℂ) (two_exp_re h)</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>  <span class="lk">rw</span> [<span class="lk">show</span> -(I * (2 * exp (ℓ / 2))) = -(2 * I) * exp (ℓ / 2) <span class="lk">by</span> ring] at hI</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  <span class="lk">rw</span> [hI, meijerG0, meijerG_zero_eq_besselJ b (<span class="lk">by</span> linarith [Real.pi_pos]), (rho_facts b).2,</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    inv_neg, mul_inv, ← exp_neg, ← exp_neg, neg_neg, pow_one]</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  push_cast</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>  ring</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a></span>
+<span class="ln" id="L452"><a id="G0_lower"></a><a class="no" href="#L452">452</a><span class="lk">private</span> <span class="lk">theorem</span> G0_lower (b : Fin (1 + 1) → ℝ) {ℓ : ℂ} (h : |ℓ.im| &lt; π) :</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    meijerG0 b ℓ * (meijerRho b 0 1)⁻¹ = 2 * π * I * exp (-(π * I / 4)) *</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      exp ((b 0 + b 1) / 2 * ℓ) * besselI (b 0 - b 1 : ℝ) (2 * I * exp (ℓ / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">have</span> hI := besselI_I_mul ((b 0 - b 1 : ℝ) : ℂ) (two_exp_re h)</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  <span class="lk">rw</span> [<span class="lk">show</span> I * (2 * exp (ℓ / 2)) = 2 * I * exp (ℓ / 2) <span class="lk">by</span> ring] at hI</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  <span class="lk">rw</span> [hI, meijerG0, meijerG_zero_eq_besselJ b (<span class="lk">by</span> linarith [Real.pi_pos]), (rho_facts b).1,</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    mul_inv, ← exp_neg, ← exp_neg, neg_neg, pow_one]</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>  push_cast</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>  ring</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a></span>
+<span class="ln" id="L462"><a id="meijerQ_one_one"></a><a class="no" href="#L462">462</a><span class="lk">private</span> <span class="lk">theorem</span> meijerQ_one_one (b : Fin (1 + 1) → ℝ) :</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    meijerQ b 1 1 = (4 * (b 0 - b 1) ^ 2 + 3) / 16 - (b 0 + b 1) / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">have</span> p : (∏ j, (Polynomial.X - Polynomial.C (b j : ℂ))) = Polynomial.X ^ 2 -</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      Polynomial.C (b 0 + b 1 : ℂ) * Polynomial.X + Polynomial.C (b 0 * b 1 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    <span class="lk">rw</span> [Fin.prod_univ_two, Polynomial.C_add, Polynomial.C_mul]; ring</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>  <span class="lk">have</span> c0 : meijerCoeff b 0 = b 0 * b 1 := <span class="lk">by</span></span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    <span class="lk">rw</span> [meijerCoeff, p]; <span class="lk">simp</span> [Polynomial.coeff_X]</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  <span class="lk">have</span> c1 : meijerCoeff b 1 = -(b 0 + b 1) := <span class="lk">by</span></span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    <span class="lk">rw</span> [meijerCoeff, p]</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    <span class="lk">simp</span> [Polynomial.coeff_X_pow, Polynomial.coeff_C, -map_add]</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">have</span> g : (meijerGamma b : ℂ) = b 0 + b 1 - 1 / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    <span class="lk">rw</span> [meijerGamma, Fin.sum_univ_two]; <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  <span class="lk">have</span> h : cyclicQ 1 (meijerGamma b) (meijerCoeff b) 1 0 =</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>      (4 * (b 0 - b 1) ^ 2 - 1) / 16 := <span class="lk">by</span></span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>    <span class="lk">rw</span> [cyclicQ]</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>    <span class="lk">simp</span> only [cyclicQ_zero, Finset.sum_range_succ, Finset.sum_range_zero, c0, c1, g]</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    norm_num</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    ring</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  <span class="lk">rw</span> [meijerQ, cyclicQ_succ_succ 0 0, h, cyclicQ_zero, g]</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>  push_cast</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>  ring</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a></span>
+<span class="ln" id="L484"><a id="meijerC_inv"></a><a class="no" href="#L484">484</a><span class="lk">private</span> <span class="lk">theorem</span> meijerC_inv (b : Fin (1 + 1) → ℝ) : (meijerC b 0)⁻¹ =</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    !![1, 0; I * ((4 * (b 0 - b 1) ^ 2 + 3) / 16 - (b 0 + b 1) / 2), 1] := <span class="lk">by</span></span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">have</span> hC : meijerC b 0 = !![1, 0; -I * meijerQ b 1 1, 1] := <span class="lk">by</span></span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>    ext i j</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [meijerC, meijerQ]</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  <span class="lk">rw</span> [hC, ← meijerQ_one_one]</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  <span class="lk">refine</span> Matrix.inv_eq_left_inv ?_</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>  ext i j</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [Matrix.mul_apply]</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a></span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a><span class="lc">/-- The left factor `[[1, 0], [i (4ν² + 3) / 16, 1]] diag (-i √(2π), -i / √(2π))`. -/</span></span>
+<span class="ln" id="L495"><a id="meijerBesselLeft"></a><a class="no" href="#L495">495</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerBesselLeft (ν : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  !![1, 0; I * (4 * ν ^ 2 + 3) / 16, 1] *</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    !![-(I * (√(2 * π) : ℂ)), 0; 0, -(I * (√(2 * π) : ℂ)⁻¹)]</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a></span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a><span class="lc">/-- The right factor in the upper half-plane. -/</span></span>
+<span class="ln" id="L500"><a id="meijerBesselUp"></a><a class="no" href="#L500">500</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerBesselUp : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>  !![0, exp (π * I / 4); exp (-(π * I / 4)), 0]</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a></span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a><span class="lc">/-- The right factor in the lower half-plane. -/</span></span>
+<span class="ln" id="L504"><a id="meijerBesselLow"></a><a class="no" href="#L504">504</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerBesselLow : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>  !![-exp (-(π * I / 4)), 0; 0, exp (π * I / 4)]</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a></span>
+<span class="ln" id="L507"><a id="sq_facts"></a><a class="no" href="#L507">507</a><span class="lk">private</span> <span class="lk">theorem</span> sq_facts : (√(2 * π) : ℂ)⁻¹ * (2 * π) = √(2 * π) ∧</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>    (√(2 * π) : ℂ)⁻¹ * 2 = √(2 * π) * (π : ℂ)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>  <span class="lk">have</span> h : 0 &lt; 2 * π := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>  <span class="lk">have</span> hpi : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>  <span class="lk">have</span> hs : (√(2 * π) : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 h).ne'</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>  <span class="lk">have</span> hs2 : (√(2 * π) : ℂ) * (√(2 * π) : ℂ) = 2 * π := <span class="lk">by</span></span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>    <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt h.le]; push_cast; ring</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">have</span> hs3 : (√(2 * π) : ℂ)⁻¹ * (2 * π) = √(2 * π) := <span class="lk">by</span> <span class="lk">rw</span> [← hs2, inv_mul_cancel_left₀ hs]</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  <span class="lk">exact</span> ⟨hs3, <span class="lk">by</span> linear_combination (π : ℂ)⁻¹ * hs3 -</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>    (√(2 * π) : ℂ)⁻¹ * 2 * mul_inv_cancel₀ hpi⟩</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a></span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a><span class="lc">/-- Assembly: the columns of the Wronskian matrix are `k₀ (F₀, w F₀')` and `k₁ (F₁, w F₁')`. -/</span></span>
+<span class="ln" id="L519"><a id="assemble"></a><a class="no" href="#L519">519</a><span class="lk">private</span> <span class="lk">theorem</span> assemble (b : Fin (1 + 1) → ℝ) {W B C : Matrix (Fin (1 + 1)) (Fin (1 + 1)) ℂ}</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>    (h : ∀ k, W 0 k = -(I * (√(2 * π) : ℂ)) * (B * C) 0 k ∧</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>      W 1 k = -(I * (√(2 * π) : ℂ)⁻¹) * (B * C) 1 k +</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>        I * ((b 0 + b 1) / 2) * W 0 k) :</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    (meijerC b 0)⁻¹ * W = meijerBesselLeft (b 0 - b 1) * B * C := <span class="lk">by</span></span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  <span class="lk">rw</span> [meijerC_inv, meijerBesselLeft, Matrix.mul_assoc _ B C]</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>  generalize B * C = D at *</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>  ext i k</span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>  <span class="lk">obtain</span> ⟨h0, h1⟩ := h k</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>  <span class="lk">match</span> i <span class="lk">with</span></span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>  | 0 =&gt;</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>    <span class="lk">simp</span> only [Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>      Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>    <span class="lk">rw</span> [h0]; ring</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>  | 1 =&gt;</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>    <span class="lk">simp</span> only [Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>      Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>    <span class="lk">rw</span> [h1, h0]; push_cast; ring</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a></span>
+<span class="ln" id="L538"><a id="eventually_im"></a><a class="no" href="#L538">538</a><span class="lk">private</span> <span class="lk">theorem</span> eventually_im {ℓ : ℂ} {x y : ℝ} (h : ℓ.im ∈ Ioo x y) :</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>    ∀ᶠ ℓ' <span class="lk">in</span> 𝓝 ℓ, ℓ'.im ∈ Ioo x y :=</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>  (isOpen_Ioo.preimage continuous_im).mem_nhds h</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a></span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a><span class="lc">/-- Unfolding of the products of the Bessel matrices with the right factors. -/</span></span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>local macro "bessel_entries" : tactic =&gt; `(tactic|</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>  <span class="lk">simp</span> only [besselMatOne, besselMatTwo, besselMatThree, meijerBesselUp, meijerBesselLow,</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>    besselKTheta, besselITheta, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one])</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a></span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a><span class="lc">/-- **`r = 1`, upper half-plane**: the general Meijer-G parametrix with `φ = π/3` is the Bessel</span></span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a><span class="lc">parametrix of order `b₀ - b₁` at `-ζ`, up to constant matrices on the left and on the right. -/</span></span>
+<span class="ln" id="L550"><a id="meijerPsi_eq_besselPsi_upper"></a><a class="no" href="#L550">550</a><span class="lk">theorem</span> meijerPsi_eq_besselPsi_upper (b : Fin (1 + 1) → ℝ) {ζ : ℂ} (hζ : 0 &lt; ζ.im) :</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>    meijerPsi (π / 3) b ζ =</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>      meijerBesselLeft (b 0 - b 1) * besselPsi (b 0 - b 1) (-ζ) * meijerBesselUp := <span class="lk">by</span></span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>  <span class="lk">obtain</span> ⟨hs3, hs4⟩ := sq_facts</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>  <span class="lk">have</span> h0 : ζ ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hζ</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>  <span class="lk">have</span> ha0 : 0 &lt; arg ζ := <span class="lk">by</span></span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>    <span class="lk">refine</span> lt_of_le_of_ne (arg_nonneg_iff.2 hζ.le) <span class="lk">fun</span> h ↦ hζ.ne' (arg_eq_zero_iff.1 h.symm).2</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>  <span class="lk">have</span> ha1 : arg ζ &lt; π := lt_of_le_of_ne (arg_le_pi ζ) <span class="lk">fun</span> h ↦ hζ.ne' (arg_eq_pi_iff.1 h).2</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>  <span class="lk">have</span> harg : arg (-ζ) = arg ζ - π := arg_neg_eq_arg_sub_pi_of_im_pos hζ</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>  <span class="lk">have</span> hw : 2 * (-ζ) ^ (1 / 2 : ℂ) = -(2 * I) * exp (log ζ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>    <span class="lk">rw</span> [cpow_def_of_ne_zero (neg_ne_zero.2 h0), ← log_neg_of_pos h0 ha0,</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>      <span class="lk">show</span> (log (-ζ) + π * I) / 2 = log (-ζ) * (1 / 2) + π / 2 * I <span class="lk">by</span> ring, exp_add,</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>      exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>    linear_combination (2 * exp (log (-ζ) * (1 / 2))) * I_sq</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>  <span class="lk">have</span> him : (log ζ).im = arg ζ := log_im ζ</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>  <span class="lk">rw</span> [meijerPsi, besselPsi, harg, ite_eq_right (<span class="lk">by</span> linarith : ¬ arg ζ &lt; -(π / 3)), hw]</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>  generalize log ζ = ℓ at *</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>  <span class="lk">have</span> hre : 0 &lt; (-(2 * I) * exp (ℓ / 2)).re := <span class="lk">by</span></span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>    <span class="lk">have</span> h1 : (-(2 * I) * exp (ℓ / 2)).re = 2 * (Real.exp (ℓ / 2).re * Real.sin (ℓ / 2).im) := <span class="lk">by</span></span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>      <span class="lk">simp</span> [exp_im]</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>    <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>    <span class="lk">exact</span> mul_pos two_pos (mul_pos (Real.exp_pos _) (Real.sin_pos_of_pos_of_lt_pi</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>      (<span class="lk">by</span> <span class="lk">simp</span>; linarith) (<span class="lk">by</span> <span class="lk">simp</span>; linarith)))</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>  <span class="lk">have</span> c0 := <span class="lk">fun</span> (s : Fin 3) (h : meijerCol b s 0 = meijerSheet b 0) ↦</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>    frame_col b (meijerCol b s) 0 (F := besselK (b 0 - b 1)) (ε := -(2 * I))</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>    (c := 2 * exp (-(π * I / 4))) (ℓ := ℓ)</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>    (<span class="lk">by</span></span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>      <span class="lk">rw</span> [h]</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>      filter_upwards [eventually_im (x := -(π / 2)) (y := 5 * π / 2)</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>        ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩] <span class="lk">with</span> z hz using sheet_zero b hz.1 hz.2)</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>    (hasDerivAt_besselK _ (mem_besselSector_of_re_pos hre)).differentiableAt</span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>  by_cases h : arg ζ &lt; π / 3</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>  · <span class="lk">have</span> hsec : 2 * I * exp (ℓ / 2) ∈ besselSector := <span class="lk">by</span></span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>      <span class="lk">have</span> := two_exp_mem (ℓ := ℓ + π * I) (<span class="lk">by</span></span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a>        <span class="lk">simp</span> only [add_im, mul_im, ofReal_re, I_im, mul_one, ofReal_im, I_re, mul_zero, add_zero]</span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a>        <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩)</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>      <span class="lk">rw</span> [add_div, exp_add, <span class="lk">show</span> π * I / 2 = π / 2 * I <span class="lk">by</span> ring, exp_pi_div_two_mul_I] at this</span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>      convert this using 1; ring</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>    <span class="lk">have</span> c1 := frame_col b (meijerCol b 1) 1 (F := besselK (b 0 - b 1)) (ε := 2 * I)</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>      (c := 2 * exp (π * I / 4)) (ℓ := ℓ)</span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>      (<span class="lk">by</span></span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>        filter_upwards [eventually_im (x := -(5 * π / 2)) (y := π / 2)</span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>          ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩] <span class="lk">with</span> z hz using sheet_one b hz.1 hz.2)</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>      (hasDerivAt_besselK _ hsec).differentiableAt</span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>    <span class="lk">rw</span> [ite_eq_left h, ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>    <span class="lk">refine</span> assemble b <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>    <span class="lk">rw</span> [meijerW]</span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>    <span class="lk">have</span> n : -(-(2 * I) * exp (ℓ / 2)) = 2 * I * exp (ℓ / 2) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>    | 0 =&gt;</span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>      <span class="lk">rw</span> [(c0 1 rfl).1, (c0 1 rfl).2]</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>      bessel_entries</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>      constructor</span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>      · generalize besselK (b 0 - b 1) (-(2 * I) * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>        linear_combination exp (-(π * I / 4)) * K * hs4 +</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>          √(2 * π) * (π : ℂ)⁻¹ * exp (-(π * I / 4)) * K * I_sq</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>      · ring</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>    | 1 =&gt;</span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>      <span class="lk">rw</span> [c1.1, c1.2]</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>      bessel_entries</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>      <span class="lk">rw</span> [n]</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>      constructor</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>      · generalize besselK (b 0 - b 1) (2 * I * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>        linear_combination exp (π * I / 4) * K * hs4 +</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>          √(2 * π) * (π : ℂ)⁻¹ * exp (π * I / 4) * K * I_sq</span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a>      · ring</span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>  · <span class="lk">have</span> c1 := frame_col b (meijerCol b 2) 1 (F := besselI (b 0 - b 1 : ℝ)) (ε := -(2 * I))</span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>      (c := -(2 * π * I * exp (π * I / 4))) (ℓ := ℓ)</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>      (<span class="lk">by</span></span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a>        filter_upwards [eventually_im (x := -π) (y := π)</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>          ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩] <span class="lk">with</span> z hz using G0_upper b (abs_lt.2 hz))</span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a>      (hasDerivAt_besselI _ (mem_slitPlane_of_mem_besselSector</span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>        (mem_besselSector_of_re_pos hre))).differentiableAt</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>    <span class="lk">rw</span> [ite_eq_right h, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>    <span class="lk">refine</span> assemble b <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>    <span class="lk">rw</span> [meijerW]</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>    | 0 =&gt;</span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>      <span class="lk">rw</span> [(c0 2 rfl).1, (c0 2 rfl).2]</span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>      bessel_entries</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>      constructor</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>      · generalize besselK (b 0 - b 1) (-(2 * I) * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>        linear_combination exp (-(π * I / 4)) * K * hs4 +</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>          √(2 * π) * (π : ℂ)⁻¹ * exp (-(π * I / 4)) * K * I_sq</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>      · ring</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>    | 1 =&gt;</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>      <span class="lk">rw</span> [c1.1, c1.2]</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>      bessel_entries</span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>      constructor</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>      · generalize besselI (b 0 - b 1 : ℝ) (-(2 * I) * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>        linear_combination -(I * exp (π * I / 4) * K) * hs3</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>      · ring</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a></span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a><span class="lc">/-- **`r = 1`, lower half-plane**: the general Meijer-G parametrix with `φ = π/3` is the Bessel</span></span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a><span class="lc">parametrix of order `b₀ - b₁` at `-ζ`, up to constant matrices on the left and on the right. -/</span></span>
+<span class="ln" id="L646"><a id="meijerPsi_eq_besselPsi_lower"></a><a class="no" href="#L646">646</a><span class="lk">theorem</span> meijerPsi_eq_besselPsi_lower (b : Fin (1 + 1) → ℝ) {ζ : ℂ} (hζ : ζ.im &lt; 0) :</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>    meijerPsi (π / 3) b ζ =</span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>      meijerBesselLeft (b 0 - b 1) * besselPsi (b 0 - b 1) (-ζ) * meijerBesselLow := <span class="lk">by</span></span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>  <span class="lk">obtain</span> ⟨hs3, hs4⟩ := sq_facts</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>  <span class="lk">have</span> h0 : ζ ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hζ</span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>  <span class="lk">have</span> ha0 : arg ζ &lt; 0 := arg_neg_iff.2 hζ</span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>  <span class="lk">have</span> ha1 : -π &lt; arg ζ := neg_pi_lt_arg ζ</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>  <span class="lk">have</span> harg : arg (-ζ) = arg ζ + π := arg_neg_eq_arg_add_pi_of_im_neg hζ</span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>  <span class="lk">have</span> hw : 2 * (-ζ) ^ (1 / 2 : ℂ) = 2 * I * exp (log ζ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>    <span class="lk">rw</span> [cpow_def_of_ne_zero (neg_ne_zero.2 h0), ← log_neg_of_neg ha0,</span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>      <span class="lk">show</span> (log (-ζ) - π * I) / 2 = log (-ζ) * (1 / 2) - π / 2 * I <span class="lk">by</span> ring, exp_sub,</span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>      exp_pi_div_two_mul_I, div_I]</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>    linear_combination (2 * exp (log (-ζ) * (1 / 2))) * I_sq</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>  <span class="lk">have</span> him : (log ζ).im = arg ζ := log_im ζ</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a>  <span class="lk">rw</span> [meijerPsi, besselPsi, harg, ite_eq_right (<span class="lk">by</span> linarith : ¬ arg ζ + π &lt; -(2 * π / 3)), hw]</span>
+<span class="ln" id="L662"><a class="no" href="#L662">662</a>  generalize log ζ = ℓ at *</span>
+<span class="ln" id="L663"><a class="no" href="#L663">663</a>  <span class="lk">have</span> hre : 0 &lt; (2 * I * exp (ℓ / 2)).re := <span class="lk">by</span></span>
+<span class="ln" id="L664"><a class="no" href="#L664">664</a>    <span class="lk">have</span> h1 : (2 * I * exp (ℓ / 2)).re = 2 * (Real.exp (ℓ / 2).re * -Real.sin (ℓ / 2).im) := <span class="lk">by</span></span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a>      <span class="lk">simp</span> [exp_im]</span>
+<span class="ln" id="L666"><a class="no" href="#L666">666</a>    <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a>    <span class="lk">exact</span> mul_pos two_pos (mul_pos (Real.exp_pos _) (neg_pos.2 (Real.sin_neg_of_neg_of_neg_pi_lt</span>
+<span class="ln" id="L668"><a class="no" href="#L668">668</a>      (<span class="lk">by</span> <span class="lk">simp</span>; linarith) (<span class="lk">by</span> <span class="lk">simp</span>; linarith))))</span>
+<span class="ln" id="L669"><a class="no" href="#L669">669</a>  <span class="lk">have</span> c1 := <span class="lk">fun</span> (s : Fin 3) (h : meijerCol b s 1 = meijerSheet b 1) ↦</span>
+<span class="ln" id="L670"><a class="no" href="#L670">670</a>    frame_col b (meijerCol b s) 1 (F := besselK (b 0 - b 1)) (ε := 2 * I)</span>
+<span class="ln" id="L671"><a class="no" href="#L671">671</a>    (c := 2 * exp (π * I / 4)) (ℓ := ℓ)</span>
+<span class="ln" id="L672"><a class="no" href="#L672">672</a>    (<span class="lk">by</span></span>
+<span class="ln" id="L673"><a class="no" href="#L673">673</a>      <span class="lk">rw</span> [h]</span>
+<span class="ln" id="L674"><a class="no" href="#L674">674</a>      filter_upwards [eventually_im (x := -(5 * π / 2)) (y := π / 2)</span>
+<span class="ln" id="L675"><a class="no" href="#L675">675</a>        ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩] <span class="lk">with</span> z hz using sheet_one b hz.1 hz.2)</span>
+<span class="ln" id="L676"><a class="no" href="#L676">676</a>    (hasDerivAt_besselK _ (mem_besselSector_of_re_pos hre)).differentiableAt</span>
+<span class="ln" id="L677"><a class="no" href="#L677">677</a>  by_cases h : arg ζ &lt; -(π / 3)</span>
+<span class="ln" id="L678"><a class="no" href="#L678">678</a>  · <span class="lk">have</span> c0 := frame_col b (meijerCol b 0) 0 (F := besselI (b 0 - b 1 : ℝ)) (ε := 2 * I)</span>
+<span class="ln" id="L679"><a class="no" href="#L679">679</a>      (c := 2 * π * I * exp (-(π * I / 4))) (ℓ := ℓ)</span>
+<span class="ln" id="L680"><a class="no" href="#L680">680</a>      (<span class="lk">by</span></span>
+<span class="ln" id="L681"><a class="no" href="#L681">681</a>        filter_upwards [eventually_im (x := -π) (y := π)</span>
+<span class="ln" id="L682"><a class="no" href="#L682">682</a>          ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩] <span class="lk">with</span> z hz using G0_lower b (abs_lt.2 hz))</span>
+<span class="ln" id="L683"><a class="no" href="#L683">683</a>      (hasDerivAt_besselI _ (mem_slitPlane_of_mem_besselSector</span>
+<span class="ln" id="L684"><a class="no" href="#L684">684</a>        (mem_besselSector_of_re_pos hre))).differentiableAt</span>
+<span class="ln" id="L685"><a class="no" href="#L685">685</a>    <span class="lk">rw</span> [ite_eq_left h, ite_eq_left (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L686"><a class="no" href="#L686">686</a>    <span class="lk">refine</span> assemble b <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L687"><a class="no" href="#L687">687</a>    <span class="lk">rw</span> [meijerW]</span>
+<span class="ln" id="L688"><a class="no" href="#L688">688</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L689"><a class="no" href="#L689">689</a>    | 0 =&gt;</span>
+<span class="ln" id="L690"><a class="no" href="#L690">690</a>      <span class="lk">rw</span> [c0.1, c0.2]</span>
+<span class="ln" id="L691"><a class="no" href="#L691">691</a>      bessel_entries</span>
+<span class="ln" id="L692"><a class="no" href="#L692">692</a>      constructor</span>
+<span class="ln" id="L693"><a class="no" href="#L693">693</a>      · generalize besselI (b 0 - b 1 : ℝ) (2 * I * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L694"><a class="no" href="#L694">694</a>        linear_combination (I * exp (-(π * I / 4)) * K) * hs3</span>
+<span class="ln" id="L695"><a class="no" href="#L695">695</a>      · ring</span>
+<span class="ln" id="L696"><a class="no" href="#L696">696</a>    | 1 =&gt;</span>
+<span class="ln" id="L697"><a class="no" href="#L697">697</a>      <span class="lk">rw</span> [(c1 0 rfl).1, (c1 0 rfl).2]</span>
+<span class="ln" id="L698"><a class="no" href="#L698">698</a>      bessel_entries</span>
+<span class="ln" id="L699"><a class="no" href="#L699">699</a>      constructor</span>
+<span class="ln" id="L700"><a class="no" href="#L700">700</a>      · generalize besselK (b 0 - b 1) (2 * I * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L701"><a class="no" href="#L701">701</a>        linear_combination exp (π * I / 4) * K * hs4 +</span>
+<span class="ln" id="L702"><a class="no" href="#L702">702</a>          √(2 * π) * (π : ℂ)⁻¹ * exp (π * I / 4) * K * I_sq</span>
+<span class="ln" id="L703"><a class="no" href="#L703">703</a>      · ring</span>
+<span class="ln" id="L704"><a class="no" href="#L704">704</a>  · <span class="lk">have</span> hsec : -(2 * I) * exp (ℓ / 2) ∈ besselSector := <span class="lk">by</span></span>
+<span class="ln" id="L705"><a class="no" href="#L705">705</a>      <span class="lk">have</span> := two_exp_mem (ℓ := ℓ - π * I) (<span class="lk">by</span></span>
+<span class="ln" id="L706"><a class="no" href="#L706">706</a>        <span class="lk">simp</span> only [sub_im, mul_im, ofReal_re, I_im, mul_one, ofReal_im, I_re, mul_zero, add_zero]</span>
+<span class="ln" id="L707"><a class="no" href="#L707">707</a>        <span class="lk">exact</span> abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩)</span>
+<span class="ln" id="L708"><a class="no" href="#L708">708</a>      <span class="lk">rw</span> [sub_div, exp_sub, <span class="lk">show</span> π * I / 2 = π / 2 * I <span class="lk">by</span> ring, exp_pi_div_two_mul_I,</span>
+<span class="ln" id="L709"><a class="no" href="#L709">709</a>        div_I] at this</span>
+<span class="ln" id="L710"><a class="no" href="#L710">710</a>      convert this using 1; ring</span>
+<span class="ln" id="L711"><a class="no" href="#L711">711</a>    <span class="lk">have</span> c0 := frame_col b (meijerCol b 1) 0 (F := besselK (b 0 - b 1)) (ε := -(2 * I))</span>
+<span class="ln" id="L712"><a class="no" href="#L712">712</a>      (c := 2 * exp (-(π * I / 4))) (ℓ := ℓ)</span>
+<span class="ln" id="L713"><a class="no" href="#L713">713</a>      (<span class="lk">by</span></span>
+<span class="ln" id="L714"><a class="no" href="#L714">714</a>        filter_upwards [eventually_im (x := -(π / 2)) (y := 5 * π / 2)</span>
+<span class="ln" id="L715"><a class="no" href="#L715">715</a>          ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩] <span class="lk">with</span> z hz using sheet_zero b hz.1 hz.2)</span>
+<span class="ln" id="L716"><a class="no" href="#L716">716</a>      (hasDerivAt_besselK _ hsec).differentiableAt</span>
+<span class="ln" id="L717"><a class="no" href="#L717">717</a>    <span class="lk">rw</span> [ite_eq_right h, ite_eq_left (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L718"><a class="no" href="#L718">718</a>    <span class="lk">refine</span> assemble b <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L719"><a class="no" href="#L719">719</a>    <span class="lk">rw</span> [meijerW]</span>
+<span class="ln" id="L720"><a class="no" href="#L720">720</a>    <span class="lk">have</span> n : -(2 * I * exp (ℓ / 2)) = -(2 * I) * exp (ℓ / 2) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L721"><a class="no" href="#L721">721</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L722"><a class="no" href="#L722">722</a>    | 0 =&gt;</span>
+<span class="ln" id="L723"><a class="no" href="#L723">723</a>      <span class="lk">rw</span> [c0.1, c0.2]</span>
+<span class="ln" id="L724"><a class="no" href="#L724">724</a>      bessel_entries</span>
+<span class="ln" id="L725"><a class="no" href="#L725">725</a>      <span class="lk">rw</span> [n]</span>
+<span class="ln" id="L726"><a class="no" href="#L726">726</a>      constructor</span>
+<span class="ln" id="L727"><a class="no" href="#L727">727</a>      · generalize besselK (b 0 - b 1) (-(2 * I) * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L728"><a class="no" href="#L728">728</a>        linear_combination exp (-(π * I / 4)) * K * hs4 +</span>
+<span class="ln" id="L729"><a class="no" href="#L729">729</a>          √(2 * π) * (π : ℂ)⁻¹ * exp (-(π * I / 4)) * K * I_sq</span>
+<span class="ln" id="L730"><a class="no" href="#L730">730</a>      · ring</span>
+<span class="ln" id="L731"><a class="no" href="#L731">731</a>    | 1 =&gt;</span>
+<span class="ln" id="L732"><a class="no" href="#L732">732</a>      <span class="lk">rw</span> [(c1 1 rfl).1, (c1 1 rfl).2]</span>
+<span class="ln" id="L733"><a class="no" href="#L733">733</a>      bessel_entries</span>
+<span class="ln" id="L734"><a class="no" href="#L734">734</a>      constructor</span>
+<span class="ln" id="L735"><a class="no" href="#L735">735</a>      · generalize besselK (b 0 - b 1) (2 * I * exp (ℓ / 2)) = K</span>
+<span class="ln" id="L736"><a class="no" href="#L736">736</a>        linear_combination exp (π * I / 4) * K * hs4 +</span>
+<span class="ln" id="L737"><a class="no" href="#L737">737</a>          √(2 * π) * (π : ℂ)⁻¹ * exp (π * I / 4) * K * I_sq</span>
+<span class="ln" id="L738"><a class="no" href="#L738">738</a>      · ring</span>
+<span class="ln" id="L739"><a class="no" href="#L739">739</a></span>
+<span class="ln" id="L740"><a class="no" href="#L740">740</a><span class="lc">/-- **The case `b = (α, 0)`**: the Bessel parametrix of order `α`. -/</span></span>
+<span class="ln" id="L741"><a id="meijerPsi_alpha_zero"></a><a class="no" href="#L741">741</a><span class="lk">theorem</span> meijerPsi_alpha_zero (α : ℝ) {ζ : ℂ} (hζ : ζ.im ≠ 0) :</span>
+<span class="ln" id="L742"><a class="no" href="#L742">742</a>    meijerPsi (r := 1) (π / 3) ![α, 0] ζ = meijerBesselLeft α * besselPsi α (-ζ) *</span>
+<span class="ln" id="L743"><a class="no" href="#L743">743</a>      <span class="lk">if</span> 0 &lt; ζ.im <span class="lk">then</span> meijerBesselUp <span class="lk">else</span> meijerBesselLow := <span class="lk">by</span></span>
+<span class="ln" id="L744"><a class="no" href="#L744">744</a>  split_ifs <span class="lk">with</span> h</span>
+<span class="ln" id="L745"><a class="no" href="#L745">745</a>  · <span class="lk">simpa</span> using meijerPsi_eq_besselPsi_upper ![α, 0] h</span>
+<span class="ln" id="L746"><a class="no" href="#L746">746</a>  · <span class="lk">simpa</span> using meijerPsi_eq_besselPsi_lower ![α, 0] (lt_of_le_of_ne (not_lt.1 h) hζ)</span>
+<span class="ln" id="L747"><a class="no" href="#L747">747</a></span>
+<span class="ln" id="L748"><a class="no" href="#L748">748</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

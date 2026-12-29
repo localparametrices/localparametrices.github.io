@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/SqrtProblem.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/SqrtProblem.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/SqrtProblem.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.SqrtGauge</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.BoundedForm</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Problems with a square root at infinity and bounded solutions</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">The problems of the Painlevé I hierarchy have constant jumps on rays from the origin, solutions</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">which are bounded at the origin, and the normalization `Ψ ~ ζ ^ (-σ₃/4) M exp (-θ σ₃)` with</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`θ = ζ ^ (1/2) p(s, ζ)`. This file treats them together, for `∂_s p = 1`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `sqrtRHP`: the problem. `IsSqrtData` collects the conditions on the data.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsSqrtData.admissible`, `IsSqrtData.isLaxProblem`: determinant one, uniqueness, and the</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  conditions for the Lax pair.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsSqrtFamily.lax_s`: `∂_s Ψ = B Ψ` with `B = [[-H, i], [-i (ζ - 2 a₁), H]]`, where</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  `Ψ₁ = [[a₁, b₁], [c₁, -a₁]]` and `H = i b₁`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `IsSqrtFamily.hasDerivAt_H`: `H' = 2 a₁ - H²`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `IsSqrtFamily.lax_zeta`: `∂_ζ Ψ = A Ψ` for a polynomial `A` with the right expansion.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `tendsto_trace_sq`: the trace of `A²` up to the first correction.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">-/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">variable</span> {n : ℕ}</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- Rays at the angles `θ k` with constant jumps `J k`. -/</span></span>
+<span class="ln" id="L33"><a id="rayJumpData"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> rayJumpData (θ : Fin (n + 1) → ℝ) (J : Fin (n + 1) → Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    JumpData (Fin 2) (Fin (n + 1)) <span class="lk">where</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  ray k := Ray.ofAngle (θ k)</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  jump k _ := J k</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- Constant jumps `J k`, bounded solutions, and the right factor `sqrtGauge p s`. -/</span></span>
+<span class="ln" id="L39"><a id="sqrtRHP"></a><a class="no" href="#L39">39</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtRHP (θ : Fin (n + 1) → ℝ) (J : Fin (n + 1) → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    (p : ℂ → ℂ → ℂ) (s : ℂ) : ModelRHP (Fin 2) (Fin (n + 1)) <span class="lk">where</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  toJumpData := rayJumpData θ J</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  localBehavior Ψ := Ψ =O[𝓝[(rayJumpData θ J).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  leftFactor _ := 1</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  rightFactor := sqrtGauge p s</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  expansion _ := 1</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  decay := 1</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lc">/-- The conditions on the data. The last ray is the negative axis, the product of the jumps is one,</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a><span class="lc">and the jumps on the other rays are damped by `exp (-θ σ₃)`. -/</span></span>
+<span class="ln" id="L50"><a id="IsSqrtData"></a><a class="no" href="#L50">50</a><span class="lk">structure</span> IsSqrtData (θ : Fin (n + 2) → ℝ) (J : Fin (n + 2) → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    (p pz : ℂ → ℂ → ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  sector : IsSectorAngles θ</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  det_jump : ∀ k, (J k).det = 1</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  last : J (Fin.last _) = !![0, -1; 1, 0]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  cyclic : partialProd J (Fin.last _) * J (Fin.last _) = 1</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  hasDerivAt : ∀ s z, HasDerivAt (p s) (pz s z) z</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  hasDerivAt_param : ∀ s z, HasDerivAt (<span class="lk">fun</span> s ↦ p s z) 1 s</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  continuous : Continuous <span class="lk">fun</span> q : ℂ × ℂ ↦ p q.1 q.2</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  decay : ∀ s, ∀ k : Fin (n + 1), ∀ i j,</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    (J k.castSucc - 1) i j ≠ 0 ∨ ((J k.castSucc)⁻¹ - 1) i j ≠ 0 →</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle (θ k.castSucc)).carrier),</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) * sqrtPhase p s w).re ≤ -‖w‖</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a><span class="lk">variable</span> {θ : Fin (n + 2) → ℝ} {J : Fin (n + 2) → Matrix (Fin 2) (Fin 2) ℂ} {p pz : ℂ → ℂ → ℂ}</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  {s : ℂ} {U : Set ℂ}</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a><span class="lk">namespace</span> IsSqrtData</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a><span class="lk">variable</span> (hD : IsSqrtData θ J p pz)</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>include hD</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a id="disjoint"></a><a class="no" href="#L72">72</a><span class="lk">theorem</span> disjoint : Pairwise <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    Disjoint ((rayJumpData θ J).ray j).carrier ((rayJumpData θ J).ray k).carrier :=</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  hD.sector.disjoint</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a id="isPiecewiseLinear"></a><a class="no" href="#L76">76</a><span class="lk">theorem</span> isPiecewiseLinear :</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    IsPiecewiseLinear (rayJumpData θ J).contour (rayJumpData θ J).basePoints :=</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  (rayJumpData θ J).isPiecewiseLinear hD.disjoint</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a id="mem_slitPlane"></a><a class="no" href="#L80">80</a><span class="lk">theorem</span> mem_slitPlane {z : ℂ} (hz : z ∈ (rayJumpData θ J).contourᶜ) : z ∈ slitPlane :=</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  hD.sector.mem_slitPlane (<span class="lk">fun</span> _ ↦ rfl) hz</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lc">/-- **Determinant one and uniqueness.** -/</span></span>
+<span class="ln" id="L84"><a id="admissible"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> admissible (s : ℂ) : (sqrtRHP θ J p s).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">refine</span> .of_bounded (<span class="lk">fun</span> _ ↦ rfl) hD.disjoint (<span class="lk">fun</span> _ h ↦ h) (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    (<span class="lk">fun</span> k _ _ ↦ hD.det_jump k) ?_ tendsto_const_nhds one_pos</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">exact</span> det_sqrtGauge (slitPlane_ne_zero (hD.mem_slitPlane hz))</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a><span class="lc">/-- The conditions for the Lax pair. -/</span></span>
+<span class="ln" id="L91"><a id="isLaxProblem"></a><a class="no" href="#L91">91</a><span class="lk">theorem</span> isLaxProblem (hU : IsOpen U) : IsLaxProblem (sqrtRHP θ J p) (rayJumpData θ J) J U</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    (<span class="lk">fun</span> s z ↦ sqrtQ (p s z) (pz s z) z) <span class="lk">fun</span> _ z ↦ sqrtQs 1 z :=</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  isLaxProblem_sqrtGauge (ps := <span class="lk">fun</span> _ _ ↦ 1) hD.sector (<span class="lk">fun</span> _ ↦ rfl) hU (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    (<span class="lk">fun</span> s _ ↦ hD.admissible s) (<span class="lk">fun</span> _ _ ↦ rfl) hD.det_jump (<span class="lk">fun</span> _ _ ↦ rfl)</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    (<span class="lk">fun</span> _ _ ↦ rfl) (<span class="lk">fun</span> _ _ ↦ rfl) hD.hasDerivAt hD.hasDerivAt_param hD.continuous hD.last</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">fun</span> s _ k i j hij ↦ isBigO_exp_of_re_le inf_le_left (hD.decay s k i j hij)</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a><span class="lc">/-- The logarithmic derivative of a solution is bounded at the origin. -/</span></span>
+<span class="ln" id="L99"><a id="isBigO_logDeriv"></a><a class="no" href="#L99">99</a><span class="lk">theorem</span> isBigO_logDeriv {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (hΨ : (sqrtRHP θ J p s).IsSolution Ψ) :</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    (<span class="lk">fun</span> z ↦ deriv Ψ z * (Ψ z)⁻¹) =O[𝓝[(rayJumpData θ J).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  isBigO_logDeriv_of_bounded hD.sector (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> _ _ ↦ rfl) hD.det_jump hD.cyclic</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    hΨ.differentiableOn hΨ.hasJump hΨ.localBehavior ((hD.admissible s).det_eq_one hΨ)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lk">end</span> IsSqrtData</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a><span class="lc">/-- The decay condition along a ray, from the leading term `c ζ ^ m` of `p`. -/</span></span>
+<span class="ln" id="L107"><a id="sqrtPhase_re_le"></a><a class="no" href="#L107">107</a><span class="lk">theorem</span> sqrtPhase_re_le {φ : ℝ} (hφ : φ ∈ Ioo (-π) π) {m : ℕ} (hm : 0 &lt; m) {c a : ℂ}</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    (hp : (<span class="lk">fun</span> z ↦ p s z - c * z ^ m) =o[cobounded ℂ] <span class="lk">fun</span> z ↦ ‖z‖ ^ m)</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    (ha : (a * c * exp (((m + 1 / 2) * φ : ℝ) * I)).re &lt; 0) :</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier),</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>      (a * sqrtPhase p s w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">have</span> h1 : arg (exp (φ * I)) = φ := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">rw</span> [arg_exp_mul_I, toIocMod_eq_self]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">exact</span> ⟨hφ.1, <span class="lk">by</span> linarith [hφ.2]⟩</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">have</span> hsl : (Ray.ofAngle φ).dir ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">rw</span> [Ray.dir_ofAngle]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [h1]; <span class="lk">exact</span> hφ.2.ne, exp_ne_zero _⟩</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> hm1 : (1 : ℝ) ≤ m := <span class="lk">by</span> exact_mod_cast hm</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> hr : (1 : ℝ) &lt; m + 1 / 2 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> hpow : (Ray.ofAngle φ).dir ^ ((m + 1 / 2 : ℝ) : ℂ) =</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>      exp (((m + 1 / 2) * φ : ℝ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">have</span> h2 : log (exp (φ * I)) = φ * I := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      <span class="lk">rw</span> [log_exp] &lt;;&gt; <span class="lk">simp</span> [hφ.1, hφ.2.le]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">rw</span> [Ray.dir_ofAngle, cpow_def_of_ne_zero (exp_ne_zero _), h2]</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    congr 1; push_cast; ring</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hg : (<span class="lk">fun</span> w ↦ a * (w ^ (1 / 2 : ℂ) * (p s w - c * w ^ m)))</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      =o[cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier)]</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      <span class="lk">fun</span> w ↦ ‖w‖ ^ (m + 1 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> h3 : (<span class="lk">fun</span> w : ℂ ↦ w ^ (1 / 2 : ℂ)) =O[cobounded ℂ] <span class="lk">fun</span> w ↦ ‖w‖ ^ (1 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      <span class="lk">refine</span> IsBigO.of_bound 1 (.of_forall <span class="lk">fun</span> w ↦ ?_)</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      <span class="lk">have</span> := norm_cpow_real w (1 / 2)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      push_cast at this</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      <span class="lk">rw</span> [this, one_mul]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>      <span class="lk">exact</span> le_abs_self _</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">refine</span> (((h3.mul_isLittleO hp).const_mul_left a).congr' .rfl ?_).mono inf_le_left</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    filter_upwards [(tendsto_norm_cobounded_atTop (E := ℂ)).eventually_gt_atTop 0] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">rw</span> [Real.rpow_add hw, Real.rpow_natCast, mul_comm]</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> key := Ray.re_le_of_isLittleO (Ray.base_ofAngle φ) 1 hsl hr (c := a * c)</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    (<span class="lk">by</span> <span class="lk">rw</span> [hpow]; <span class="lk">exact</span> ha) hg</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  filter_upwards [key, Ray.eventually_slitPlane (Ray.base_ofAngle φ) 1 hsl] <span class="lk">with</span> w hw hw0</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  convert hw using 2</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">rw</span> [sqrtPhase]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  push_cast</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  <span class="lk">rw</span> [cpow_add _ _ (slitPlane_ne_zero hw0), cpow_natCast]</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  ring</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a><span class="lc">/-! ### The equation in `s` -/</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a><span class="lk">variable</span> {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a><span class="lc">/-- A holomorphic family of solutions, with an expansion with `N` terms at infinity. -/</span></span>
+<span class="ln" id="L152"><a id="IsSqrtFamily"></a><a class="no" href="#L152">152</a><span class="lk">abbrev</span> IsSqrtFamily (θ : Fin (n + 2) → ℝ) (J : Fin (n + 2) → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    (p : ℂ → ℂ → ℂ) (U : Set ℂ) (N : ℕ) (Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop :=</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  IsSolutionFamily (sqrtRHP θ J p) (rayJumpData θ J) U N Ψ C</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a><span class="lc">/-- `a₁ = (Ψ₁)₁₁`. -/</span></span>
+<span class="ln" id="L158"><a id="sqrtA"></a><a class="no" href="#L158">158</a><span class="lk">def</span> sqrtA (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ := C 1 s 0 0</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a><span class="lc">/-- `H = i (Ψ₁)₁₂`. -/</span></span>
+<span class="ln" id="L161"><a id="sqrtH"></a><a class="no" href="#L161">161</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtH (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ := I * C 1 s 0 1</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a><span class="lc">/-- The coefficient of `ζ` in `B`. -/</span></span>
+<span class="ln" id="L164"><a id="sqrtLead"></a><a class="no" href="#L164">164</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtLead : Matrix (Fin 2) (Fin 2) ℂ := !![0, 0; -I, 0]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">/-- The constant term of `B`. -/</span></span>
+<span class="ln" id="L167"><a id="sqrtB₀"></a><a class="no" href="#L167">167</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtB₀ (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  !![-sqrtH C s, I; 2 * I * sqrtA C s, sqrtH C s]</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a><span class="lc">/-- The matrix `B` of `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L172"><a id="sqrtB"></a><a class="no" href="#L172">172</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtB (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    Matrix (Fin 2) (Fin 2) ℂ := !![-sqrtH C s, I; -I * (ζ - 2 * sqrtA C s), sqrtH C s]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a></span>
+<span class="ln" id="L175"><a id="sqrtB_eq"></a><a class="no" href="#L175">175</a><span class="lk">theorem</span> sqrtB_eq (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    sqrtB C s ζ = ζ • sqrtLead + sqrtB₀ C s := <span class="lk">by</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  ext i j</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [sqrtB, sqrtLead, sqrtB₀]; ring</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a></span>
+<span class="ln" id="L180"><a id="sqrtQs_expansion"></a><a class="no" href="#L180">180</a><span class="lk">theorem</span> sqrtQs_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) :</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    HasExpansion l N (coeff₃ sqrtLead !![0, I; 0, 0] 0) <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • sqrtQs 1 z := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  <span class="lk">refine</span> .of_laurent hl N (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  ext i j</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [sqrtQs, sqrtLead]; ring</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a></span>
+<span class="ln" id="L186"><a id="sqrtB_expansion"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> sqrtB_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) :</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    HasExpansion l N (coeff₃ sqrtLead (sqrtB₀ C s) 0) <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • sqrtB C s z :=</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  .of_laurent hl N (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [sqrtB_eq, smul_zero, add_zero])</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a></span>
+<span class="ln" id="L190"><a id="sqrt_commutator"></a><a class="no" href="#L190">190</a><span class="lk">theorem</span> sqrt_commutator (h1 : C 1 s 1 1 = -C 1 s 0 0) :</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    !![0, I; 0, 0] + C 1 s * sqrtLead - sqrtLead * C 1 s = sqrtB₀ C s := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  ext i j</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">simp</span> [sqrtLead, sqrtB₀, sqrtH, sqrtA, Matrix.mul_apply, Matrix.vecMul, dotProduct, h1] &lt;;&gt; ring</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a><span class="lk">namespace</span> IsSqrtFamily</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a><span class="lc">/-- **The Lax equation in `s`**: `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L199"><a id="lax_s"></a><a class="no" href="#L199">199</a><span class="lk">theorem</span> lax_s (h : IsSqrtFamily θ J p U (N + 2) Ψ C) (hD : IsSqrtData θ J p pz) (hU : IsOpen U)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    (hs : s ∈ U) : ∀ ζ ∈ (rayJumpData θ J).contourᶜ,</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s ζ) (sqrtB C s ζ * Ψ s ζ) s := <span class="lk">by</span></span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">have</span> hR := hD.isLaxProblem hU</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">have</span> h0 : C 0 s = 1 := h.coeff_zero hR hs</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">have</span> hcomm := sqrt_commutator (h.coeff_trace hR hs)</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">refine</span> IsSolutionFamily.lax_s h (d := 1) (P := sqrtB C s) hR (<span class="lk">fun</span> _ _ ↦ rfl) hs ?_</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    (sqrtB_expansion inf_le_left _) (sqrtQs_expansion inf_le_left _) (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  · <span class="lk">rw</span> [funext (sqrtB_eq C s)]; fun_prop</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  · intro k hk</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    | 0 =&gt; <span class="lk">rw</span> [defectCoeff_zero, h0]; <span class="lk">simp</span> [coeff₃]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    | 1 =&gt;</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      <span class="lk">rw</span> [defectCoeff_one, h0, h.deriv_coeff_zero hR hs]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      <span class="lk">simp</span> only [coeff₃, Matrix.one_mul, Matrix.mul_one, ← hcomm]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      abel</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a><span class="lc">/-- The derivative of `Ψ₁` in terms of `Ψ₁` and `Ψ₂`. -/</span></span>
+<span class="ln" id="L217"><a id="hasDerivAt_coeff_one"></a><a class="no" href="#L217">217</a><span class="lk">theorem</span> hasDerivAt_coeff_one (h : IsSqrtFamily θ J p U (N + 3) Ψ C) (hD : IsSqrtData θ J p pz)</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    (hU : IsOpen U) (hs : s ∈ U) : HasDerivAt (C 1) (sqrtLead * C 2 s + sqrtB₀ C s * C 1 s -</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>      (C 1 s * !![0, I; 0, 0] + C 2 s * sqrtLead)) s := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> hR := hD.isLaxProblem hU</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">have</span> h0 : C 0 s = 1 := h.coeff_zero hR hs</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">refine</span> (h.differentiableAt_coeff hR hs (k := 1) (<span class="lk">by</span> omega)).hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> h2 := h.coeff_s (d := 1) (P := sqrtB C s) hR hs (sqrtB_expansion inf_le_left _)</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    (sqrtQs_expansion inf_le_left _) (lax_s h hD hU hs) 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">rw</span> [defectCoeff_two, h0] at h2</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">simp</span> only [coeff₃, Matrix.mul_zero, Matrix.zero_mul, zero_add, add_zero] at h2</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">rw</span> [← sub_eq_zero, ← h2]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  abel</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a><span class="lc">/-- `H' = 2 a₁ - H²`. -/</span></span>
+<span class="ln" id="L231"><a id="hasDerivAt_H"></a><a class="no" href="#L231">231</a><span class="lk">theorem</span> hasDerivAt_H (h : IsSqrtFamily θ J p U (N + 3) Ψ C) (hD : IsSqrtData θ J p pz)</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    (hU : IsOpen U) (hs : s ∈ U) :</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    HasDerivAt (sqrtH C) (2 * sqrtA C s - sqrtH C s ^ 2) s := <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> h1 := h.coeff_trace (hD.isLaxProblem hU) hs</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">refine</span> ((hasDerivAt_entry (hasDerivAt_coeff_one h hD hU hs) 0 1).const_mul I).congr_deriv ?_</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">simp</span> [sqrtLead, sqrtB₀, sqrtH, sqrtA, Matrix.mul_apply, Matrix.vecMul, dotProduct, h1]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  linear_combination (-2 * C 1 s 0 0) * I_sq</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a></span>
+<span class="ln" id="L239"><a id="differentiableAt_A"></a><a class="no" href="#L239">239</a><span class="lk">theorem</span> differentiableAt_A (h : IsSqrtFamily θ J p U (N + 3) Ψ C) (hD : IsSqrtData θ J p pz)</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    (hU : IsOpen U) (hs : s ∈ U) : DifferentiableAt ℂ (sqrtA C) s :=</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  (hasDerivAt_entry (hasDerivAt_coeff_one h hD hU hs) 0 0).differentiableAt</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a><span class="lc">/-! ### The equation in `ζ` -/</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lc">/-- **The Lax equation in `ζ`**: if the entire function `P` has the right expansion at infinity,</span></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a><span class="lc">then `∂_ζ Ψ = P Ψ`. -/</span></span>
+<span class="ln" id="L247"><a id="lax_zeta"></a><a class="no" href="#L247">247</a><span class="lk">theorem</span> lax_zeta (h : IsSqrtFamily θ J p U N Ψ C) (hD : IsSqrtData θ J p pz) (hU : IsOpen U)</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    (hs : s ∈ U) {P : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {a q : ℕ → Matrix (Fin 2) (Fin 2) ℂ} {d : ℕ}</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    (hP : Differentiable ℂ P)</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    (ha : HasExpansion (cobounded ℂ ⊓ 𝓟 (rayJumpData θ J).contourᶜ) (d + 1) a</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • P z)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    (hq : HasExpansion (cobounded ℂ ⊓ 𝓟 (rayJumpData θ J).contourᶜ) (d + 1) q</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>      <span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • sqrtQ (p s z) (pz s z) z) (hN : d + 1 ≤ N)</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    (h0 : ∀ k &lt; d + 1, defectCoeff d a q (<span class="lk">fun</span> k ↦ C k s) (derivCoeff <span class="lk">fun</span> k ↦ C k s) k = 0) :</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    ∀ ζ ∈ (rayJumpData θ J).contourᶜ, HasDerivAt (Ψ s) (P ζ * Ψ s ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">have</span> hb : (rayJumpData θ J).basePoints = {0} := basePoints_of_angles (θ := θ) <span class="lk">fun</span> _ ↦ rfl</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">refine</span> h.lax_z (hD.isLaxProblem hU) hs hP.differentiableOn ?_ ha hq hN h0</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  intro w hw</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">obtain</span> rfl : w = 0 := <span class="lk">by</span> rwa [hb] at hw</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">have</span> : (𝓝[(rayJumpData θ J).contourᶜ] (0 : ℂ)).NeBot :=</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    mem_closure_iff_nhdsWithin_neBot.1 (hD.isPiecewiseLinear.dense_compl 0)</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">exact</span> .of_isBigO_one (hD.isPiecewiseLinear.subset hw)</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    ((hD.isBigO_logDeriv (h.isSolution s hs)).sub</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      (((hP 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ))</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a><span class="lk">end</span> IsSqrtFamily</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a><span class="lc">/-! ### The trace of the square -/</span></span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a><span class="lc">/-- A polynomial which has a limit along a filter at infinity is constant. -/</span></span>
+<span class="ln" id="L271"><a id="coeff_of_tendsto"></a><a class="no" href="#L271">271</a><span class="lk">theorem</span> coeff_of_tendsto {l : Filter ℂ} [l.NeBot] (hl : l ≤ cobounded ℂ) (N : ℕ) (a : ℕ → ℂ)</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    {L : ℂ} (h : Tendsto (<span class="lk">fun</span> z ↦ ∑ k ∈ Finset.range (N + 1), a k * z ^ k) l (𝓝 L)) :</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    a 0 = L ∧ ∀ k, 0 &lt; k → k ≤ N → a k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">have</span> hinv : Tendsto (<span class="lk">fun</span> z : ℂ ↦ z⁻¹) l (𝓝 0) := tendsto_inv₀_cobounded.mono_left hl</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">have</span> h0 : ∀ᶠ z : ℂ <span class="lk">in</span> l, z ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    filter_upwards [(tendsto_norm_cobounded_atTop.eventually_gt_atTop 0).filter_mono hl] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    <span class="lk">exact</span> norm_pos_iff.1 hz</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  induction N <span class="lk">with</span></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  | zero =&gt;</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    <span class="lk">simp</span> only [zero_add, Finset.range_one, Finset.sum_singleton, pow_zero, mul_one] at h</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    <span class="lk">exact</span> ⟨tendsto_nhds_unique tendsto_const_nhds h, <span class="lk">fun</span> k h1 h2 ↦ absurd h1 (<span class="lk">by</span> omega)⟩</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  | succ N ih =&gt;</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z ↦ (∑ k ∈ Finset.range (N + 2), a k * z ^ k) * z⁻¹ ^ (N + 1)) l</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>        (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      <span class="lk">simpa</span> using h.mul (hinv.pow (N + 1))</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> z ↦ (∑ k ∈ Finset.range (N + 1), a k * z⁻¹ ^ (N + 1 - k)) + a (N + 1)) l</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>        (𝓝 (0 + a (N + 1))) := <span class="lk">by</span></span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>      <span class="lk">refine</span> Tendsto.add_const _ ?_</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>      <span class="lk">rw</span> [← Finset.sum_const_zero (s := Finset.range (N + 1))]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      <span class="lk">refine</span> tendsto_finsetSum _ <span class="lk">fun</span> k hk ↦ ?_</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>      <span class="lk">have</span> hk' : N + 1 - k ≠ 0 := <span class="lk">by</span> <span class="lk">have</span> := Finset.mem_range.1 hk; omega</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>      <span class="lk">simpa</span> [hk'] using (hinv.pow (N + 1 - k)).const_mul (a k)</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    <span class="lk">have</span> h3 : a (N + 1) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      <span class="lk">rw</span> [← zero_add (a (N + 1))]</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>      <span class="lk">refine</span> tendsto_nhds_unique h2 (h1.congr' ?_)</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      filter_upwards [h0] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      <span class="lk">rw</span> [Finset.sum_range_succ, add_mul, Finset.sum_mul, mul_assoc, ← mul_pow, mul_inv_cancel₀ hz,</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>        one_pow, mul_one]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>      congr 1</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>      <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> k hk ↦ ?_</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>      <span class="lk">have</span> hk' : N + 1 = k + (N + 1 - k) := <span class="lk">by</span> <span class="lk">have</span> := Finset.mem_range.1 hk; omega</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>      <span class="lk">rw</span> [mul_assoc]</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      congr 1</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      conv_lhs =&gt; <span class="lk">rw</span> [hk', pow_add, ← mul_assoc, ← mul_pow, mul_inv_cancel₀ hz, one_pow, one_mul]</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    <span class="lk">have</span> h4 := ih (h.congr <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [Finset.sum_range_succ _ (N + 1), h3, zero_mul, add_zero])</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    <span class="lk">refine</span> ⟨h4.1, <span class="lk">fun</span> k h5 h6 ↦ ?_⟩</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    rcases Nat.lt_or_ge N k <span class="lk">with</span> h7 | h7</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    · <span class="lk">rw</span> [<span class="lk">show</span> k = N + 1 <span class="lk">by</span> omega, h3]</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    · <span class="lk">exact</span> h4.2 k h5 h7</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a><span class="lc">/-- The first nonzero coefficient of an expansion as a limit. -/</span></span>
+<span class="ln" id="L312"><a id="HasExpansion.tendsto_pow_smul"></a><a class="no" href="#L312">312</a><span class="lk">theorem</span> HasExpansion.tendsto_pow_smul {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E]</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    {l : Filter ℂ} (hl : l ≤ cobounded ℂ) {m : ℕ} {c : ℕ → E} {M : ℂ → E}</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    (h : HasExpansion l (m + 1) c M) (hc : ∀ k &lt; m, c k = 0) :</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    Tendsto (<span class="lk">fun</span> z ↦ z ^ m • M z) l (𝓝 (c m)) := <span class="lk">by</span></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> hn := tendsto_norm_cobounded_atTop.mono_left hl</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">have</span> h1 : (<span class="lk">fun</span> z ↦ z ^ m • M z - c m) =O[l] <span class="lk">fun</span> z ↦ ‖z‖⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">have</span> h2 : (<span class="lk">fun</span> z : ℂ ↦ z ^ m) =O[l] <span class="lk">fun</span> z ↦ ‖z‖ ^ m :=</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      IsBigO.of_bound 1 (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    <span class="lk">refine</span> (h2.smul h).congr' ?_ ?_</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    · filter_upwards [hn.eventually_gt_atTop 0] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>      <span class="lk">have</span> h0 : z ≠ 0 := norm_pos_iff.1 hz</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>      <span class="lk">rw</span> [Finset.sum_range_succ, Finset.sum_eq_zero <span class="lk">fun</span> k hk ↦ <span class="lk">by</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>        <span class="lk">rw</span> [hc k (Finset.mem_range.1 hk), smul_zero], zero_add, smul_sub, smul_smul,</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>        mul_inv_cancel₀ (pow_ne_zero m h0), one_smul]</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    · filter_upwards [hn.eventually_gt_atTop 0] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">rw</span> [smul_eq_mul, pow_succ, mul_inv, ← mul_assoc, mul_inv_cancel₀ (pow_pos hz m).ne', one_mul]</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">exact</span> tendsto_sub_nhds_zero_iff.1 (h1.trans_tendsto (tendsto_inv_atTop_zero.comp hn))</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a><span class="lc">/-- If `P G = G' + G Q`, then `tr P² = tr Q² + 2 tr (G⁻¹ G' Q) + tr (G⁻¹ G')²`. -/</span></span>
+<span class="ln" id="L331"><a id="trace_sq_of_gauge"></a><a class="no" href="#L331">331</a><span class="lk">theorem</span> trace_sq_of_gauge {m : Type*} [Fintype m] [DecidableEq m] {G G' P Q : Matrix m m ℂ}</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    (hG : IsUnit G.det) (h : P * G = G' + G * Q) : (P * P).trace - (Q * Q).trace =</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      2 * (G⁻¹ * G' * Q).trace + (G⁻¹ * G' * (G⁻¹ * G')).trace := <span class="lk">by</span></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  <span class="lk">have</span> h1 : G⁻¹ * P * G = G⁻¹ * G' + Q := <span class="lk">by</span></span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    <span class="lk">rw</span> [Matrix.mul_assoc, h, Matrix.mul_add, ← Matrix.mul_assoc G⁻¹ G,</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>      Matrix.nonsing_inv_mul _ hG, Matrix.one_mul]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> h2 : (P * P).trace = ((G⁻¹ * P * G) * (G⁻¹ * P * G)).trace := <span class="lk">by</span></span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    <span class="lk">have</span> e : (G⁻¹ * P * G) * (G⁻¹ * P * G) = G⁻¹ * (P * P * G) := <span class="lk">by</span></span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      <span class="lk">rw</span> [<span class="lk">show</span> G⁻¹ * P * G * (G⁻¹ * P * G) = G⁻¹ * P * (G * G⁻¹) * P * G <span class="lk">by</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>        <span class="lk">simp</span> only [Matrix.mul_assoc], Matrix.mul_nonsing_inv _ hG]</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>      <span class="lk">simp</span> only [Matrix.mul_assoc, Matrix.one_mul]</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    <span class="lk">rw</span> [e, Matrix.trace_mul_comm G⁻¹, Matrix.mul_assoc (P * P), Matrix.mul_nonsing_inv _ hG,</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>      Matrix.mul_one]</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">rw</span> [h2, h1, Matrix.add_mul, Matrix.mul_add, Matrix.mul_add, Matrix.trace_add, Matrix.trace_add,</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    Matrix.trace_add, Matrix.trace_mul_comm Q]</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  ring</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a></span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a><span class="lc">/-- The first correction to `tr P²`: `z² (tr P² - tr Q²) / z ^ d → -2 tr (Ψ₁ K)`, where `K` is the</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a><span class="lc">leading coefficient of `Q`. -/</span></span>
+<span class="ln" id="L350"><a id="IsSqrtFamily.tendsto_trace_sq"></a><a class="no" href="#L350">350</a><span class="lk">theorem</span> IsSqrtFamily.tendsto_trace_sq (h : IsSqrtFamily θ J p U (N + 3) Ψ C)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    (hD : IsSqrtData θ J p pz) (hU : IsOpen U) (hs : s ∈ U) {P : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    {K : Matrix (Fin 2) (Fin 2) ℂ} {d : ℕ}</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    (hP : ∀ ζ ∈ (rayJumpData θ J).contourᶜ, HasDerivAt (Ψ s) (P ζ * Ψ s ζ) ζ)</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    (hK : Tendsto (<span class="lk">fun</span> z ↦ (z ^ d)⁻¹ • sqrtQ (p s z) (pz s z) z)</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      (cobounded ℂ ⊓ 𝓟 (rayJumpData θ J).contourᶜ) (𝓝 K)) :</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    Tendsto (<span class="lk">fun</span> z ↦ z ^ 2 * (z ^ d)⁻¹ * ((P z * P z).trace -</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>      (sqrtQ (p s z) (pz s z) z * sqrtQ (p s z) (pz s z) z).trace))</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      (cobounded ℂ ⊓ 𝓟 (rayJumpData θ J).contourᶜ) (𝓝 (-2 * (C 1 s * K).trace)) := <span class="lk">by</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  <span class="lk">have</span> hR := hD.isLaxProblem hU</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  <span class="lk">have</span> hl : cobounded ℂ ⊓ 𝓟 (rayJumpData θ J).contourᶜ ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">set</span> l := cobounded ℂ ⊓ 𝓟 (rayJumpData θ J).contourᶜ <span class="lk">with</span> hldef</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  <span class="lk">set</span> G := <span class="lk">fun</span> z ↦ Ψ s z * (sqrtGauge p s z)⁻¹ <span class="lk">with</span> hG</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>  <span class="lk">have</span> hG1 : Tendsto G l (𝓝 1) := h.tendsto_one hR hs</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">have</span> hGi : Tendsto (<span class="lk">fun</span> z ↦ (G z)⁻¹) l (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z ↦ (G z).adjugate) l (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>      <span class="lk">have</span> h1 := (ModelRHP.differentiable_adjugate.continuous.tendsto _).comp hG1</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>      rwa [Matrix.adjugate_one] at h1</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    filter_upwards [hR.det_rightFactor, mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z h2 h3</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>    <span class="lk">have</span> e : (G z).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>      <span class="lk">have</span> h4 : (sqrtGauge p s z).det = 1 := h2 s hs</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>      <span class="lk">rw</span> [hG, Matrix.det_mul, h.det_eq_one hR hs z h3, Matrix.det_nonsing_inv, h4,</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>        Ring.inverse_one, one_mul]</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">rw</span> [Matrix.inv_def, e, Ring.inverse_one, one_smul]</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> hG' : Tendsto (<span class="lk">fun</span> z ↦ z ^ 2 • deriv G z) l (𝓝 (-C 1 s)) := <span class="lk">by</span></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">have</span> h1 := HasExpansion.tendsto_pow_smul hl (m := 2)</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>      ((h.expansion_z hR hs).mono (N' := 3) (<span class="lk">by</span> omega) hl) (<span class="lk">by</span> intro k hk; <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>        | 0 =&gt; rfl</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>        | 1 =&gt; <span class="lk">simp</span> [derivCoeff])</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    <span class="lk">have</span> e : derivCoeff (<span class="lk">fun</span> k ↦ C k s) 2 = -C 1 s := <span class="lk">by</span> <span class="lk">simp</span> [derivCoeff]</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    rwa [e] at h1</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">have</span> hinv : Tendsto (<span class="lk">fun</span> z : ℂ ↦ z⁻¹) l (𝓝 0) := tendsto_inv₀_cobounded.mono_left hl</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  <span class="lk">set</span> Q := <span class="lk">fun</span> z ↦ sqrtQ (p s z) (pz s z) z <span class="lk">with</span> hQ</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">have</span> key : ∀ᶠ z <span class="lk">in</span> l, 2 * ((G z)⁻¹ * (z ^ 2 • deriv G z) * ((z ^ d)⁻¹ • Q z)).trace +</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>      z⁻¹ ^ (d + 2) * ((G z)⁻¹ * (z ^ 2 • deriv G z) * ((G z)⁻¹ * (z ^ 2 • deriv G z))).trace =</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>      z ^ 2 * (z ^ d)⁻¹ * ((P z * P z).trace - (Q z * Q z).trace) := <span class="lk">by</span></span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    filter_upwards [hR.hasDerivAt, hR.det_rightFactor, mem_inf_of_right (mem_principal_self _),</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      (tendsto_norm_cobounded_atTop.eventually_gt_atTop 0).filter_mono hl] <span class="lk">with</span> z h1 h2 hz hz0</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    <span class="lk">have</span> h0 : z ≠ 0 := norm_pos_iff.1 hz0</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    <span class="lk">have</span> e : (G z).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>      <span class="lk">have</span> h4 : (sqrtGauge p s z).det = 1 := h2 s hs</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>      <span class="lk">rw</span> [hG, Matrix.det_mul, h.det_eq_one hR hs z hz, Matrix.det_nonsing_inv, h4,</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>        Ring.inverse_one, one_mul]</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    <span class="lk">have</span> h3 : deriv G z = P z * G z - G z * Q z :=</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>      (hasDerivAt_mul_inv (hP z hz) (h1 s hs) (h2 s hs)).deriv</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    <span class="lk">rw</span> [trace_sq_of_gauge (G := G z) (G' := deriv G z) (Q := Q z) (<span class="lk">by</span> <span class="lk">rw</span> [e]; <span class="lk">exact</span> isUnit_one)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>      (<span class="lk">by</span> <span class="lk">rw</span> [h3, sub_add_cancel])]</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    <span class="lk">simp</span> only [Matrix.mul_smul, Matrix.smul_mul, Matrix.trace_smul, smul_eq_mul]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    <span class="lk">rw</span> [<span class="lk">show</span> z⁻¹ ^ (d + 2) = (z ^ d)⁻¹ * (z ^ 2)⁻¹ <span class="lk">by</span> <span class="lk">rw</span> [inv_pow, pow_add, mul_inv]]</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    field_simp</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  <span class="lk">refine</span> Tendsto.congr' key ?_</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>  <span class="lk">have</span> t1 : Continuous <span class="lk">fun</span> A : Matrix (Fin 2) (Fin 2) ℂ ↦ A.trace :=</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    Continuous.matrix_trace continuous_id</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">have</span> h1 := (t1.tendsto _).comp ((hGi.mul hG').mul hK)</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">have</span> h2 := (t1.tendsto _).comp ((hGi.mul hG').mul (hGi.mul hG'))</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">have</span> h3 := (h1.const_mul 2).add ((hinv.pow (d + 2)).mul h2)</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">have</span> e : 2 * (1 * -C 1 s * K).trace + 0 ^ (d + 2) * (1 * -C 1 s * (1 * -C 1 s)).trace =</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>      -2 * (C 1 s * K).trace := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">rw</span> [e] at h3</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">exact</span> h3</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a></span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

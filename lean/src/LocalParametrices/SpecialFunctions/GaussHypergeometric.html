@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/GaussHypergeometric.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/GaussHypergeometric.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/GaussHypergeometric.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.OrdinaryHypergeometric</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.RegularizedHypergeometric</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The Gauss hypergeometric function on the unit disk</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Mathlib defines `₂F₁ a b c` by its power series. Here are its derivative and two contiguous</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">relations, all on the unit disk and for `c` not a nonpositive integer.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `hasSum_gauss`, `hasDerivAt_gauss`, `analyticAt_gauss`</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `gauss_contiguous`, `gauss_lower`: the relations behind the hypergeometric equation.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">-/</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lk">open</span> Complex Filter Topology</span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> <span class="lk">scoped</span> Nat</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">namespace</span> GaussHypergeometric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">variable</span> {a b c x : ℂ}</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-- The coefficients of `₂F₁ a b c`. -/</span></span>
+<span class="ln" id="L26"><a id="coeff"></a><a class="no" href="#L26">26</a><span class="lk">noncomputable</span> <span class="lk">def</span> coeff (a b c : ℂ) (n : ℕ) : ℂ :=</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  (n !⁻¹ : ℂ) * (ascPochhammer ℂ n).eval a * (ascPochhammer ℂ n).eval b *</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>    ((ascPochhammer ℂ n).eval c)⁻¹</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a id="coeff_zero"></a><a class="no" href="#L30">30</a>@[<span class="lk">simp</span>] <span class="lk">theorem</span> coeff_zero : coeff a b c 0 = 1 := <span class="lk">by</span> <span class="lk">simp</span> [coeff]</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a id="coeff_symm"></a><a class="no" href="#L32">32</a><span class="lk">theorem</span> coeff_symm (n : ℕ) : coeff a b c n = coeff b a c n := <span class="lk">by</span> <span class="lk">simp</span> only [coeff]; ring</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="add_nat_ne_zero"></a><a class="no" href="#L34">34</a><span class="lk">theorem</span> add_nat_ne_zero (hc : ∀ k : ℕ, c ≠ -k) (n : ℕ) : c + n ≠ 0 := <span class="lk">fun</span> h ↦</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  hc n (eq_neg_of_add_eq_zero_left h)</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a id="succ_ne"></a><a class="no" href="#L37">37</a><span class="lk">theorem</span> succ_ne (hc : ∀ k : ℕ, c ≠ -k) (k : ℕ) : c + 1 ≠ -k := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">refine</span> hc (k + 1) ?_</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  push_cast; linear_combination h</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a id="coeff_succ"></a><a class="no" href="#L41">41</a><span class="lk">theorem</span> coeff_succ (n : ℕ) :</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    coeff a b c (n + 1) = coeff a b c n * ((a + n) * (b + n) / ((c + n) * (n + 1))) := <span class="lk">by</span></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">simp</span> only [coeff, ascPochhammer_succ_eval, Nat.factorial_succ, Nat.cast_mul, Nat.cast_add,</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    Nat.cast_one, mul_inv, div_eq_mul_inv]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  ring</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lc">/-- The coefficients of `₂F₁ a b c` in terms of those of `₂F₁ (a + 1) (b + 1) (c + 1)`. -/</span></span>
+<span class="ln" id="L48"><a id="coeff_shift"></a><a class="no" href="#L48">48</a><span class="lk">theorem</span> coeff_shift (hc : ∀ k : ℕ, c ≠ -k) (n : ℕ) :</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    (n + 1) * coeff a b c (n + 1) = a * b / c * coeff (a + 1) (b + 1) (c + 1) n := <span class="lk">by</span></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">have</span> h0 : c ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using hc 0</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  induction n <span class="lk">with</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  | zero =&gt; <span class="lk">rw</span> [coeff_succ]; <span class="lk">simp</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  | succ n ih =&gt;</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    <span class="lk">have</span> h1 := add_nat_ne_zero hc (n + 1)</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    <span class="lk">have</span> h2 : c + 1 + n ≠ 0 := add_nat_ne_zero (succ_ne hc) n</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">have</span> h3 : (n : ℂ) + 1 ≠ 0 := n.cast_add_one_ne_zero</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    <span class="lk">have</span> h4 : (n : ℂ) + 1 + 1 ≠ 0 := <span class="lk">by</span> exact_mod_cast (n + 1).cast_add_one_ne_zero (R := ℂ)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    push_cast at h1 ⊢</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">rw</span> [coeff_succ, coeff_succ (a := a + 1), ← mul_assoc (a * b / c), ← ih]</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    push_cast</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    <span class="lk">have</span> h1' : c + (n + 1 : ℂ) = c + 1 + n := <span class="lk">by</span> ring</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">rw</span> [h1']</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    field_simp</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    ring</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- Raising the last parameter. -/</span></span>
+<span class="ln" id="L67"><a id="coeff_raise"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> coeff_raise (hc : ∀ k : ℕ, c ≠ -k) (n : ℕ) :</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    (c + n) * coeff a b (c + 1) n = c * coeff a b c n := <span class="lk">by</span></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  induction n <span class="lk">with</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  | succ n ih =&gt;</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    <span class="lk">have</span> h1 := add_nat_ne_zero hc n</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    <span class="lk">have</span> h2 : c + 1 + n ≠ 0 := add_nat_ne_zero (succ_ne hc) n</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    <span class="lk">have</span> h3 : (n : ℂ) + 1 ≠ 0 := n.cast_add_one_ne_zero</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">rw</span> [coeff_succ, coeff_succ (c := c), ← mul_assoc c, ← ih]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    push_cast</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    <span class="lk">have</span> h1' : c + (n + 1 : ℂ) = c + 1 + n := <span class="lk">by</span> ring</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    <span class="lk">rw</span> [h1']</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    field_simp</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a id="gauss_eq_regularized"></a><a class="no" href="#L81">81</a><span class="lk">theorem</span> gauss_eq_regularized (hc : ∀ k : ℕ, c ≠ -k) :</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    (₂F₁ a b c : ℂ → ℂ) = <span class="lk">fun</span> x ↦ Gamma c * regularizedGaussHGFun a b c x := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  funext x</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">rw</span> [← ordinaryHypergeometric_div_Gamma_eq hc, mul_div_cancel₀ _ (Gamma_ne_zero hc)]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a id="analyticAt_gauss"></a><a class="no" href="#L86">86</a><span class="lk">theorem</span> analyticAt_gauss (hc : ∀ k : ℕ, c ≠ -k) (hx : ‖x‖ &lt; 1) :</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    AnalyticAt ℂ (₂F₁ a b c : ℂ → ℂ) x := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [gauss_eq_regularized hc]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">exact</span> analyticAt_const.mul</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    (analyticAt_regularizedHGFun_of_card_eq_add_one (a := {a, b}) (b := {c}) (<span class="lk">by</span> <span class="lk">simp</span>) hx)</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a></span>
+<span class="ln" id="L92"><a id="one_le_radius"></a><a class="no" href="#L92">92</a><span class="lk">theorem</span> one_le_radius (hc : ∀ k : ℕ, c ≠ -k) :</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    1 ≤ (ordinaryHypergeometricSeries ℂ a b c).radius := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  by_cases h : ∃ k : ℕ, a = -k ∨ b = -k</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  · <span class="lk">obtain</span> ⟨k, rfl | rfl⟩ := h</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    · <span class="lk">rw</span> [ordinaryHypergeometric_radius_top_of_neg_nat₁]; <span class="lk">exact</span> le_top</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    · <span class="lk">rw</span> [ordinaryHypergeometric_radius_top_of_neg_nat₂]; <span class="lk">exact</span> le_top</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  · push Not at h</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">refine</span> (ordinaryHypergeometricSeries_radius_eq_one ℂ a b c <span class="lk">fun</span> k ↦ ⟨?_, ?_, ?_⟩).ge</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    · <span class="lk">exact</span> <span class="lk">fun</span> e ↦ (h k).1 (<span class="lk">by</span> <span class="lk">rw</span> [e, neg_neg])</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    · <span class="lk">exact</span> <span class="lk">fun</span> e ↦ (h k).2 (<span class="lk">by</span> <span class="lk">rw</span> [e, neg_neg])</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    · <span class="lk">exact</span> <span class="lk">fun</span> e ↦ hc k (<span class="lk">by</span> <span class="lk">rw</span> [e, neg_neg])</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a id="hasSum_gauss"></a><a class="no" href="#L104">104</a><span class="lk">theorem</span> hasSum_gauss (hc : ∀ k : ℕ, c ≠ -k) (hx : ‖x‖ &lt; 1) :</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    HasSum (<span class="lk">fun</span> n ↦ coeff a b c n * x ^ n) (₂F₁ a b c x) := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h1 : x ∈ Metric.eball 0 (ordinaryHypergeometricSeries ℂ a b c).radius := <span class="lk">by</span></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    <span class="lk">refine</span> Metric.eball_subset_eball (one_le_radius hc) ?_</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    rwa [Metric.mem_eball, edist_zero_right, ← ofReal_norm, ENNReal.ofReal_lt_one]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">have</span> h2 := (ordinaryHypergeometricSeries ℂ a b c).hasSum h1</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> h3 : (<span class="lk">fun</span> n ↦ coeff a b c n * x ^ n) =</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>      <span class="lk">fun</span> n ↦ ordinaryHypergeometricSeries ℂ a b c n <span class="lk">fun</span> _ ↦ x := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    funext n</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">rw</span> [ordinaryHypergeometricSeries_apply_eq, smul_eq_mul, coeff]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">rw</span> [h3]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">exact</span> h2</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a id="hasDerivAt_gauss"></a><a class="no" href="#L117">117</a><span class="lk">theorem</span> hasDerivAt_gauss (hc : ∀ k : ℕ, c ≠ -k) (hx : ‖x‖ &lt; 1) :</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    HasDerivAt (₂F₁ a b c : ℂ → ℂ) (a * b / c * ₂F₁ (a + 1) (b + 1) (c + 1) x) x := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">have</span> h0 : c ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using hc 0</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">have</span> h1 : ‖x‖ₑ &lt; (regularizedHGFunSeries {a, b} {c}).radius := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">refine</span> lt_of_lt_of_le ?_ (radius_regularizedHGFunSeries_ge_one (a := {a, b}) (b := {c})</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>      (<span class="lk">by</span> <span class="lk">simp</span>))</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    rwa [← ofReal_norm, ENNReal.ofReal_lt_one]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">rw</span> [gauss_eq_regularized hc, gauss_eq_regularized (succ_ne hc), Gamma_add_one _ h0]</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">refine</span> ((hasDerivAt_regularizedHGFun h1).const_mul (Gamma c)).congr_deriv ?_</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> h2 : (Multiset.map (· + 1) ({a, b} : Multiset ℂ)) = {a + 1, b + 1} := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> h3 : (Multiset.map (· + 1) ({c} : Multiset ℂ)) = {c + 1} := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">rw</span> [h2, h3, Multiset.prod_pair]</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  change Gamma c * (a * b * regularizedGaussHGFun _ _ _ x) = _</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  field_simp</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a><span class="lc">/-- The first contiguous relation. -/</span></span>
+<span class="ln" id="L133"><a id="gauss_contiguous"></a><a class="no" href="#L133">133</a><span class="lk">theorem</span> gauss_contiguous (hc : ∀ k : ℕ, c ≠ -k) (hx : ‖x‖ &lt; 1) :</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    (c + 1) * (1 - x) * ₂F₁ (a + 1) (b + 1) (c + 1) x =</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      (c + 1) * ₂F₁ a b c x - (c - a) * (c - b) / c * (x * ₂F₁ (a + 1) (b + 1) (c + 2) x) := <span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">have</span> hc1 := succ_ne hc</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">have</span> e2 : c + 2 = c + 1 + 1 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> hu := hasSum_gauss (a := a + 1) (b := b + 1) hc1 hx</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> hf := hasSum_gauss (a := a) (b := b) hc hx</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> hg := hasSum_gauss (a := a + 1) (b := b + 1) (succ_ne hc1) hx</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  <span class="lk">rw</span> [e2]</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> hu1 := (hasSum_nat_add_iff' 1).2 hu</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">have</span> hf1 := (hasSum_nat_add_iff' 1).2 hf</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  <span class="lk">simp</span> only [Finset.sum_range_one, coeff_zero, pow_zero, mul_one] at hu1 hf1</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> h1 := ((hu1.sub (hu.mul_left x)).mul_left (c + 1))</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">have</span> h2 := (hf1.mul_left (c + 1)).sub ((hg.mul_left x).mul_left ((c - a) * (c - b) / c))</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> h3 := h1.unique (h2.congr_fun <span class="lk">fun</span> n ↦ ?_)</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  · linear_combination h3</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  · <span class="lk">have</span> i1 := coeff_shift (a := a) (b := b) hc n</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">have</span> i2 := coeff_raise (a := a + 1) (b := b + 1) hc1 n</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">have</span> n0 : c ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> using hc 0</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">have</span> n1 : c + 1 + n ≠ 0 := add_nat_ne_zero hc1 n</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">have</span> n2 : (n : ℂ) + 1 ≠ 0 := n.cast_add_one_ne_zero</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">rw</span> [coeff_succ (a := a + 1)]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">set</span> u := coeff (a + 1) (b + 1) (c + 1) n</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    <span class="lk">have</span> j1 : coeff a b c (n + 1) = a * b / c * u / (n + 1) := <span class="lk">by</span> <span class="lk">rw</span> [← i1]; field_simp</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">have</span> j2 : coeff (a + 1) (b + 1) (c + 1 + 1) n = (c + 1) * u / (c + 1 + n) := <span class="lk">by</span></span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      <span class="lk">rw</span> [← i2]; field_simp</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">rw</span> [j1, j2]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    field_simp</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    ring</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a><span class="lc">/-- The second relation: `x F' + c F = c F(c)` for `F = ₂F₁ a b (c + 1)`. -/</span></span>
+<span class="ln" id="L164"><a id="gauss_lower"></a><a class="no" href="#L164">164</a><span class="lk">theorem</span> gauss_lower (hc : ∀ k : ℕ, c ≠ -k) (hx : ‖x‖ &lt; 1) :</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    x * (a * b / (c + 1) * ₂F₁ (a + 1) (b + 1) (c + 1 + 1) x) + c * ₂F₁ a b (c + 1) x =</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      c * ₂F₁ a b c x := <span class="lk">by</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">have</span> hc1 := succ_ne hc</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">have</span> hf := (hasSum_nat_add_iff' 1).2 (hasSum_gauss (a := a) (b := b) hc hx)</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> hg := (hasSum_nat_add_iff' 1).2 (hasSum_gauss (a := a) (b := b) hc1 hx)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> hu := hasSum_gauss (a := a + 1) (b := b + 1) (succ_ne hc1) hx</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">simp</span> only [Finset.sum_range_one, coeff_zero, pow_zero, mul_one] at hf hg</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> h3 := (((hu.mul_left (a * b / (c + 1))).mul_left x).add (hg.mul_left c)).unique</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    ((hf.mul_left c).congr_fun <span class="lk">fun</span> n ↦ ?_)</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  · linear_combination h3</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  · <span class="lk">have</span> i1 := coeff_shift (a := a) (b := b) hc1 n</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">have</span> i2 := coeff_raise (a := a) (b := b) hc (n + 1)</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    push_cast at i2</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    linear_combination (-x ^ (n + 1)) * i1 + x ^ (n + 1) * i2</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a><span class="lk">end</span> GaussHypergeometric</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

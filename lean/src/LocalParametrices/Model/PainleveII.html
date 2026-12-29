@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveII.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveII.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveII.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Fuchsian</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Isomonodromy</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Symmetry</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The Painlevé II model problems</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">The model problem of the inhomogeneous Painlevé II equation `u'' = s u + 2 u³ - α`, with parameter</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`α`, and that of the homogeneous equation, `α = 0`. The contour consists of the six rays</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">`arg ζ = ±π/6, ±π/2, ±5π/6`, oriented outward. This file contains the data, uniqueness, and the</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">relations between the Stokes multipliers.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `piiRHP α s₁ s₂ s₃ s`: the problem with `Ψ = H ζ ^ (α σ₃) E k` near the origin.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `piiHomRHP s₁ s₂ s₃ s`: the problem with `Ψ` bounded near the origin.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `pii_admissible`, `piiHom_admissible`: determinant one and uniqueness.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `pii_cyclic_iff`: the product of the six jump matrices is one if and only if</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  `s₁ + s₂ + s₃ + s₁ s₂ s₃ = 0`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">-/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- The angles of the six rays, in increasing order: `Σ₄, Σ₅, Σ₆, Σ₁, Σ₂, Σ₃`. -/</span></span>
+<span class="ln" id="L30"><a id="piiAngle"></a><a class="no" href="#L30">30</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiAngle : Fin 6 → ℝ :=</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  ![-(5 * π / 6), -(π / 2), -(π / 6), π / 6, π / 2, 5 * π / 6]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a><span class="lc">/-- The jump matrices, in the order `S₄, S₅, S₆, S₁, S₂, S₃`. -/</span></span>
+<span class="ln" id="L34"><a id="piiStokes"></a><a class="no" href="#L34">34</a><span class="lk">def</span> piiStokes (s₁ s₂ s₃ : ℂ) : Fin 6 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  ![!![1, s₁; 0, 1], !![1, 0; s₂, 1], !![1, s₃; 0, 1],</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    !![1, 0; s₁, 1], !![1, s₂; 0, 1], !![1, 0; s₃, 1]]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- The phase `4/3 ζ³ + s ζ`. -/</span></span>
+<span class="ln" id="L39"><a id="piiPhase"></a><a class="no" href="#L39">39</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiPhase (s ζ : ℂ) : ℂ := 4 / 3 * ζ ^ 3 + s * ζ</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lc">/-- The right factor `exp (-i θ σ₃)` at infinity. -/</span></span>
+<span class="ln" id="L42"><a id="piiGauge"></a><a class="no" href="#L42">42</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiGauge (s ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  !![exp (-I * piiPhase s ζ), 0; 0, exp (I * piiPhase s ζ)]</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a><span class="lc">/-- **The Painlevé II model problem** with parameter `α`. -/</span></span>
+<span class="ln" id="L46"><a id="piiRHP"></a><a class="no" href="#L46">46</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiRHP (α s₁ s₂ s₃ s : ℂ) : ModelRHP (Fin 2) (Fin 6) <span class="lk">where</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  ray k := Ray.ofAngle (piiAngle k)</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  jump k _ := piiStokes s₁ s₂ s₃ k</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  localBehavior Ψ := ∃ H E, IsFuchsian piiAngle (piiStokes s₁ s₂ s₃) ![α, -α] 0 Ψ H E</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  leftFactor _ := 1</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  rightFactor := piiGauge s</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  expansion _ := 1</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  decay := 1</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a><span class="lc">/-- **The homogeneous Painlevé II model problem**, with solutions bounded at the origin. -/</span></span>
+<span class="ln" id="L56"><a id="piiHomRHP"></a><a class="no" href="#L56">56</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiHomRHP (s₁ s₂ s₃ s : ℂ) : ModelRHP (Fin 2) (Fin 6) <span class="lk">where</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  ray k := Ray.ofAngle (piiAngle k)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  jump k _ := piiStokes s₁ s₂ s₃ k</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  localBehavior Ψ := Ψ =O[𝓝[offRays piiAngle 0] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  leftFactor _ := 1</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  rightFactor := piiGauge s</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  expansion _ := 1</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  decay := 1</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a><span class="lk">variable</span> {α s₁ s₂ s₃ s : ℂ}</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a id="piiAngle_strictMono"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> piiAngle_strictMono : StrictMono piiAngle := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">refine</span> Fin.strictMono_iff_lt_succ.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  fin_cases j &lt;;&gt; <span class="lk">simp</span> [piiAngle, Fin.succ, Fin.castSucc] &lt;;&gt; linarith [Real.pi_pos]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a></span>
+<span class="ln" id="L71"><a id="piiAngle_mem"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> piiAngle_mem (j : Fin 6) : piiAngle j ∈ Ioo (-π) π := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  fin_cases j &lt;;&gt; constructor &lt;;&gt; <span class="lk">simp</span> [piiAngle] &lt;;&gt; linarith [Real.pi_pos]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a id="piiAngle_mem&#x27;"></a><a class="no" href="#L74">74</a><span class="lk">theorem</span> piiAngle_mem' (j : Fin 6) : piiAngle j ∈ Ioc (-π) π := Ioo_subset_Ioc_self (piiAngle_mem j)</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a id="det_piiStokes"></a><a class="no" href="#L76">76</a><span class="lk">theorem</span> det_piiStokes (j : Fin 6) : (piiStokes s₁ s₂ s₃ j).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  fin_cases j &lt;;&gt; <span class="lk">simp</span> [piiStokes, Matrix.det_fin_two]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a id="det_piiGauge"></a><a class="no" href="#L79">79</a><span class="lk">theorem</span> det_piiGauge (ζ : ℂ) : (piiGauge s ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">simp</span> [piiGauge, Matrix.det_fin_two, ← exp_add]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a></span>
+<span class="ln" id="L82"><a id="piiRHP_contour"></a><a class="no" href="#L82">82</a><span class="lk">theorem</span> piiRHP_contour : (piiRHP α s₁ s₂ s₃ s).contourᶜ = offRays piiAngle 0 :=</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  contour_compl_eq_offRays piiAngle_mem' <span class="lk">fun</span> _ ↦ rfl</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a></span>
+<span class="ln" id="L85"><a id="nonresonant_pm"></a><a class="no" href="#L85">85</a><span class="lk">theorem</span> nonresonant_pm (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k) : Nonresonant ![α, -α] := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  intro i j k hk</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  | 0, 0 =&gt; rfl</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  | 1, 1 =&gt; rfl</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    change α - -α = k at hk</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    change α = -α</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    rcases hα <span class="lk">with</span> rfl | hα</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    · <span class="lk">exact</span> absurd (<span class="lk">by</span> linear_combination hk) (hα k)</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    change -α - α = k at hk</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    change -α = α</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    rcases hα <span class="lk">with</span> rfl | hα</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    · <span class="lk">exact</span> absurd (<span class="lk">by</span> push_cast; linear_combination -hk) (hα (-k))</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a id="piiRHP_disjoint"></a><a class="no" href="#L103">103</a><span class="lk">theorem</span> piiRHP_disjoint : Pairwise <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    Disjoint ((piiRHP α s₁ s₂ s₃ s).ray j).carrier ((piiRHP α s₁ s₂ s₃ s).ray k).carrier :=</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  disjoint_of_angles (D := (piiRHP α s₁ s₂ s₃ s).toJumpData) piiAngle_strictMono piiAngle_mem'</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    <span class="lk">fun</span> _ ↦ rfl</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a></span>
+<span class="ln" id="L108"><a id="piiRHP_isPiecewiseLinear"></a><a class="no" href="#L108">108</a><span class="lk">theorem</span> piiRHP_isPiecewiseLinear :</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    IsPiecewiseLinear (piiRHP α s₁ s₂ s₃ s).contour (piiRHP α s₁ s₂ s₃ s).basePoints :=</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  (piiRHP α s₁ s₂ s₃ s).isPiecewiseLinear piiRHP_disjoint</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a id="piiRHP_basePoints"></a><a class="no" href="#L112">112</a><span class="lk">theorem</span> piiRHP_basePoints : (piiRHP α s₁ s₂ s₃ s).basePoints = {0} :=</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  basePoints_of_angles <span class="lk">fun</span> _ ↦ rfl</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a id="zero_mem_piiRHP_contour"></a><a class="no" href="#L115">115</a><span class="lk">theorem</span> zero_mem_piiRHP_contour : (0 : ℂ) ∈ (piiRHP α s₁ s₂ s₃ s).contour :=</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  piiRHP_isPiecewiseLinear.subset (<span class="lk">by</span> <span class="lk">rw</span> [piiRHP_basePoints]; rfl)</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a><span class="lc">/-- The Painlevé II model problem has at most one solution, and its determinant is one, when `α = 0`</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a><span class="lc">or `2α` is not an integer. -/</span></span>
+<span class="ln" id="L120"><a id="pii_admissible"></a><a class="no" href="#L120">120</a><span class="lk">theorem</span> pii_admissible (hα : α = 0 ∨ ∀ k : ℤ, 2 * α ≠ k) : (piiRHP α s₁ s₂ s₃ s).Admissible <span class="lk">where</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  disjoint := piiRHP_disjoint</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  det_jump k _ _ := det_piiStokes k</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  det_factor := .of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    change (1 : Matrix (Fin 2) (Fin 2) ℂ).det * (piiGauge s z).det = 1</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">rw</span> [det_piiGauge, Matrix.det_one, one_mul]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  tendsto_expansion := tendsto_const_nhds</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  decay_pos := one_pos</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  isLittleO_leftFactor := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> h := isLittleO_norm_rpow one_pos (l := (piiRHP α s₁ s₂ s₃ s).atInfinity) inf_le_left</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">simp</span> only [Real.rpow_zero] at h</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">exact</span> IsBigO.trans_isLittleO (isBigO_const_const (‖(1 : Matrix (Fin 2) (Fin 2) ℂ)‖ *</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      ‖(1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹‖) one_ne_zero _) h</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  weak_det Ψ hΨ c hc := <span class="lk">by</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">obtain</span> ⟨H, E, h⟩ := hΨ</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">obtain</span> rfl : c = 0 := <span class="lk">by</span> rwa [piiRHP_basePoints] at hc</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">exact</span> h.weak_det piiAngle_strictMono det_piiStokes (<span class="lk">by</span> <span class="lk">simp</span>) zero_mem_piiRHP_contour</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      piiRHP_isPiecewiseLinear.dense_compl (<span class="lk">by</span> <span class="lk">rw</span> [piiRHP_contour])</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  weak_mul_adjugate Ψ Ψ' hΨ hΨ' c hc := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">obtain</span> ⟨H, E, h⟩ := hΨ</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">obtain</span> ⟨H', E', h'⟩ := hΨ'</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">obtain</span> rfl : c = 0 := <span class="lk">by</span> rwa [piiRHP_basePoints] at hc</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">exact</span> h.weak_mul_adjugate piiAngle_strictMono h' det_piiStokes (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      (nonresonant_pm hα) zero_mem_piiRHP_contour piiRHP_isPiecewiseLinear.dense_compl</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>      (<span class="lk">by</span> <span class="lk">rw</span> [piiRHP_contour])</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a><span class="lc">/-- The homogeneous problem has at most one solution, and its determinant is one. -/</span></span>
+<span class="ln" id="L147"><a id="piiHom_admissible"></a><a class="no" href="#L147">147</a><span class="lk">theorem</span> piiHom_admissible : (piiHomRHP s₁ s₂ s₃ s).Admissible :=</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  .of_bounded (<span class="lk">fun</span> _ ↦ rfl) (piiRHP_disjoint (α := 0) (s := s))</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    (<span class="lk">fun</span> Ψ h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      <span class="lk">have</span> e : (piiHomRHP s₁ s₂ s₃ s).contourᶜ = offRays piiAngle 0 :=</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>        piiRHP_contour (α := 0) (s := s)</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      <span class="lk">rw</span> [e]; <span class="lk">exact</span> h)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> k _ _ ↦ det_piiStokes k) (.of_forall det_piiGauge) tendsto_const_nhds one_pos</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a><span class="lc">/-! ### The relations between the Stokes multipliers -/</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a><span class="lc">/-- Once around the origin: the product `S₁ S₂ S₃ S₄ S₅ S₆` minus the identity. -/</span></span>
+<span class="ln" id="L158"><a id="pii_cyclic_factor"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> pii_cyclic_factor : piiStokes s₁ s₂ s₃ 3 * piiStokes s₁ s₂ s₃ 4 * piiStokes s₁ s₂ s₃ 5 *</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    piiStokes s₁ s₂ s₃ 0 * piiStokes s₁ s₂ s₃ 1 * piiStokes s₁ s₂ s₃ 2 - 1 =</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    (s₁ + s₂ + s₃ + s₁ * s₂ * s₃) •</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      !![s₂, 1 + s₂ * s₃; 1 + s₁ * s₂, s₁ + s₃ + s₁ * s₂ * s₃] := <span class="lk">by</span></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  ext i j</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [piiStokes] &lt;;&gt; ring</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a></span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a><span class="lc">/-- The product of the jump matrices is one if and only if `s₁ + s₂ + s₃ + s₁ s₂ s₃ = 0`. -/</span></span>
+<span class="ln" id="L166"><a id="pii_cyclic_iff"></a><a class="no" href="#L166">166</a><span class="lk">theorem</span> pii_cyclic_iff : piiStokes s₁ s₂ s₃ 3 * piiStokes s₁ s₂ s₃ 4 * piiStokes s₁ s₂ s₃ 5 *</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    piiStokes s₁ s₂ s₃ 0 * piiStokes s₁ s₂ s₃ 1 * piiStokes s₁ s₂ s₃ 2 = 1 ↔</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">rw</span> [← sub_eq_zero, pii_cyclic_factor, smul_eq_zero, or_iff_left]</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  intro h</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> h0 := congrFun (congrFun h 0) 0</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> h1 := congrFun (congrFun h 0) 1</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">simp</span> only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    Matrix.cons_val_fin_one, Matrix.zero_apply] at h0 h1</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">simp</span> [h0] at h1</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a><span class="lc">/-- The trace of the monodromy matrix `S₁ ⋯ S₆` when `s₁ + s₂ + s₃ + s₁ s₂ s₃ = -2i sin (πα)`. -/</span></span>
+<span class="ln" id="L178"><a id="pii_trace_monodromy"></a><a class="no" href="#L178">178</a><span class="lk">theorem</span> pii_trace_monodromy (h : s₁ + s₂ + s₃ + s₁ * s₂ * s₃ = -2 * I * Complex.sin (π * α)) :</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    (piiStokes s₁ s₂ s₃ 3 * piiStokes s₁ s₂ s₃ 4 * piiStokes s₁ s₂ s₃ 5 *</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      piiStokes s₁ s₂ s₃ 0 * piiStokes s₁ s₂ s₃ 1 * piiStokes s₁ s₂ s₃ 2).trace =</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    2 * Complex.cos (2 * π * α) := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  <span class="lk">rw</span> [← sub_add_cancel (_ * _) (1 : Matrix (Fin 2) (Fin 2) ℂ), pii_cyclic_factor, h,</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">show</span> (2 * π * α : ℂ) = 2 * (π * α) <span class="lk">by</span> ring, Complex.cos_two_mul, Complex.cos_sq']</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">simp</span> only [Matrix.trace_fin_two, Matrix.add_apply, Matrix.smul_apply, Matrix.of_apply,</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    Matrix.one_apply_eq, smul_eq_mul]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  linear_combination (-2 * I * Complex.sin (π * α)) * h +</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    (4 * Complex.sin (π * α) ^ 2) * I_sq</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

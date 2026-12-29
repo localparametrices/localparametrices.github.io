@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIVLax.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIVLax.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIVLax.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIV</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIIHomogeneous</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The Lax pair of the Painlevé IV model problem</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">For a family of solutions of the model problem which is holomorphic in `s`, with an expansion</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`Ψ R⁻¹ = 1 + Ψ₁ / ξ + Ψ₂ / ξ² + O(ξ⁻³)` which is locally uniform in `s`, this file proves</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `piv_lax_xi`, `piv_lax_s`: `∂_ξ Ψ = A Ψ` and `∂_s Ψ = B Ψ` with</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  `A = -iξ σ₃ + A₀ + A₋₁ / ξ`, `B = -iξ σ₃ + B₀`, explicit in terms of `Ψ₁` and `Ψ₂`;</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `piv_integral`, `piv_integral'`: `z² + u v = ν²` and `b c = 2i (z + κ)`;</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `hasDerivAt_pivb`, …: the five equations `b' = 2i (s b - u)`, `c' = -2i (s c - v)`,</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  `z' = b v - c u`, `u' = -2 b z`, `v' = 2 c z`;</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `piv_p_eq`: `p₁₁ = -2i (q₁₂ p₂₁ + p₁₂ q₂₁ + s p₁₂ p₂₁)`, from one more term of the expansion.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">variable</span> {q : PIVParam} {s : ℂ} {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### The functions of `s` -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- `b = (A₀)₁₂ = 2i p₁₂`. -/</span></span>
+<span class="ln" id="L33"><a id="pivb"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivb (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ := 2 * I * C 1 s 0 1</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a><span class="lc">/-- `c = (A₀)₂₁ = -2i p₂₁`. -/</span></span>
+<span class="ln" id="L36"><a id="pivc"></a><a class="no" href="#L36">36</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivc (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ := -2 * I * C 1 s 1 0</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- `z = (A₋₁)₁₁ = -κ - 2i p₁₂ p₂₁`. -/</span></span>
+<span class="ln" id="L39"><a id="pivz"></a><a class="no" href="#L39">39</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivz (κ : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ :=</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  -κ - 2 * I * C 1 s 0 1 * C 1 s 1 0</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a><span class="lc">/-- `u = (A₋₁)₁₂ = 2i (s p₁₂ + q₁₂ + p₁₁ p₁₂)`. -/</span></span>
+<span class="ln" id="L43"><a id="pivu"></a><a class="no" href="#L43">43</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivu (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ :=</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  2 * I * (s * C 1 s 0 1 + C 2 s 0 1 + C 1 s 0 0 * C 1 s 0 1)</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a><span class="lc">/-- `v = (A₋₁)₂₁ = -2i (s p₂₁ + q₂₁ - p₁₁ p₂₁)`. -/</span></span>
+<span class="ln" id="L47"><a id="pivv"></a><a class="no" href="#L47">47</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivv (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ :=</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  -2 * I * (s * C 1 s 1 0 + C 2 s 1 0 - C 1 s 0 0 * C 1 s 1 0)</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lc">/-- The leading coefficient `-i σ₃` of `A` and `B`. -/</span></span>
+<span class="ln" id="L51"><a id="pivLead"></a><a class="no" href="#L51">51</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivLead : Matrix (Fin 2) (Fin 2) ℂ := !![-I, 0; 0, I]</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a><span class="lc">/-- The constant term of `B`. -/</span></span>
+<span class="ln" id="L54"><a id="pivB₀"></a><a class="no" href="#L54">54</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivB₀ (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    Matrix (Fin 2) (Fin 2) ℂ := !![0, pivb C s; pivc C s, 0]</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a><span class="lc">/-- The constant term of `A`. -/</span></span>
+<span class="ln" id="L58"><a id="pivA₀"></a><a class="no" href="#L58">58</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivA₀ (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    Matrix (Fin 2) (Fin 2) ℂ := !![-I * s, pivb C s; pivc C s, I * s]</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a><span class="lc">/-- The residue `A₋₁` of `A` at the origin. -/</span></span>
+<span class="ln" id="L62"><a id="pivRes"></a><a class="no" href="#L62">62</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivRes (κ : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    Matrix (Fin 2) (Fin 2) ℂ := !![pivz κ C s, pivu C s; pivv C s, -pivz κ C s]</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a><span class="lc">/-- The matrix `A` of `∂_ξ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L66"><a id="pivA"></a><a class="no" href="#L66">66</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivA (κ : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ξ : ℂ) :</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    Matrix (Fin 2) (Fin 2) ℂ := ξ • pivLead + pivA₀ C s + ξ⁻¹ • pivRes κ C s</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a><span class="lc">/-- The matrix `B` of `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L70"><a id="pivB"></a><a class="no" href="#L70">70</a><span class="lk">noncomputable</span> <span class="lk">def</span> pivB (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ξ : ℂ) :</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    Matrix (Fin 2) (Fin 2) ℂ := ξ • pivLead + pivB₀ C s</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a><span class="lc">/-- A family of solutions, with an expansion with `N + 3` terms. The chapter has `N = 0`. -/</span></span>
+<span class="ln" id="L74"><a id="IsPIVFamily"></a><a class="no" href="#L74">74</a><span class="lk">structure</span> IsPIVFamily (q : PIVParam) (U : Set ℂ) (N : ℕ) (Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  isOpen : IsOpen U</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  isData : q.IsData</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lc">/-- In the resonant case, `ν = 0` or `re ν ≥ 1/2`. -/</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  pole : q.c₀ = 0 ∨ q.ν = 0 ∨ 1 ≤ 2 * q.ν.re</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  family : IsSolutionFamily (pivRHP q) (pivJumpData q) U (N + 3) Ψ C</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a><span class="lk">namespace</span> IsPIVFamily</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a></span>
+<span class="ln" id="L84"><a id="isLaxProblem"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> isLaxProblem (h : IsPIVFamily q U N Ψ C) :</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    IsLaxProblem (pivRHP q) (pivJumpData q) q.jump U (pivQ q.κ) <span class="lk">fun</span> _ ↦ pivQs :=</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  piv_isLaxProblem h.isData.det h.isOpen</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a id="coeff_zero"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> coeff_zero (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) : C 0 s = 1 :=</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  h.family.coeff_zero h.isLaxProblem hs</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a id="coeff_trace"></a><a class="no" href="#L91">91</a><span class="lk">theorem</span> coeff_trace (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) : C 1 s 1 1 = -C 1 s 0 0 :=</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  h.family.coeff_trace (N := N + 1) h.isLaxProblem hs</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a><span class="lk">end</span> IsPIVFamily</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a><span class="lc">/-- `q₁₁ + q₂₂ = p₁₁² + p₁₂ p₂₁`. -/</span></span>
+<span class="ln" id="L97"><a id="piv_trace_two"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> piv_trace_two (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    C 2 s 0 0 + C 2 s 1 1 = C 1 s 0 0 ^ 2 + C 1 s 0 1 * C 1 s 1 0 := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> h1 := h.family.coeff_det h.isLaxProblem hs 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> e : mulCoeff (<span class="lk">fun</span> k ↦ C k s) (<span class="lk">fun</span> k ↦ (C k s).adjugate) 2 = C 0 s * (C 2 s).adjugate +</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      (C 1 s * (C 1 s).adjugate + C 2 s * (C 0 s).adjugate) := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">simp</span> [mulCoeff, Finset.Nat.antidiagonal_succ]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">rw</span> [e, h.coeff_zero hs, Matrix.adjugate_one, Matrix.one_mul, Matrix.mul_one,</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    Matrix.mul_adjugate, Matrix.det_fin_two, h.coeff_trace hs, Matrix.adjugate_fin_two] at h1</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">have</span> h2 := congrFun (congrFun h1 0) 0</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">simp</span> at h2</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  linear_combination h2</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a><span class="lc">/-! ### The Lax pair -/</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a id="pivQ_expansion"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> pivQ_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) (κ s : ℂ) :</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    HasExpansion l N (coeff₃ pivLead (s • pivLead) !![-κ, 0; 0, κ])</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>      <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • pivQ κ s z := <span class="lk">by</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">refine</span> .of_laurent hl N (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  ext i j</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pivQ, pivLead] &lt;;&gt; ring</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a id="pivQs_expansion"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> pivQs_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) :</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    HasExpansion l N (coeff₃ pivLead 0 0) <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • pivQs z := <span class="lk">by</span></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">refine</span> .of_laurent hl N (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  ext i j</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pivQs, pivLead] &lt;;&gt; ring</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a id="piv_commutator"></a><a class="no" href="#L124">124</a><span class="lk">private</span> <span class="lk">theorem</span> piv_commutator (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    C 1 s * pivLead - pivLead * C 1 s = pivB₀ C s := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  ext i j</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">simp</span> [pivLead, pivB₀, pivb, pivc, Matrix.mul_apply, Matrix.vecMul, dotProduct] &lt;;&gt; ring</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a></span>
+<span class="ln" id="L130"><a id="pivA₀_eq"></a><a class="no" href="#L130">130</a><span class="lk">private</span> <span class="lk">theorem</span> pivA₀_eq (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    pivA₀ C s = s • pivLead + pivB₀ C s := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  ext i j</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pivLead, pivB₀, pivA₀] &lt;;&gt; ring</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a><span class="lc">/-- The residue as the coefficient of `1 / ξ`. -/</span></span>
+<span class="ln" id="L136"><a id="pivRes_eq"></a><a class="no" href="#L136">136</a><span class="lk">private</span> <span class="lk">theorem</span> pivRes_eq (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) : pivRes q.κ C s =</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    !![-q.κ, 0; 0, q.κ] + (C 1 s * (s • pivLead) + C 2 s * pivLead) -</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      (pivLead * C 2 s + pivA₀ C s * C 1 s) := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> h1 := h.coeff_trace hs</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  ext i j</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">simp</span> [pivLead, pivRes, pivA₀, pivb, pivc, pivz, pivu, pivv, Matrix.mul_apply, Matrix.vecMul,</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      dotProduct, h1] &lt;;&gt; ring</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a></span>
+<span class="ln" id="L145"><a id="piv_lax_aux"></a><a class="no" href="#L145">145</a><span class="lk">private</span> <span class="lk">theorem</span> piv_lax_aux (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    (pivRes q.κ C s).det = -q.ν ^ 2 ∧</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    ∀ ξ ∈ (pivJumpData q).contourᶜ, HasDerivAt (Ψ s) (pivA q.κ C s ξ * Ψ s ξ) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> hθ := millerAngle_isSectorAngles</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> hpl := (pivJumpData q).isPiecewiseLinear (hR.disjoint hs)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> hb : (pivJumpData q).basePoints = {0} := basePoints_of_angles (pivRay q)</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h0Γ : (0 : ℂ) ∈ (pivJumpData q).contour := hpl.subset (<span class="lk">by</span> <span class="lk">rw</span> [hb]; rfl)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">obtain</span> ⟨X, hX1, hX2, hX⟩ := exists_logResidue hθ (pivRay q) (det_pivConn h.isData.det) h.pole</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (h.family.isSolution s hs).localBehavior (h.family.det_eq_one hR hs)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">have</span> h0 := h.coeff_zero hs</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> hP : ∀ N, HasExpansion (cobounded ℂ ⊓ 𝓟 (pivJumpData q).contourᶜ) N</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      (coeff₃ pivLead (pivA₀ C s) X)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • (z • pivLead + pivA₀ C s + z⁻¹ • X) := <span class="lk">fun</span> N ↦</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    .of_laurent inf_le_left N (.of_forall <span class="lk">fun</span> z ↦ rfl)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">have</span> hlax : ∀ ξ ∈ (pivJumpData q).contourᶜ,</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      HasDerivAt (Ψ s) ((ξ • pivLead + pivA₀ C s + ξ⁻¹ • X) * Ψ s ξ) ξ := <span class="lk">by</span></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">refine</span> h.family.lax_z (d := 1) hR hs (P := <span class="lk">fun</span> ξ ↦ ξ • pivLead + pivA₀ C s + ξ⁻¹ • X) ?_ ?_</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>      (hP _) (pivQ_expansion inf_le_left _ q.κ s) (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    · <span class="lk">rw</span> [hb]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>      intro ξ hξ</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      <span class="lk">have</span> : DifferentiableAt ℂ (<span class="lk">fun</span> ξ : ℂ ↦ ξ⁻¹) ξ := differentiableAt_inv hξ</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      <span class="lk">exact</span> ((((differentiableAt_id.smul_const _).add_const _).add</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>        (this.smul_const X))).differentiableWithinAt</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    · intro w hw</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      <span class="lk">obtain</span> rfl : w = 0 := <span class="lk">by</span> rwa [hb] at hw</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      <span class="lk">have</span> : (𝓝[(pivJumpData q).contourᶜ] (0 : ℂ)).NeBot :=</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>        mem_closure_iff_nhdsWithin_neBot.1 (hpl.dense_compl 0)</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>      <span class="lk">have</span> h2 : ContinuousAt (<span class="lk">fun</span> ξ : ℂ ↦ ξ • pivLead + pivA₀ C s) 0 := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      <span class="lk">refine</span> .of_isBigO_one h0Γ ((hX.sub</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>        ((h2.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ)).congr_left <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      abel</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    · intro k hk</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>      <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      | 0 =&gt; <span class="lk">rw</span> [defectCoeff_zero, h0]; <span class="lk">simp</span> [coeff₃]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      | 1 =&gt;</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>        <span class="lk">rw</span> [defectCoeff_one, h0]</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>        <span class="lk">simp</span> only [coeff₃, derivCoeff, Matrix.one_mul, Matrix.mul_one, pivA₀_eq, ← piv_commutator]</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        abel</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">have</span> hres : X = pivRes q.κ C s := <span class="lk">by</span></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">have</span> h2 := h.family.coeff_z (d := 1) hR hs (hP _) (pivQ_expansion inf_le_left _ q.κ s) hlax 2</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">rw</span> [defectCoeff_two, h0] at h2</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">simp</span> only [coeff₃, derivCoeff, Matrix.one_mul, Matrix.mul_one, CharP.cast_eq_zero, neg_zero,</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      zero_smul, zero_add] at h2</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">rw</span> [pivRes_eq h hs, ← sub_eq_zero, ← neg_eq_zero, ← h2]</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    abel</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">rw</span> [← hres]</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">refine</span> ⟨hX2, <span class="lk">fun</span> ξ hξ ↦ ?_⟩</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">rw</span> [pivA, ← hres]</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">exact</span> hlax ξ hξ</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a><span class="lc">/-- **The Lax equation in `ξ`**: `∂_ξ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L198"><a id="piv_lax_xi"></a><a class="no" href="#L198">198</a><span class="lk">theorem</span> piv_lax_xi (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    ∀ ξ ∈ (pivJumpData q).contourᶜ, HasDerivAt (Ψ s) (pivA q.κ C s ξ * Ψ s ξ) ξ :=</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  (piv_lax_aux h hs).2</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a></span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a><span class="lc">/-- **The Lax equation in `s`**: `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L203"><a id="piv_lax_s"></a><a class="no" href="#L203">203</a><span class="lk">theorem</span> piv_lax_s (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    ∀ ξ ∈ (pivJumpData q).contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s ξ) (pivB C s ξ * Ψ s ξ) s := <span class="lk">by</span></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  <span class="lk">have</span> h0 := h.coeff_zero hs</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">refine</span> h.family.lax_s (d := 1) (p := coeff₃ pivLead (pivB₀ C s) 0) hR (<span class="lk">fun</span> _ _ ↦ rfl) hs</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    (P := pivB C s) ?_</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    (.of_laurent inf_le_left _ (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [pivB, smul_zero, add_zero]))</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    (pivQs_expansion inf_le_left _) (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  · unfold pivB; fun_prop</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  · intro k hk</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    | 0 =&gt; <span class="lk">rw</span> [defectCoeff_zero, h0]; <span class="lk">simp</span> [coeff₃]</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    | 1 =&gt;</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>      <span class="lk">rw</span> [defectCoeff_one, h0, h.family.deriv_coeff_zero hR hs]</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      <span class="lk">simp</span> only [coeff₃, Matrix.one_mul, Matrix.mul_one, ← piv_commutator]</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      abel</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-! ### The two integrals -/</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a></span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a><span class="lc">/-- `z² + u v = ν²`, that is `det A₋₁ = -ν²`. -/</span></span>
+<span class="ln" id="L223"><a id="piv_integral"></a><a class="no" href="#L223">223</a><span class="lk">theorem</span> piv_integral (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    pivz q.κ C s ^ 2 + pivu C s * pivv C s = q.ν ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> h1 := (piv_lax_aux h hs).1</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">rw</span> [pivRes, Matrix.det_fin_two_of] at h1</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  linear_combination -h1</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a><span class="lc">/-- `b c = 2i (z + κ)`. -/</span></span>
+<span class="ln" id="L230"><a id="piv_integral&#x27;"></a><a class="no" href="#L230">230</a><span class="lk">theorem</span> piv_integral' (κ : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    pivb C s * pivc C s = 2 * I * (pivz κ C s + κ) := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">rw</span> [pivb, pivc, pivz]; ring</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a><span class="lc">/-! ### The equations in `s` -/</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a><span class="lc">/-- `Ψ₁' = i [Ψ₂, σ₃]`-type equation: `Ψ₁' = L Ψ₂ - Ψ₂ L + B₀ Ψ₁` with `L = -i σ₃`. -/</span></span>
+<span class="ln" id="L237"><a id="hasDerivAt_pivPsiOne"></a><a class="no" href="#L237">237</a><span class="lk">theorem</span> hasDerivAt_pivPsiOne (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    HasDerivAt (C 1) (pivLead * C 2 s - C 2 s * pivLead + pivB₀ C s * C 1 s) s := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> h2 := h.family.coeff_s (d := 1) (P := pivB C s) (p := coeff₃ pivLead (pivB₀ C s) 0) hR hs</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    (.of_laurent inf_le_left _ (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [pivB, smul_zero, add_zero]))</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    (pivQs_expansion inf_le_left _) (piv_lax_s h hs) 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">rw</span> [defectCoeff_two, h.coeff_zero hs] at h2</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">simp</span> only [coeff₃, Matrix.mul_zero, Matrix.zero_mul, add_zero, zero_add] at h2</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">refine</span> (h.family.differentiableAt_coeff hR hs (k := 1) (<span class="lk">by</span> omega)).hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">rw</span> [← sub_eq_zero, ← h2]</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  abel</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a></span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a><span class="lc">/-- `p₁₁' = 2i p₁₂ p₂₁`. -/</span></span>
+<span class="ln" id="L250"><a id="hasDerivAt_pivp"></a><a class="no" href="#L250">250</a><span class="lk">theorem</span> hasDerivAt_pivp (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    HasDerivAt (<span class="lk">fun</span> s ↦ C 1 s 0 0) (2 * I * C 1 s 0 1 * C 1 s 1 0) s := <span class="lk">by</span></span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">refine</span> (hasDerivAt_entry (hasDerivAt_pivPsiOne h hs) 0 0).congr_deriv ?_</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">simp</span> [pivLead, pivB₀, pivb, Matrix.mul_apply, Matrix.vecMul, dotProduct]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a><span class="lc">/-- `b' = 2i (s b - u)`. -/</span></span>
+<span class="ln" id="L257"><a id="hasDerivAt_pivb"></a><a class="no" href="#L257">257</a><span class="lk">theorem</span> hasDerivAt_pivb (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    HasDerivAt (pivb C) (2 * I * (s * pivb C s - pivu C s)) s := <span class="lk">by</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">refine</span> ((hasDerivAt_entry (hasDerivAt_pivPsiOne h hs) 0 1).const_mul (2 * I)).congr_deriv ?_</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">simp</span> [pivLead, pivB₀, pivb, pivu, Matrix.mul_apply, Matrix.vecMul, dotProduct, h.coeff_trace hs]</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  ring</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a><span class="lc">/-- `c' = -2i (s c - v)`. -/</span></span>
+<span class="ln" id="L264"><a id="hasDerivAt_pivc"></a><a class="no" href="#L264">264</a><span class="lk">theorem</span> hasDerivAt_pivc (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    HasDerivAt (pivc C) (-2 * I * (s * pivc C s - pivv C s)) s := <span class="lk">by</span></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">refine</span> ((hasDerivAt_entry (hasDerivAt_pivPsiOne h hs) 1 0).const_mul (-2 * I)).congr_deriv ?_</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">simp</span> [pivLead, pivB₀, pivc, pivv, Matrix.mul_apply, Matrix.vecMul, dotProduct]</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  ring</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a><span class="lc">/-- `A₋₁' = B₀ A₋₁ - A₋₁ B₀`. -/</span></span>
+<span class="ln" id="L271"><a id="hasDerivAt_pivRes"></a><a class="no" href="#L271">271</a><span class="lk">theorem</span> hasDerivAt_pivRes (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    HasDerivAt (pivRes q.κ C) (pivB₀ C s * pivRes q.κ C s - pivRes q.κ C s * pivB₀ C s) s :=</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  (h.family.compatibility_pole h.isLaxProblem hs (<span class="lk">fun</span> _ hs ↦ piv_lax_xi h hs) (piv_lax_s h hs)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    (<span class="lk">by</span> <span class="lk">rw</span> [pivA₀_eq]; <span class="lk">simp</span> only [Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul, Matrix.smul_mul]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>        abel)).2</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a><span class="lc">/-- `z' = b v - c u`. -/</span></span>
+<span class="ln" id="L278"><a id="hasDerivAt_pivz"></a><a class="no" href="#L278">278</a><span class="lk">theorem</span> hasDerivAt_pivz (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    HasDerivAt (pivz q.κ C) (pivb C s * pivv C s - pivc C s * pivu C s) s := <span class="lk">by</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">refine</span> (hasDerivAt_entry (hasDerivAt_pivRes h hs) 0 0).congr_deriv ?_</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">simp</span> [pivB₀, pivRes]; ring</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a><span class="lc">/-- `u' = -2 b z`. -/</span></span>
+<span class="ln" id="L284"><a id="hasDerivAt_pivu"></a><a class="no" href="#L284">284</a><span class="lk">theorem</span> hasDerivAt_pivu (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    HasDerivAt (pivu C) (-2 * pivb C s * pivz q.κ C s) s := <span class="lk">by</span></span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">refine</span> (hasDerivAt_entry (hasDerivAt_pivRes h hs) 0 1).congr_deriv ?_</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">simp</span> [pivB₀, pivRes]; ring</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a><span class="lc">/-- `v' = 2 c z`. -/</span></span>
+<span class="ln" id="L290"><a id="hasDerivAt_pivv"></a><a class="no" href="#L290">290</a><span class="lk">theorem</span> hasDerivAt_pivv (h : IsPIVFamily q U N Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    HasDerivAt (pivv C) (2 * pivc C s * pivz q.κ C s) s := <span class="lk">by</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">refine</span> (hasDerivAt_entry (hasDerivAt_pivRes h hs) 1 0).congr_deriv ?_</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">simp</span> [pivB₀, pivRes]; ring</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a><span class="lc">/-- `p₁₁ = -2i (q₁₂ p₂₁ + p₁₂ q₂₁ + s p₁₂ p₂₁)`, if the expansion has one more term. -/</span></span>
+<span class="ln" id="L296"><a id="piv_p_eq"></a><a class="no" href="#L296">296</a><span class="lk">theorem</span> piv_p_eq (h : IsPIVFamily q U (N + 1) Ψ C) (hs : s ∈ U) :</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    C 1 s 0 0 = -2 * I * (C 2 s 0 1 * C 1 s 1 0 + C 1 s 0 1 * C 2 s 1 0 +</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      s * C 1 s 0 1 * C 1 s 1 0) := <span class="lk">by</span></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> h2 := h.family.coeff_z (d := 1) (P := pivA q.κ C s)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    (p := coeff₃ pivLead (pivA₀ C s) (pivRes q.κ C s)) hR hs</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    (.of_laurent inf_le_left _ (.of_forall <span class="lk">fun</span> z ↦ rfl)) (pivQ_expansion inf_le_left _ q.κ s)</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    (piv_lax_xi h hs) 3 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">have</span> e : ∀ {p r c c' : ℕ → Matrix (Fin 2) (Fin 2) ℂ}, defectCoeff 1 p r c c' 3 =</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>      c' 2 + (c 0 * r 3 + (c 1 * r 2 + (c 2 * r 1 + c 3 * r 0))) -</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>        (p 0 * c 3 + (p 1 * c 2 + (p 2 * c 1 + p 3 * c 0))) := <span class="lk">by</span></span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    intro p r c c'</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    <span class="lk">simp</span> [defectCoeff, mulCoeff, shiftCoeff, Finset.Nat.antidiagonal_succ]</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">rw</span> [e, h.coeff_zero hs] at h2</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> h3 := congrFun (congrFun h2 0) 0</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">simp</span> [coeff₃, derivCoeff, pivLead, pivA₀, pivRes, pivb, pivz, pivu, Matrix.mul_apply,</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    Matrix.vecMul, dotProduct] at h3</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  linear_combination -h3</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

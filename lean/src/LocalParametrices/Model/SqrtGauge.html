@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/SqrtGauge.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/SqrtGauge.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/SqrtGauge.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.Airy</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.LaxFamily</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.ExpGauge</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The right factor `ζ ^ (-σ₃/4) M exp (-θ σ₃)`</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">Model problems at a soft edge are normalized at infinity by `airyLeft ζ * exp (-θ σ₃)`, where</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`θ = ζ ^ (1/2) p(s, ζ)` with an entire function `p`. The Painlevé I problem has `p = 4/5 ζ² + s`,</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">and the next member of its hierarchy has `p = ζ³/105 - t ζ/3 + s`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `hasDerivAt_sqrtGauge`, `hasDerivAt_sqrtGauge_param`: the linear equations of this factor.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `sqrtG_rotate`: its jump on the negative axis is `[[0, -1], [1, 0]]`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `isLaxProblem_sqrtGauge`: the conditions for the Lax pair, for problems whose jumps on the other</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  rays are damped by `exp (-θ σ₃)`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">variable</span> {p pz ps : ℂ → ℂ → ℂ} {s : ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- The phase `ζ ^ (1/2) p(s, ζ)`. -/</span></span>
+<span class="ln" id="L30"><a id="sqrtPhase"></a><a class="no" href="#L30">30</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtPhase (p : ℂ → ℂ → ℂ) (s ζ : ℂ) : ℂ := ζ ^ (1 / 2 : ℂ) * p s ζ</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- The right factor `ζ ^ (-σ₃/4) M exp (-θ σ₃)`. -/</span></span>
+<span class="ln" id="L33"><a id="sqrtGauge"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtGauge (p : ℂ → ℂ → ℂ) (s ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  airyLeft ζ * !![exp (-sqrtPhase p s ζ), 0; 0, exp (sqrtPhase p s ζ)]</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="sqrtGauge_diag"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> sqrtGauge_diag (p : ℂ → ℂ → ℂ) (s ζ : ℂ) : sqrtGauge p s ζ = airyLeft ζ *</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    Matrix.diagonal <span class="lk">fun</span> i ↦ exp ((![-sqrtPhase p s ζ, sqrtPhase p s ζ] : Fin 2 → ℂ) i) := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">rw</span> [sqrtGauge]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  congr 1</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  ext i j</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="det_sqrtGauge"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> det_sqrtGauge {ζ : ℂ} (h : ζ ≠ 0) : (sqrtGauge p s ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">rw</span> [sqrtGauge, Matrix.det_mul, det_airyLeft h, Matrix.det_fin_two_of, ← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a><span class="lc">/-- The right factor in terms of `x = ζ ^ (1/4)`. -/</span></span>
+<span class="ln" id="L47"><a id="sqrtG"></a><a class="no" href="#L47">47</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtG (p : ℂ → ℂ → ℂ) (s x : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  !![(Real.sqrt 2 : ℂ)⁻¹ * x⁻¹ * exp (-(x ^ 2 * p s (x ^ 4))),</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    (Real.sqrt 2 : ℂ)⁻¹ * (I * x⁻¹) * exp (x ^ 2 * p s (x ^ 4));</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    (Real.sqrt 2 : ℂ)⁻¹ * (I * x) * exp (-(x ^ 2 * p s (x ^ 4))),</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    (Real.sqrt 2 : ℂ)⁻¹ * x * exp (x ^ 2 * p s (x ^ 4))]</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a></span>
+<span class="ln" id="L53"><a id="sqrtPhase_eq"></a><a class="no" href="#L53">53</a><span class="lk">theorem</span> sqrtPhase_eq (p : ℂ → ℂ → ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    sqrtPhase p s ζ = (ζ ^ (1 / 4 : ℂ)) ^ 2 * p s ((ζ ^ (1 / 4 : ℂ)) ^ 4) := <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  <span class="lk">rw</span> [sqrtPhase, quarter_pow_four, ← cpow_nat_mul]</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  norm_num</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a id="sqrtGauge_eq"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> sqrtGauge_eq (p : ℂ → ℂ → ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    sqrtGauge p s ζ = sqrtG p s (ζ ^ (1 / 4 : ℂ)) := <span class="lk">by</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  <span class="lk">have</span> h : ζ ^ (-1 / 4 : ℂ) = (ζ ^ (1 / 4 : ℂ))⁻¹ := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_neg]; norm_num</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">rw</span> [sqrtGauge, sqrtPhase_eq, airyLeft_eq, h, sqrtG]</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  ext i j</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a></span>
+<span class="ln" id="L65"><a id="det_sqrtG"></a><a class="no" href="#L65">65</a><span class="lk">theorem</span> det_sqrtG {x : ℂ} (h : x ≠ 0) : (sqrtG p s x).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> e : exp (-(x ^ 2 * p s (x ^ 4))) * exp (x ^ 2 * p s (x ^ 4)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> hx : x⁻¹ * x = 1 := inv_mul_cancel₀ h</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">rw</span> [sqrtG, Matrix.det_fin_two_of]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  linear_combination ((Real.sqrt 2 : ℂ)⁻¹ * (Real.sqrt 2 : ℂ)⁻¹ * (1 - I ^ 2)) * (x⁻¹ * x) * e +</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    ((Real.sqrt 2 : ℂ)⁻¹ * (Real.sqrt 2 : ℂ)⁻¹ * (1 - I ^ 2)) * hx + (1 - I ^ 2) * sqrt_two_inv_sq</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>      - (1 / 2) * I_sq</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a><span class="lc">/-! ### The linear equations -/</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lc">/-- The matrix of `∂_ζ R = Q R`, with `a = p` and `b = ∂_ζ p`. -/</span></span>
+<span class="ln" id="L77"><a id="sqrtQ"></a><a class="no" href="#L77">77</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtQ (a b ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  !![-(1 / 4) * ζ⁻¹, I * (b + a / 2 * ζ⁻¹); -I * (ζ * b + a / 2), 1 / 4 * ζ⁻¹]</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a><span class="lc">/-- The matrix of `∂_s R = Q R`, with `a = ∂_s p`. -/</span></span>
+<span class="ln" id="L81"><a id="sqrtQs"></a><a class="no" href="#L81">81</a><span class="lk">noncomputable</span> <span class="lk">def</span> sqrtQs (a ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![0, I * a; -I * ζ * a, 0]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a id="hasDerivAt_sqrtG"></a><a class="no" href="#L83">83</a><span class="lk">theorem</span> hasDerivAt_sqrtG (hz : ∀ s z, HasDerivAt (p s) (pz s z) z) {x : ℂ} (hx : x ≠ 0) :</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    HasDerivAt (sqrtG p s)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>      ((4 * x ^ 3) • (sqrtQ (p s (x ^ 4)) (pz s (x ^ 4)) (x ^ 4) * sqrtG p s x)) x := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> x ↦ x ^ 2 * p s (x ^ 4))</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>      (2 * x * p s (x ^ 4) + 4 * x ^ 5 * pz s (x ^ 4)) x := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">have</span> h4 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ x ^ 4) (4 * x ^ 3) x := <span class="lk">by</span> <span class="lk">simpa</span> using hasDerivAt_pow 4 x</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ x ^ 2) (2 * x) x := <span class="lk">by</span> <span class="lk">simpa</span> using hasDerivAt_pow 2 x</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    <span class="lk">refine</span> (h2.mul ((hz s (x ^ 4)).comp x h4)).congr_deriv ?_</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">simp</span> only [Function.comp_apply]; ring</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> h1' : HasDerivAt (<span class="lk">fun</span> x ↦ -(x ^ 2 * p s (x ^ 4)))</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>      (-(2 * x * p s (x ^ 4) + 4 * x ^ 5 * pz s (x ^ 4))) x := h1.neg</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> h2 := hasDerivAt_inv hx</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h3 := hasDerivAt_id' x</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">refine</span> ((h2.const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1'.cexp).congr_deriv ?_</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    <span class="lk">simp</span> only [sqrtQ, sqrtG, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>      smul_eq_mul]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    field_simp</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    ring_nf</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    ring</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    <span class="lk">refine</span> (((h2.const_mul I).const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1.cexp).congr_deriv ?_</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    <span class="lk">simp</span> only [sqrtQ, sqrtG, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>      smul_eq_mul]</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    field_simp</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    ring_nf</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    <span class="lk">refine</span> (((h3.const_mul I).const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1'.cexp).congr_deriv ?_</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">simp</span> only [sqrtQ, sqrtG, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      smul_eq_mul]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    field_simp</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    ring_nf</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">refine</span> ((h3.const_mul (Real.sqrt 2 : ℂ)⁻¹).mul h1.cexp).congr_deriv ?_</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">simp</span> only [sqrtQ, sqrtG, Matrix.smul_apply, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one,</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      smul_eq_mul]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    field_simp</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    ring_nf</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    ring</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a></span>
+<span class="ln" id="L131"><a id="hasDerivAt_sqrtG_param"></a><a class="no" href="#L131">131</a><span class="lk">theorem</span> hasDerivAt_sqrtG_param (hs : ∀ s z, HasDerivAt (<span class="lk">fun</span> s ↦ p s z) (ps s z) s) {x : ℂ}</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    (hx : x ≠ 0) (s : ℂ) :</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    HasDerivAt (<span class="lk">fun</span> s ↦ sqrtG p s x) (sqrtQs (ps s (x ^ 4)) (x ^ 4) * sqrtG p s x) s := <span class="lk">by</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> s ↦ x ^ 2 * p s (x ^ 4)) (x ^ 2 * ps s (x ^ 4)) s :=</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    (hs s (x ^ 4)).const_mul (x ^ 2)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">have</span> h1' : HasDerivAt (<span class="lk">fun</span> s ↦ -(x ^ 2 * p s (x ^ 4))) (-(x ^ 2 * ps s (x ^ 4))) s := h1.neg</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  | 0, 0 =&gt;</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">refine</span> (h1'.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * x⁻¹)).congr_deriv ?_</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">simp</span> only [sqrtQs, sqrtG, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    field_simp</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    ring_nf</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    ring</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">refine</span> (h1.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * (I * x⁻¹))).congr_deriv ?_</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">simp</span> only [sqrtQs, sqrtG, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    field_simp</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    ring_nf</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  | 1, 0 =&gt;</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">refine</span> (h1'.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * (I * x))).congr_deriv ?_</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">simp</span> only [sqrtQs, sqrtG, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    field_simp</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    ring_nf</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  | 1, 1 =&gt;</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">refine</span> (h1.cexp.const_mul ((Real.sqrt 2 : ℂ)⁻¹ * x)).congr_deriv ?_</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    <span class="lk">simp</span> only [sqrtQs, sqrtG, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    field_simp</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    ring_nf</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    ring</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a></span>
+<span class="ln" id="L168"><a id="hasDerivAt_sqrtGauge"></a><a class="no" href="#L168">168</a><span class="lk">theorem</span> hasDerivAt_sqrtGauge (hz : ∀ s z, HasDerivAt (p s) (pz s z) z) {ζ : ℂ}</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    (h : ζ ∈ slitPlane) :</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    HasDerivAt (sqrtGauge p s) (sqrtQ (p s ζ) (pz s ζ) ζ * sqrtGauge p s ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> h0 := slitPlane_ne_zero h</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> hx := quarter_ne_zero h0</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> h4 := quarter_pow_four ζ</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ζ : ℂ ↦ ζ ^ (1 / 4 : ℂ)) (ζ ^ (1 / 4 : ℂ) / (4 * ζ)) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    <span class="lk">refine</span> ((hasDerivAt_id ζ).cpow_const h).congr_deriv ?_</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [id, cpow_sub _ _ h0, cpow_one, mul_one]; field_simp</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  <span class="lk">have</span> h2 := (hasDerivAt_sqrtG (s := s) hz hx).scomp ζ h1</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">rw</span> [funext (sqrtGauge_eq p s)]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">refine</span> h2.congr_deriv ?_</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">rw</span> [h4, smul_smul]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> : ζ ^ (1 / 4 : ℂ) / (4 * ζ) * (4 * (ζ ^ (1 / 4 : ℂ)) ^ 3) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">rw</span> [div_mul_eq_mul_div, div_eq_one_iff_eq (<span class="lk">by</span> <span class="lk">simpa</span> using h0)]</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    linear_combination 4 * h4</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">rw</span> [this, one_smul]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a></span>
+<span class="ln" id="L186"><a id="hasDerivAt_sqrtGauge_param"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> hasDerivAt_sqrtGauge_param (hs : ∀ s z, HasDerivAt (<span class="lk">fun</span> s ↦ p s z) (ps s z) s) {ζ : ℂ}</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    (h : ζ ≠ 0) (s : ℂ) :</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    HasDerivAt (<span class="lk">fun</span> s ↦ sqrtGauge p s ζ) (sqrtQs (ps s ζ) ζ * sqrtGauge p s ζ) s := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">simp</span> only [sqrtGauge_eq]</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> := hasDerivAt_sqrtG_param hs (quarter_ne_zero h) s</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  rwa [quarter_pow_four] at this</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a><span class="lc">/-- Rotation of `x` by a quarter turn is multiplication by the jump on the negative axis. -/</span></span>
+<span class="ln" id="L194"><a id="sqrtG_rotate"></a><a class="no" href="#L194">194</a><span class="lk">theorem</span> sqrtG_rotate (p : ℂ → ℂ → ℂ) (s x : ℂ) :</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    sqrtG p s (-I * x) = sqrtG p s x * !![0, -1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">have</span> h2 : (-I * x) ^ 2 = -x ^ 2 := <span class="lk">by</span> linear_combination x ^ 2 * I_sq</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> h4 : (-I * x) ^ 4 = x ^ 4 := <span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">rw</span> [<span class="lk">show</span> (-I * x) ^ 4 = ((-I * x) ^ 2) ^ 2 <span class="lk">by</span> ring, h2]; ring</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> h1 : (-I * x)⁻¹ = I * x⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">rw</span> [mul_inv, inv_neg, inv_I, neg_neg]</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  <span class="lk">rw</span> [sqrtG, sqrtG, h4, h2, h1, neg_mul, neg_neg]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">set</span> e₁ := exp (x ^ 2 * p s (x ^ 4))</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">set</span> e₂ := exp (-(x ^ 2 * p s (x ^ 4)))</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">rw</span> [← Matrix.ext_iff]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">refine</span> ⟨⟨<span class="lk">by</span> ring, ?_⟩, ?_, <span class="lk">by</span> ring⟩</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  · linear_combination ((Real.sqrt 2 : ℂ)⁻¹ * x⁻¹ * e₂) * I_sq</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  · linear_combination (-(Real.sqrt 2 : ℂ)⁻¹ * x * e₁) * I_sq</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a><span class="lc">/-! ### The conditions on the rays -/</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a><span class="lc">/-- A ray other than the negative axis, on which the jump is damped. -/</span></span>
+<span class="ln" id="L214"><a id="rayGauge_sqrtGauge"></a><a class="no" href="#L214">214</a><span class="lk">theorem</span> rayGauge_sqrtGauge (hz : ∀ s z, HasDerivAt (p s) (pz s z) z) {γ : Ray} (h0 : γ.base = 0)</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    (hs : γ.dir ∈ slitPlane) {J : Matrix (Fin 2) (Fin 2) ℂ} (N : ℝ)</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    (h : ∀ i j, (J - 1) i j ≠ 0 ∨ (J⁻¹ - 1) i j ≠ 0 →</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      ∀ M : ℝ, (<span class="lk">fun</span> w ↦ exp (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) *</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>        sqrtPhase p s w)) =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) γ.carrier)] <span class="lk">fun</span> w ↦ ‖w‖ ^ M) :</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    RayGauge γ (sqrtGauge p s) J 1 N (sqrtGauge p s) (sqrtGauge p s) := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> hsl := Ray.eventually_slitPlane h0 1 hs</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := isBigO_airyLeft</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    (l := cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) γ.carrier)) inf_le_left</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">have</span> e : ∀ w, ∀ i : Fin 2, (![-sqrtPhase p s w, sqrtPhase p s w] : Fin 2 → ℂ) i =</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>      (![-1, 1] : Fin 2 → ℂ) i * sqrtPhase p s w := <span class="lk">by</span></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    intro w i; fin_cases i &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">refine</span> .of_isBigO (P := airyLeft)</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    (φ := <span class="lk">fun</span> i w ↦ (![-sqrtPhase p s w, sqrtPhase p s w] : Fin 2 → ℂ) i)</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    (b := 1 / 4) N (sqrtGauge_diag p s) ?_ h1 h2 ?_</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    <span class="lk">fun</span> i j hij ↦ (h i j hij _).congr_left <span class="lk">fun</span> w ↦ <span class="lk">by</span> <span class="lk">rw</span> [e, e, ← sub_mul]</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  · filter_upwards [hsl] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">exact</span> ⟨(hasDerivAt_sqrtGauge hz hw).differentiableAt, det_sqrtGauge (slitPlane_ne_zero hw)⟩</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  · filter_upwards [hsl] <span class="lk">with</span> w hw using det_airyLeft (slitPlane_ne_zero hw)</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a><span class="lc">/-- The negative axis. -/</span></span>
+<span class="ln" id="L235"><a id="rayGauge_sqrtGauge_pi"></a><a class="no" href="#L235">235</a><span class="lk">theorem</span> rayGauge_sqrtGauge_pi (hz : ∀ s z, HasDerivAt (p s) (pz s z) z) (N : ℝ) (s : ℂ) :</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    ∃ Rr Rl, RayGauge (Ray.ofAngle π) (sqrtGauge p s) !![0, -1; 1, 0] 1 N Rr Rl := <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">have</span> hneg : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle π).carrier),</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      -w ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    filter_upwards [Ray.eventually_strip (Ray.base_ofAngle π) 1 1] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">have</span> h1 := hw.1</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">rw</span> [Ray.dir_ofAngle_pi, map_neg, map_one, mul_neg_one] at h1</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">exact</span> Or.inl (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">set</span> ε := exp ((π / 4 : ℂ) * I) <span class="lk">with</span> hε</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">have</span> hε0 : ε ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">have</span> hε2 : ε⁻¹ = -I * ε := <span class="lk">by</span></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">have</span> : ε * ε = I := <span class="lk">by</span></span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      <span class="lk">rw</span> [hε, ← exp_add, <span class="lk">show</span> (π / 4 : ℂ) * I + π / 4 * I = π / 2 * I <span class="lk">by</span> ring,</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>        exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    <span class="lk">refine</span> inv_eq_of_mul_eq_one_right ?_</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    linear_combination (-I) * this - I_sq</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> hd : ∀ {a : ℂ}, a ≠ 0 → ∀ {w : ℂ}, -w ∈ slitPlane →</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>      DifferentiableAt ℂ (<span class="lk">fun</span> w ↦ sqrtG p s (a * (-w) ^ (1 / 4 : ℂ))) w ∧</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>        (sqrtG p s (a * (-w) ^ (1 / 4 : ℂ))).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    intro a ha w hw</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    <span class="lk">have</span> h1 : a * (-w) ^ (1 / 4 : ℂ) ≠ 0 := mul_ne_zero ha (quarter_ne_zero (slitPlane_ne_zero hw))</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    <span class="lk">refine</span> ⟨?_, det_sqrtG h1⟩</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">have</span> h2 : DifferentiableAt ℂ (<span class="lk">fun</span> w : ℂ ↦ a * (-w) ^ (1 / 4 : ℂ)) w :=</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      (differentiableAt_id.neg.cpow_const hw).const_mul a</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">exact</span> DifferentiableAt.comp (g := sqrtG p s) w (hasDerivAt_sqrtG hz h1).differentiableAt h2</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> w ↦ sqrtG p s (ε * (-w) ^ (1 / 4 : ℂ)), <span class="lk">fun</span> w ↦ sqrtG p s (ε⁻¹ * (-w) ^ (1 / 4 : ℂ)),</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    .of_exact N (<span class="lk">by</span> <span class="lk">simp</span> [Matrix.det_fin_two]) ?_ ?_ ?_⟩</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  · filter_upwards [hneg] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    <span class="lk">refine</span> ⟨(hd hε0 hw).1, (hd hε0 hw).2, <span class="lk">fun</span> h ↦ ?_⟩</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    <span class="lk">rw</span> [sqrtGauge_eq, neg_cpow_of_im_pos (Ray.mem_right_pi.1 h), ← mul_assoc, hε, ← exp_add]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    <span class="lk">rw</span> [<span class="lk">show</span> (π / 4 : ℂ) * I + -(π * (1 / 4) * I) = 0 <span class="lk">by</span> ring, exp_zero, one_mul]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  · filter_upwards [hneg] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    <span class="lk">refine</span> ⟨(hd (inv_ne_zero hε0) hw).1, (hd (inv_ne_zero hε0) hw).2, <span class="lk">fun</span> h ↦ ?_⟩</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    <span class="lk">have</span> h1 : 0 &lt; (-w).im := <span class="lk">by</span> <span class="lk">rw</span> [neg_im]; <span class="lk">exact</span> neg_pos.2 (Ray.mem_left_pi.1 h)</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    <span class="lk">have</span> h2 := neg_cpow_of_im_pos h1 (1 / 4)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">rw</span> [neg_neg] at h2</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    change sqrtG p s _ = _</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    <span class="lk">rw</span> [sqrtGauge_eq, h2, hε, ← exp_neg]</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    congr 3; ring</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  · <span class="lk">refine</span> .of_forall <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    <span class="lk">rw</span> [← sqrtG_rotate, hε2, mul_assoc]</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a></span>
+<span class="ln" id="L277"><a id="continuousAt_sqrtGauge"></a><a class="no" href="#L277">277</a><span class="lk">theorem</span> continuousAt_sqrtGauge (hc : Continuous <span class="lk">fun</span> q : ℂ × ℂ ↦ p q.1 q.2) (s : ℂ) {ζ : ℂ}</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    (h : ζ ∈ slitPlane) : ContinuousAt (<span class="lk">fun</span> q : ℂ × ℂ ↦ sqrtGauge p q.1 q.2) (s, ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> q : ℂ × ℂ ↦ q.2 ^ (1 / 4 : ℂ)) (s, ζ) :=</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    ContinuousAt.comp (f := Prod.snd) (continuousAt_cpow_const h) continuousAt_snd</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> h0 : (s, ζ).2 ^ (1 / 4 : ℂ) ≠ 0 := quarter_ne_zero (slitPlane_ne_zero h)</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">have</span> h2 := hc.continuousAt (x := (s, ζ))</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">simp</span> only [sqrtGauge_eq]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">refine</span> continuousAt_pi.2 <span class="lk">fun</span> i ↦ continuousAt_pi.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [sqrtG, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one, Fin.zero_eta,</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    Fin.mk_one, quarter_pow_four] &lt;;&gt; fun_prop (disch := <span class="lk">exact</span> h0)</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a><span class="lc">/-- **The conditions for the Lax pair.** The jump on the negative axis is `[[0, -1], [1, 0]]`, and</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a><span class="lc">the jumps on the other rays are damped by `exp (-θ σ₃)`. -/</span></span>
+<span class="ln" id="L291"><a id="isLaxProblem_sqrtGauge"></a><a class="no" href="#L291">291</a><span class="lk">theorem</span> isLaxProblem_sqrtGauge {n : ℕ} {θ : Fin (n + 1) → ℝ} (hθ : IsSectorAngles θ)</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    {D : JumpData (Fin 2) (Fin (n + 1))} (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    {J : Fin (n + 1) → Matrix (Fin 2) (Fin 2) ℂ} {R : ℂ → ModelRHP (Fin 2) (Fin (n + 1))}</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    {U : Set ℂ} (hU : IsOpen U) (hRD : ∀ s, (R s).toJumpData = D)</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    (hadm : ∀ s ∈ U, (R s).Admissible)</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    (hJ : ∀ k z, D.jump k z = J k)</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    (hJ1 : ∀ k, (J k).det = 1) (hL : ∀ s z, (R s).leftFactor z = 1)</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    (hE : ∀ s z, (R s).expansion z = 1) (hR : ∀ s z, (R s).rightFactor z = sqrtGauge p s z)</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    (hz : ∀ s z, HasDerivAt (p s) (pz s z) z)</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    (hs : ∀ s z, HasDerivAt (<span class="lk">fun</span> s ↦ p s z) (ps s z) s)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    (hc : Continuous <span class="lk">fun</span> q : ℂ × ℂ ↦ p q.1 q.2) (hlast : J (Fin.last n) = !![0, -1; 1, 0])</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    (hdecay : ∀ s ∈ U, ∀ k : Fin n, ∀ i j,</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      (J k.castSucc - 1) i j ≠ 0 ∨ ((J k.castSucc)⁻¹ - 1) i j ≠ 0 →</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      ∀ M : ℝ, (<span class="lk">fun</span> w ↦ exp (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) *</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>        sqrtPhase p s w)) =O[cobounded ℂ ⊓ 𝓟 (thickening (2 * 1)</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>          (Ray.ofAngle (θ k.castSucc)).carrier)] <span class="lk">fun</span> w ↦ ‖w‖ ^ M) :</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    IsLaxProblem R D J U (<span class="lk">fun</span> s z ↦ sqrtQ (p s z) (pz s z) z) <span class="lk">fun</span> s z ↦ sqrtQs (ps s z) z := <span class="lk">by</span></span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">have</span> hR' : ∀ s, (R s).rightFactor = sqrtGauge p s := <span class="lk">fun</span> s ↦ funext (hR s)</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> hoff : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 D.contourᶜ, z ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>    filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz using hθ.mem_slitPlane hD hz</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">refine</span> ⟨hU, hRD, hadm, .of_const hJ hJ1, hL, hE, JumpData.separated_of_base_zero</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    (<span class="lk">fun</span> k ↦ <span class="lk">by</span> <span class="lk">rw</span> [hD]; rfl) (<span class="lk">by</span> <span class="lk">simpa</span> only [hD] using hθ.disjoint) 1, <span class="lk">fun</span> s hs' N k ↦ ?_, ?_, ?_,</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    ?_, ?_, <span class="lk">fun</span> s₀ _ ↦ ?_⟩</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  · <span class="lk">rw</span> [hR', hD]</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    induction k using Fin.lastCases <span class="lk">with</span></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    | last =&gt; <span class="lk">rw</span> [hθ.last, hlast]; <span class="lk">exact</span> rayGauge_sqrtGauge_pi hz N s</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    | cast k =&gt;</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>      <span class="lk">have</span> h1 : (Ray.ofAngle (θ k.castSucc)).dir ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>        <span class="lk">have</span> h2 : arg (exp (θ k.castSucc * I)) = θ k.castSucc := <span class="lk">by</span></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>          <span class="lk">rw</span> [arg_exp_mul_I, toIocMod_eq_self]</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>          <span class="lk">exact</span> ⟨(hθ.mem _).1, <span class="lk">by</span> linarith [(hθ.mem k.castSucc).2]⟩</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>        <span class="lk">rw</span> [Ray.dir_ofAngle, mem_slitPlane_iff_arg, h2]</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>        <span class="lk">exact</span> ⟨(hθ.lt_pi k).ne, exp_ne_zero _⟩</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>      <span class="lk">exact</span> ⟨_, _, rayGauge_sqrtGauge hz (Ray.base_ofAngle _) h1 N (hdecay s hs' k)⟩</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz' s _</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    <span class="lk">rw</span> [hR']; <span class="lk">exact</span> det_sqrtGauge (slitPlane_ne_zero hz')</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz' s _</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    <span class="lk">rw</span> [hR']; <span class="lk">exact</span> hasDerivAt_sqrtGauge hz hz'</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz' s _</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    <span class="lk">simp</span> only [hR]; <span class="lk">exact</span> hasDerivAt_sqrtGauge_param hs (slitPlane_ne_zero hz') s</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz' s _</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>    <span class="lk">simp</span> only [hR]; <span class="lk">exact</span> continuousAt_sqrtGauge hc s hz'</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  · <span class="lk">simp</span> only [hR]</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    <span class="lk">obtain</span> ⟨h1, h2⟩ := isBigO_airyLeft (l := cobounded ℂ ⊓ 𝓟 D.contourᶜ) inf_le_left</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    <span class="lk">refine</span> exists_ratio_bound (P := airyLeft)</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>      (φ := <span class="lk">fun</span> i s z ↦ (![-sqrtPhase p s z, sqrtPhase p s z] : Fin 2 → ℂ) i) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      (sqrtGauge_diag p) h1 h2 <span class="lk">fun</span> r ↦ ?_</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    <span class="lk">have</span> hK : IsCompact (closedBall s₀ 1 ×ˢ closedBall (0 : ℂ) r) :=</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      (isCompact_closedBall _ _).prod (isCompact_closedBall _ _)</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    <span class="lk">obtain</span> ⟨C, hC⟩ : ∃ C, ∀ q ∈ closedBall s₀ 1 ×ˢ closedBall (0 : ℂ) r,</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>        ‖p q.1 q.2 - p s₀ q.2‖ ≤ C :=</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>      hK.exists_bound_of_continuousOn</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>        (hc.sub (hc.comp (continuous_const.prodMk continuous_snd))).continuousOn</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    <span class="lk">refine</span> ⟨|r| ^ (1 / 2 : ℝ) * |C|, ?_⟩</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    filter_upwards [closedBall_mem_nhds s₀ one_pos] <span class="lk">with</span> s hs i z hz</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">have</span> h3 : ‖sqrtPhase p s z - sqrtPhase p s₀ z‖ ≤ |r| ^ (1 / 2 : ℝ) * |C| := <span class="lk">by</span></span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>      <span class="lk">have</span> e : sqrtPhase p s z - sqrtPhase p s₀ z =</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>          z ^ ((1 / 2 : ℝ) : ℂ) * (p s z - p s₀ z) := <span class="lk">by</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>        <span class="lk">rw</span> [sqrtPhase, sqrtPhase]; push_cast; ring</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>      <span class="lk">rw</span> [e, norm_mul, norm_cpow_real]</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>      gcongr</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>      · <span class="lk">exact</span> hz.trans (le_abs_self r)</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>      · <span class="lk">exact</span> (hC (s, z) ⟨hs, <span class="lk">by</span> <span class="lk">simpa</span> using hz⟩).trans (le_abs_self C)</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    fin_cases i</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    · change ‖-sqrtPhase p s z - -sqrtPhase p s₀ z‖ ≤ _</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>      <span class="lk">rw</span> [neg_sub_neg, norm_sub_rev]; <span class="lk">exact</span> h3</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    · <span class="lk">exact</span> h3</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a><span class="lc">/-! ### Upper and lower triangular jumps -/</span></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a></span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a><span class="lc">/-- The decay condition for an upper triangular jump. -/</span></span>
+<span class="ln" id="L362"><a id="damped_upper"></a><a class="no" href="#L362">362</a><span class="lk">theorem</span> damped_upper {l : Filter ℂ} {t : ℂ} (h : ∀ᶠ w <span class="lk">in</span> l, (-2 * sqrtPhase p s w).re ≤ -‖w‖)</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    (i j : Fin 2) (hij : ((!![1, t; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      ((!![1, t; 0, 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    ∀ᶠ w <span class="lk">in</span> l,</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>      (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) * sqrtPhase p s w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">rw</span> [upper_inv] at hij</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">have</span> : i = 0 ∧ j = 1 := <span class="lk">by</span> fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">obtain</span> ⟨rfl, rfl⟩ := this</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  convert h using 5</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  change (-1 : ℂ) - 1 = -2</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  norm_num</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a><span class="lc">/-- The decay condition for a lower triangular jump. -/</span></span>
+<span class="ln" id="L375"><a id="damped_lower"></a><a class="no" href="#L375">375</a><span class="lk">theorem</span> damped_lower {l : Filter ℂ} {t : ℂ} (h : ∀ᶠ w <span class="lk">in</span> l, (2 * sqrtPhase p s w).re ≤ -‖w‖)</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    (i j : Fin 2) (hij : ((!![1, 0; t, 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>      ((!![1, 0; t, 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    ∀ᶠ w <span class="lk">in</span> l,</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>      (((![-1, 1] : Fin 2 → ℂ) i - (![-1, 1] : Fin 2 → ℂ) j) * sqrtPhase p s w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  <span class="lk">rw</span> [lower_inv] at hij</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  <span class="lk">have</span> : i = 1 ∧ j = 0 := <span class="lk">by</span> fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  <span class="lk">obtain</span> ⟨rfl, rfl⟩ := this</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  convert h using 5</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  change (1 : ℂ) - -1 = 2</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  norm_num</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

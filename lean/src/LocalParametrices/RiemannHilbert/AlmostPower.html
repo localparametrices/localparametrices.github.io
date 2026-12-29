@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/AlmostPower.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/AlmostPower.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/AlmostPower.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Basic</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Powers up to logarithms</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">`IsAlmostO l s F` means that `F = O (‖z‖ ^ (s - ε))` along the filter `l`, for every `ε &gt; 0`. This</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">is a convenient way to forget powers of the logarithm. The exponents add up under multiplication.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `isAlmostO_of_isBigO`: a power times a power of the logarithm.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `IsAlmostO.det`, `IsAlmostO.adjugate`: matrices whose columns have different exponents.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">-/</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">open</span> Filter Topology Asymptotics Set</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">/-- `F = O (‖z‖ ^ (s - ε))` for every `ε &gt; 0`. -/</span></span>
+<span class="ln" id="L22"><a id="IsAlmostO"></a><a class="no" href="#L22">22</a><span class="lk">def</span> IsAlmostO (l : Filter ℂ) (s : ℝ) (F : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>  ∀ ε : ℝ, 0 &lt; ε → F =O[l] <span class="lk">fun</span> z ↦ ‖z‖ ^ (s - ε)</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a id="exists_one_add_pow_le"></a><a class="no" href="#L25">25</a><span class="lk">theorem</span> exists_one_add_pow_le {δ : ℝ} (hδ : 0 &lt; δ) (n : ℕ) :</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>    ∃ K : ℝ, 0 &lt; K ∧ ∀ u : ℝ, 0 ≤ u → (1 + u) ^ n ≤ K * Real.exp (δ * u) := <span class="lk">by</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  <span class="lk">obtain</span> ⟨m, hm⟩ := exists_nat_gt (1 / δ)</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  <span class="lk">have</span> hm0 : (0 : ℝ) &lt; m := (<span class="lk">by</span> positivity : (0 : ℝ) &lt; 1 / δ).trans hm</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  <span class="lk">have</span> h1 : 1 ≤ δ * m := <span class="lk">by</span> <span class="lk">rw</span> [div_lt_iff₀ hδ] at hm; linarith</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  <span class="lk">refine</span> ⟨Real.exp δ * (n * m + 1 : ℝ) ^ n, <span class="lk">by</span> positivity, <span class="lk">fun</span> u hu ↦ ?_⟩</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  rcases n.eq_zero_or_pos <span class="lk">with</span> rfl | hn</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  · <span class="lk">simp</span> only [pow_zero, mul_one, CharP.cast_eq_zero, zero_mul, zero_add]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    <span class="lk">rw</span> [← Real.exp_add]; <span class="lk">exact</span> Real.one_le_exp (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  · <span class="lk">have</span> hn' : (0 : ℝ) &lt; n := <span class="lk">by</span> exact_mod_cast hn</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    <span class="lk">have</span> h2 : (1 + u) ≤ (n * m + 1) * Real.exp (u / (n * m)) := <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>      <span class="lk">have</span> h3 := Real.add_one_le_exp (u / (n * m))</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>      <span class="lk">have</span> h4 : 1 + u ≤ (n * m + 1) * (u / (n * m) + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>        <span class="lk">have</span> : (n * m + 1 : ℝ) * (u / (n * m) + 1) = n * m + u + (u / (n * m) + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>          field_simp; ring</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>        <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>        <span class="lk">have</span> : 0 ≤ u / (n * m : ℝ) := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>        <span class="lk">have</span> : (0 : ℝ) ≤ n * m := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>        linarith</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>      <span class="lk">exact</span> h4.trans (<span class="lk">by</span> gcongr)</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    calc (1 + u) ^ n ≤ ((n * m + 1) * Real.exp (u / (n * m))) ^ n := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      _ = (n * m + 1 : ℝ) ^ n * Real.exp (u / m) := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>        <span class="lk">rw</span> [mul_pow, ← Real.exp_natCast_mul]; congr 2; field_simp</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>      _ ≤ (n * m + 1 : ℝ) ^ n * (Real.exp δ * Real.exp (δ * u)) := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>        gcongr</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>        <span class="lk">rw</span> [← Real.exp_add]</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>        <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>        <span class="lk">rw</span> [div_le_iff₀ hm0]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>        nlinarith [mul_le_mul_of_nonneg_left h1 hu, mul_pos hδ hm0]</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a><span class="lk">variable</span> {l : Filter ℂ} {s t : ℝ} {F G : ℂ → ℂ}</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a id="eventually_norm_pos"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> eventually_norm_pos (hl : l ≤ 𝓝[≠] 0) : ∀ᶠ z <span class="lk">in</span> l, 0 &lt; ‖z‖ :=</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  hl (<span class="lk">by</span> filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using norm_pos_iff.2 hz)</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a id="eventually_norm_le_one"></a><a class="no" href="#L61">61</a><span class="lk">theorem</span> eventually_norm_le_one (hl : l ≤ 𝓝[≠] 0) : ∀ᶠ z <span class="lk">in</span> l, ‖z‖ ≤ 1 :=</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  hl (nhdsWithin_le_nhds (<span class="lk">by</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    filter_upwards [Metric.closedBall_mem_nhds (0 : ℂ) one_pos] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">simpa</span> using hz))</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- A power of the logarithm is smaller than every power. -/</span></span>
+<span class="ln" id="L67"><a id="isAlmostO_of_isBigO"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> isAlmostO_of_isBigO (hl : l ≤ 𝓝[≠] 0) {n : ℕ}</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    (h : F =O[l] <span class="lk">fun</span> z ↦ ‖z‖ ^ s * (1 + |Real.log ‖z‖|) ^ n) : IsAlmostO l s F := <span class="lk">by</span></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  intro ε hε</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">obtain</span> ⟨K, hK, h1⟩ := exists_one_add_pow_le hε n</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">refine</span> h.trans (.of_bound K ?_)</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  filter_upwards [eventually_norm_pos hl, eventually_norm_le_one hl] <span class="lk">with</span> z hz hz1</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">have</span> h2 : Real.exp (ε * |Real.log ‖z‖|) = ‖z‖ ^ (-ε) := <span class="lk">by</span></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    <span class="lk">rw</span> [abs_of_nonpos (Real.log_nonpos hz.le hz1), Real.rpow_def_of_pos hz]</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    congr 1; ring</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity), Real.norm_of_nonneg (<span class="lk">by</span> positivity), sub_eq_add_neg,</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    Real.rpow_add hz, ← h2]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  calc _ ≤ ‖z‖ ^ s * (K * Real.exp (ε * |Real.log ‖z‖|)) := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>        gcongr; <span class="lk">exact</span> h1 _ (abs_nonneg _)</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a><span class="lk">namespace</span> IsAlmostO</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a></span>
+<span class="ln" id="L84"><a id="mono"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> mono (hl : l ≤ 𝓝[≠] 0) (h : IsAlmostO l s F) (hst : t ≤ s) : IsAlmostO l t F := <span class="lk">by</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  intro ε hε</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">refine</span> (h ε hε).trans (.of_bound 1 ?_)</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  filter_upwards [eventually_norm_pos hl, eventually_norm_le_one hl] <span class="lk">with</span> z hz hz1</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity), Real.norm_of_nonneg (<span class="lk">by</span> positivity), one_mul]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">exact</span> Real.rpow_le_rpow_of_exponent_ge hz hz1 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a id="mul"></a><a class="no" href="#L91">91</a><span class="lk">theorem</span> mul (hl : l ≤ 𝓝[≠] 0) (h : IsAlmostO l s F) (h' : IsAlmostO l t G) :</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    IsAlmostO l (s + t) <span class="lk">fun</span> z ↦ F z * G z := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  intro ε hε</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">refine</span> ((h _ (half_pos hε)).mul (h' _ (half_pos hε))).congr' .rfl ?_</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  filter_upwards [eventually_norm_pos hl] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">rw</span> [← Real.rpow_add hz]; congr 1; ring</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a id="add"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> add (h : IsAlmostO l s F) (h' : IsAlmostO l s G) : IsAlmostO l s <span class="lk">fun</span> z ↦ F z + G z :=</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">fun</span> ε hε ↦ (h ε hε).add (h' ε hε)</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a id="const_mul"></a><a class="no" href="#L101">101</a><span class="lk">theorem</span> const_mul (h : IsAlmostO l s F) (k : ℂ) : IsAlmostO l s <span class="lk">fun</span> z ↦ k * F z :=</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">fun</span> ε hε ↦ (h ε hε).const_mul_left k</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a id="sum"></a><a class="no" href="#L104">104</a><span class="lk">theorem</span> sum {ι : Type*} {S : Finset ι} {F : ι → ℂ → ℂ} (h : ∀ i ∈ S, IsAlmostO l s (F i)) :</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    IsAlmostO l s <span class="lk">fun</span> z ↦ ∑ i ∈ S, F i z :=</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">fun</span> ε hε ↦ .fun_sum <span class="lk">fun</span> i hi ↦ h i hi ε hε</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a></span>
+<span class="ln" id="L108"><a id="zero"></a><a class="no" href="#L108">108</a><span class="lk">theorem</span> zero : IsAlmostO l s <span class="lk">fun</span> _ ↦ 0 := <span class="lk">fun</span> _ _ ↦ isBigO_zero _ _</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a id="congr&#x27;"></a><a class="no" href="#L110">110</a><span class="lk">theorem</span> congr' (h : IsAlmostO l s F) (hFG : F =ᶠ[l] G) : IsAlmostO l s G :=</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">fun</span> ε hε ↦ (h ε hε).congr' hFG .rfl</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a id="one"></a><a class="no" href="#L113">113</a><span class="lk">theorem</span> one (hl : l ≤ 𝓝[≠] 0) : IsAlmostO l 0 <span class="lk">fun</span> _ ↦ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">refine</span> isAlmostO_of_isBigO hl (n := 0) ?_</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">simp</span> only [Real.rpow_zero, pow_zero, mul_one]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">exact</span> isBigO_const_const _ one_ne_zero _</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a id="prod"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> prod {ι : Type*} (hl : l ≤ 𝓝[≠] 0) {S : Finset ι} {s : ι → ℝ} {F : ι → ℂ → ℂ}</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    (h : ∀ i ∈ S, IsAlmostO l (s i) (F i)) :</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    IsAlmostO l (∑ i ∈ S, s i) <span class="lk">fun</span> z ↦ ∏ i ∈ S, F i z := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  classical</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  induction S using Finset.induction_on <span class="lk">with</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  | empty =&gt; <span class="lk">simpa</span> using one hl</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  | insert i S hi ih =&gt;</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">simp</span> only [Finset.sum_insert hi, Finset.prod_insert hi]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">exact</span> (h i (Finset.mem_insert_self _ _)).mul hl</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      (ih <span class="lk">fun</span> j hj ↦ h j (Finset.mem_insert_of_mem hj))</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a><span class="lc">/-- Exponents larger than `-1` give a removable singularity. -/</span></span>
+<span class="ln" id="L130"><a id="isLittleO_inv"></a><a class="no" href="#L130">130</a><span class="lk">theorem</span> isLittleO_inv (hl : l ≤ 𝓝[≠] 0) (h : IsAlmostO l s F) (hs : -1 &lt; s) :</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    F =o[l] <span class="lk">fun</span> z ↦ z⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">refine</span> (h ((s + 1) / 2) (<span class="lk">by</span> linarith)).trans_isLittleO ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ ‖z‖ ^ ((s + 1) / 2)) l (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ ‖z‖) l (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      <span class="lk">have</span> := (continuous_norm (E := ℂ)).tendsto 0</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      <span class="lk">rw</span> [norm_zero] at this</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      <span class="lk">exact</span> this.mono_left (hl.trans nhdsWithin_le_nhds)</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">have</span> h3 := h2.rpow_const (p := (s + 1) / 2) (Or.inr (<span class="lk">by</span> linarith))</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    rwa [Real.zero_rpow (<span class="lk">by</span> linarith)] at h3</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> h4 : (<span class="lk">fun</span> z : ℂ ↦ ‖z‖ ^ (s - (s + 1) / 2)) =o[l] <span class="lk">fun</span> z ↦ ‖z‖ ^ (-1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">refine</span> isLittleO_of_tendsto' ?_ (h1.congr' ?_)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    · filter_upwards [eventually_norm_pos hl] <span class="lk">with</span> z hz h0</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      <span class="lk">exact</span> absurd h0 (Real.rpow_pos_of_pos hz _).ne'</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    · filter_upwards [eventually_norm_pos hl] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      <span class="lk">rw</span> [← Real.rpow_sub hz]; congr 1; ring</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">refine</span> (h4.congr_right <span class="lk">fun</span> z ↦ ?_).of_norm_right</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">rw</span> [norm_inv, Real.rpow_neg_one]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a><span class="lk">section</span> Matrix</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a><span class="lk">variable</span> {n : Type*} [Fintype n] [DecidableEq n] {Z : ℂ → Matrix n n ℂ} {s : n → ℝ}</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a></span>
+<span class="ln" id="L153"><a id="det"></a><a class="no" href="#L153">153</a><span class="lk">theorem</span> det (hl : l ≤ 𝓝[≠] 0) (h : ∀ i m, IsAlmostO l (s m) <span class="lk">fun</span> z ↦ Z z i m) :</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    IsAlmostO l (∑ m, s m) <span class="lk">fun</span> z ↦ (Z z).det := <span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">simp</span> only [Matrix.det_apply']</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">exact</span> sum <span class="lk">fun</span> σ _ ↦ (prod hl <span class="lk">fun</span> m _ ↦ h (σ m) m).const_mul _</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a></span>
+<span class="ln" id="L158"><a id="adjugate"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> adjugate (hl : l ≤ 𝓝[≠] 0) (h : ∀ i m, IsAlmostO l (s m) <span class="lk">fun</span> z ↦ Z z i m) (m i : n) :</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    IsAlmostO l (∑ c, s c - s m) <span class="lk">fun</span> z ↦ (Z z).adjugate m i := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">simp</span> only [Matrix.adjugate_apply, Matrix.det_apply']</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">refine</span> sum <span class="lk">fun</span> σ _ ↦ IsAlmostO.const_mul ?_ _</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">have</span> h1 : ∑ c, s c - s m = ∑ c ∈ Finset.univ.erase m, s c := <span class="lk">by</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">rw</span> [← Finset.add_sum_erase _ _ (Finset.mem_univ m)]; ring</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  by_cases hσ : σ m = i</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  · <span class="lk">refine</span> (prod hl (F := <span class="lk">fun</span> c z ↦ Z z (σ c) c) (S := Finset.univ.erase m)</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      <span class="lk">fun</span> c _ ↦ h (σ c) c).congr' (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    beta_reduce</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">rw</span> [← Finset.mul_prod_erase _ _ (Finset.mem_univ m), hσ, Matrix.updateRow_self,</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      Pi.single_eq_same, one_mul]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">refine</span> Finset.prod_congr rfl <span class="lk">fun</span> c hc ↦ ?_</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">rw</span> [Matrix.updateRow_ne]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    <span class="lk">exact</span> <span class="lk">fun</span> h2 ↦ Finset.ne_of_mem_erase hc (σ.injective (h2.trans hσ.symm))</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  · <span class="lk">refine</span> zero.congr' (.of_forall <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      (Finset.prod_eq_zero (Finset.mem_univ (σ.symm i)) ?_).symm)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [Equiv.apply_symm_apply, Matrix.updateRow_self, Pi.single_eq_of_ne]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">exact</span> <span class="lk">fun</span> h2 ↦ hσ (<span class="lk">by</span> <span class="lk">rw</span> [← h2, Equiv.apply_symm_apply])</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a><span class="lk">end</span> Matrix</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a><span class="lk">end</span> IsAlmostO</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

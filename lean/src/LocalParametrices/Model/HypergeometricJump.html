@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HypergeometricJump.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HypergeometricJump.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HypergeometricJump.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.HypergeometricSolution</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.GaussConnection</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Jumps and connection matrices of the hypergeometric solution (chapter 21)</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `exists_connection`: the boundary values of `hgSol` on `(0, 1)` and `(-∞, 0)`, and the relations</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">  between the connection matrices at `0` and `1`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `connection_ratio`: the second row of the connection matrix at `1` in terms of Gamma functions.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">-/</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lk">open</span> Complex Filter Topology Set Metric</span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a id="log_eq_of_im_pos"></a><a class="no" href="#L21">21</a><span class="lk">theorem</span> log_eq_of_im_pos {z : ℂ} (h : 0 &lt; z.im) : log z = log (-z) + π * I := <span class="lk">by</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>  <span class="lk">rw</span> [log, log, norm_neg, arg_neg_eq_arg_sub_pi_of_im_pos h]</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>  push_cast; ring</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a id="log_eq_of_im_neg"></a><a class="no" href="#L25">25</a><span class="lk">theorem</span> log_eq_of_im_neg {z : ℂ} (h : z.im &lt; 0) : log z = log (-z) - π * I := <span class="lk">by</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>  <span class="lk">rw</span> [log, log, norm_neg, arg_neg_eq_arg_add_pi_of_im_neg h]</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  push_cast; ring</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>instance neBot_upper (x : ℝ) : (𝓝[{z : ℂ | 0 &lt; z.im}] (x : ℂ)).NeBot := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  <span class="lk">refine</span> mem_closure_iff_nhdsWithin_neBot.1 ?_</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  <span class="lk">rw</span> [closure_setOfPred_lt_im]; <span class="lk">simp</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>instance neBot_lower (x : ℝ) : (𝓝[{z : ℂ | z.im &lt; 0}] (x : ℂ)).NeBot := <span class="lk">by</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">refine</span> mem_closure_iff_nhdsWithin_neBot.1 ?_</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">rw</span> [closure_setOfPred_im_lt]; <span class="lk">simp</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- A boundary value from a formula which is continuous up to the boundary. -/</span></span>
+<span class="ln" id="L38"><a id="tendsto_of_formula"></a><a class="no" href="#L38">38</a><span class="lk">theorem</span> tendsto_of_formula {Ψ F : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {S V : Set ℂ} {x : ℂ} (hV : V ∈ 𝓝 x)</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    (hF : ContinuousAt F x) (h : ∀ z ∈ V, z ∈ S → Ψ z = F z) : Tendsto Ψ (𝓝[S] x) (𝓝 (F x)) := <span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">refine</span> (hF.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds hV] <span class="lk">with</span> z hz hz'</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">exact</span> (h z hz' hz).symm</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a id="continuous_expDiag"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> continuous_expDiag (x : ℂ) : Continuous (expDiag x) := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">have</span> : Differentiable ℂ (expDiag x) := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    <span class="lk">simpa</span> using (hasDerivAt_expDiag (x := x) (hasDerivAt_id z)).differentiableAt</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">exact</span> this.continuous</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a id="mul_cancel_det"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> mul_cancel_det {A B C : Matrix (Fin 2) (Fin 2) ℂ} (hA : A.det ≠ 0) (h : A * B = A * C) :</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    B = C := <span class="lk">by</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">have</span> := congrArg (A⁻¹ * ·) h</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  <span class="lk">simpa</span> only [← Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hA.isUnit, Matrix.one_mul] using this</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a><span class="lk">namespace</span> HGData</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a><span class="lk">variable</span> (P : HGData)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a><span class="lc">/-- The connection data of the solution: the local forms at `1` and at `0`, with the relations</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">between the connection matrices `C`, `C₁`, `C₂`, and the boundary values on the cut. The matrix</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a><span class="lc">`C⁻¹ e^{2πi θ₁ σ₃} C` is the jump on `(0, 1)`. -/</span></span>
+<span class="ln" id="L61"><a id="Connection"></a><a class="no" href="#L61">61</a><span class="lk">structure</span> Connection (G₁ G₀ : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (C C₁ C₂ : Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    Prop <span class="lk">where</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  det_C : C.det ≠ 0</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  det_C₁ : C₁.det ≠ 0</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  det_C₂ : C₂.det ≠ 0</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  left_one : ∀ ζ ∈ ball (1 : ℂ) 1, DifferentiableAt ℂ G₁ ζ ∧ (G₁ ζ).det ≠ 0</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  form_one : ∀ ζ ∈ ball (1 : ℂ) 1, ζ ∈ hgDomain →</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    P.hgSol ζ = G₁ ζ * expDiag P.θ₁ (log (ζ - 1)) * C</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  left_zero : ∀ ζ ∈ ball (0 : ℂ) 1, DifferentiableAt ℂ G₀ ζ ∧ (G₀ ζ).det ≠ 0</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  form_zero_pos : ∀ ζ ∈ ball (0 : ℂ) 1, 0 &lt; ζ.im →</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    P.hgSol ζ = G₀ ζ * expDiag P.θ₀ (log ζ) * C₁</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  form_zero_neg : ∀ ζ ∈ ball (0 : ℂ) 1, ζ.im &lt; 0 →</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    P.hgSol ζ = G₀ ζ * expDiag P.θ₀ (log ζ) * C₂</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  segment : ∀ x : ℝ, 0 &lt; x → x &lt; 1 → ∃ A : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    Tendsto P.hgSol (𝓝[{z | 0 &lt; z.im}] x) (𝓝 A) ∧</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>      Tendsto P.hgSol (𝓝[{z | z.im &lt; 0}] x) (𝓝 (A * (C⁻¹ * expDiag P.θ₁ (-(2 * π * I)) * C)))</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  negative : ∀ x : ℝ, x &lt; 0 → ∃ A : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    Tendsto P.hgSol (𝓝[{z | 0 &lt; z.im}] x) (𝓝 A) ∧</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>      Tendsto P.hgSol (𝓝[{z | z.im &lt; 0}] x) (𝓝 (A * expDiag P.θ (2 * π * I)))</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  relation_segment : C₂ = C₁ * (C⁻¹ * expDiag P.θ₁ (-(2 * π * I)) * C)</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  relation_negative : C₂ = expDiag P.θ₀ (2 * π * I) * C₁ * expDiag P.θ (2 * π * I)</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lc">/-- **The connection data exist.** -/</span></span>
+<span class="ln" id="L84"><a id="exists_connection"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> exists_connection (h₀ : ∀ k : ℤ, 2 * P.θ₀ ≠ k) (h₁ : ∀ k : ℤ, 2 * P.θ₁ ≠ k) :</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    ∃ G₁ G₀ C C₁ C₂, P.Connection G₁ G₀ C C₁ C₂ := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">obtain</span> ⟨G₁, C, hG₁, hC, f1⟩ := P.exists_form_one h₁</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">obtain</span> ⟨G₀, C₁, C₂, hG₀, hC₁, hC₂, f2, f3⟩ := P.exists_form_zero h₀</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">obtain</span> ⟨Φ, D₁, D₂, hΦ, hD₁, hD₂, f4, f5⟩ := P.exists_form_neg</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lc">-- boundary values on the segment</span></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> seg : ∀ x : ℝ, 0 &lt; x → x &lt; 1 →</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>      Tendsto P.hgSol (𝓝[{z | 0 &lt; z.im}] x)</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>        (𝓝 (G₁ x * expDiag P.θ₁ (log (-(x - 1 : ℂ)) + π * I) * C)) ∧</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>      Tendsto P.hgSol (𝓝[{z | z.im &lt; 0}] x)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>        (𝓝 (G₁ x * expDiag P.θ₁ (log (-(x - 1 : ℂ)) - π * I) * C)) := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    intro x hx0 hx1</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">have</span> hb : (x : ℂ) ∈ ball (1 : ℂ) 1 := <span class="lk">by</span></span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      <span class="lk">rw</span> [mem_ball, dist_eq_norm, ← ofReal_one, ← ofReal_sub, norm_real, Real.norm_eq_abs, abs_lt]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">have</span> hs : -((x : ℂ) - 1) ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>      <span class="lk">refine</span> mem_slitPlane_iff.2 (Or.inl ?_)</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">have</span> hl : ContinuousAt (<span class="lk">fun</span> z : ℂ ↦ log (-(z - 1))) x :=</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      ContinuousAt.clog (<span class="lk">by</span> fun_prop) hs</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    <span class="lk">have</span> hG := (hG₁ x hb).1.continuousAt</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    constructor</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    · <span class="lk">refine</span> tendsto_of_formula (F := <span class="lk">fun</span> z ↦ G₁ z * expDiag P.θ₁ (log (-(z - 1)) + π * I) * C)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>        (isOpen_ball.mem_nhds hb) ((hG.mul ((continuous_expDiag _).continuousAt.comp</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>          (hl.add continuousAt_const))).mul continuousAt_const) <span class="lk">fun</span> z hz hi ↦ ?_</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      <span class="lk">have</span> hi' : 0 &lt; (z - 1).im := <span class="lk">by</span> <span class="lk">simpa</span> using hi</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>      <span class="lk">rw</span> [f1 z hz (hgDomain_of_im (ne_of_gt hi)), log_eq_of_im_pos hi']</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    · <span class="lk">refine</span> tendsto_of_formula (F := <span class="lk">fun</span> z ↦ G₁ z * expDiag P.θ₁ (log (-(z - 1)) - π * I) * C)</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>        (isOpen_ball.mem_nhds hb) ((hG.mul ((continuous_expDiag _).continuousAt.comp</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>          (hl.sub continuousAt_const))).mul continuousAt_const) <span class="lk">fun</span> z hz hi ↦ ?_</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>      <span class="lk">have</span> hi' : (z - 1).im &lt; 0 := <span class="lk">by</span> <span class="lk">simpa</span> using hi</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>      <span class="lk">rw</span> [f1 z hz (hgDomain_of_im (ne_of_lt hi)), log_eq_of_im_neg hi']</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">have</span> eseg : ∀ x : ℝ, G₁ x * expDiag P.θ₁ (log (-(x - 1 : ℂ)) - π * I) * C =</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>      G₁ x * expDiag P.θ₁ (log (-(x - 1 : ℂ)) + π * I) * C *</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>        (C⁻¹ * expDiag P.θ₁ (-(2 * π * I)) * C) := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    intro x</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">have</span> e : log (-(x - 1 : ℂ)) - π * I = log (-(x - 1 : ℂ)) + π * I + -(2 * π * I) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">rw</span> [e, expDiag_add]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">rw</span> [← Matrix.mul_assoc C C⁻¹, Matrix.mul_nonsing_inv _ hC.isUnit, Matrix.one_mul]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lc">-- boundary values on the negative axis</span></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> neg : ∀ x : ℝ, x &lt; 0 → Tendsto P.hgSol (𝓝[{z | 0 &lt; z.im}] x) (𝓝 (Φ x * D₁)) ∧</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>      Tendsto P.hgSol (𝓝[{z | z.im &lt; 0}] x) (𝓝 (Φ x * D₂)) := <span class="lk">by</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    intro x hx</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">have</span> hs : -(x : ℂ) ∈ slitPlane := mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> <span class="lk">simpa</span> using hx))</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> hc := (hΦ x hs).1.continuousAt</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">exact</span> ⟨tendsto_of_formula (F := <span class="lk">fun</span> z ↦ Φ z * D₁) univ_mem (hc.mul continuousAt_const)</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      <span class="lk">fun</span> z _ hi ↦ f4 z hi, tendsto_of_formula (F := <span class="lk">fun</span> z ↦ Φ z * D₂) univ_mem</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      (hc.mul continuousAt_const) <span class="lk">fun</span> z _ hi ↦ f5 z hi⟩</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lc">-- the jump on the negative axis, from the formula near infinity</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> r1 : D₂ = D₁ * expDiag P.θ (2 * π * I) := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">have</span> hs : -((-2 : ℝ) : ℂ) ∈ slitPlane := mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> <span class="lk">simp</span>))</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">have</span> hV : {z : ℂ | 1 &lt; ‖z‖} ∈ 𝓝 ((-2 : ℝ) : ℂ) :=</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      (isOpen_lt continuous_const continuous_norm).mem_nhds (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">have</span> h2 : ((-2 : ℝ) : ℂ) ≠ 0 := <span class="lk">by</span> norm_num</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">have</span> hm : ContinuousAt (<span class="lk">fun</span> z : ℂ ↦ P.hgMat z⁻¹) ((-2 : ℝ) : ℂ) :=</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      ContinuousAt.comp (g := P.hgMat) (P.differentiableAt_hgMat (<span class="lk">by</span> <span class="lk">simp</span>; norm_num)).continuousAt</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>        (continuousAt_inv₀ h2)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">have</span> hl : ContinuousAt (<span class="lk">fun</span> z : ℂ ↦ log (-z)) ((-2 : ℝ) : ℂ) :=</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      ContinuousAt.clog (<span class="lk">by</span> fun_prop) hs</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">have</span> u1 := tendsto_of_formula (S := {z | 0 &lt; z.im}) (Ψ := P.hgSol)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>      (F := <span class="lk">fun</span> z ↦ P.hgMat z⁻¹ * expDiag P.θ (-(log (-z) + π * I))) hV</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      (hm.mul ((continuous_expDiag _).continuousAt.comp (hl.add continuousAt_const).neg))</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      <span class="lk">fun</span> z hz hi ↦ <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>        <span class="lk">rw</span> [P.hgSol_eq (mem_slitPlane_iff.2 (Or.inr (ne_of_gt hi))) hz, hgExplicit,</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>          log_eq_of_im_pos hi]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">have</span> u2 := tendsto_of_formula (S := {z | z.im &lt; 0}) (Ψ := P.hgSol)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      (F := <span class="lk">fun</span> z ↦ P.hgMat z⁻¹ * expDiag P.θ (-(log (-z) - π * I))) hV</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      (hm.mul ((continuous_expDiag _).continuousAt.comp (hl.sub continuousAt_const).neg))</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      <span class="lk">fun</span> z hz hi ↦ <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>        <span class="lk">rw</span> [P.hgSol_eq (mem_slitPlane_iff.2 (Or.inr (ne_of_lt hi))) hz, hgExplicit,</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>          log_eq_of_im_neg hi]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    <span class="lk">have</span> v1 := tendsto_nhds_unique (neg (-2) (<span class="lk">by</span> norm_num)).1 u1</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">have</span> v2 := tendsto_nhds_unique (neg (-2) (<span class="lk">by</span> norm_num)).2 u2</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    beta_reduce at v1 v2</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">refine</span> mul_cancel_det (hΦ _ hs).2 ?_</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">have</span> e : -(log (-((-2 : ℝ) : ℂ)) - π * I) =</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      -(log (-((-2 : ℝ) : ℂ)) + π * I) + 2 * π * I := <span class="lk">by</span> ring</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">rw</span> [v2, e, expDiag_add, ← Matrix.mul_assoc, ← v1, Matrix.mul_assoc]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">refine</span> ⟨G₁, G₀, C, C₁, C₂, hC, hC₁, hC₂, hG₁, f1, hG₀, f2, f3, <span class="lk">fun</span> x h h' ↦ ?_,</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    <span class="lk">fun</span> x h ↦ ?_, ?_, ?_⟩</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  · <span class="lk">refine</span> ⟨_, (seg x h h').1, ?_⟩</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">rw</span> [← eseg]; <span class="lk">exact</span> (seg x h h').2</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  · <span class="lk">refine</span> ⟨_, (neg x h).1, ?_⟩</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">rw</span> [Matrix.mul_assoc, ← r1]; <span class="lk">exact</span> (neg x h).2</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  · <span class="lc">-- comparison at `1 / 2`</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">have</span> hb : ((1 / 2 : ℝ) : ℂ) ∈ ball (0 : ℂ) 1 := <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      <span class="lk">rw</span> [mem_ball_zero_iff, norm_real]; norm_num</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">have</span> hs : ((1 / 2 : ℝ) : ℂ) ∈ slitPlane := mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> <span class="lk">simp</span>))</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    <span class="lk">have</span> hc := (hG₀ _ hb).1.continuousAt.mul</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      ((continuous_expDiag P.θ₀).continuousAt.comp (continuousAt_clog hs))</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    <span class="lk">have</span> u1 := tendsto_of_formula (S := {z | 0 &lt; z.im}) (Ψ := P.hgSol)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      (F := <span class="lk">fun</span> z ↦ G₀ z * expDiag P.θ₀ (log z) * C₁) (isOpen_ball.mem_nhds hb)</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      (hc.mul continuousAt_const) <span class="lk">fun</span> z hz hi ↦ f2 z hz hi</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">have</span> u2 := tendsto_of_formula (S := {z | z.im &lt; 0}) (Ψ := P.hgSol)</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      (F := <span class="lk">fun</span> z ↦ G₀ z * expDiag P.θ₀ (log z) * C₂) (isOpen_ball.mem_nhds hb)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      (hc.mul continuousAt_const) <span class="lk">fun</span> z hz hi ↦ f3 z hz hi</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    <span class="lk">have</span> sg := seg (1 / 2) (<span class="lk">by</span> norm_num) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">have</span> v1 := tendsto_nhds_unique u1 sg.1</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">have</span> v2 := tendsto_nhds_unique u2 sg.2</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    beta_reduce at v1 v2</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">refine</span> mul_cancel_det (A := G₀ ((1 / 2 : ℝ) : ℂ) * expDiag P.θ₀ (log ((1 / 2 : ℝ) : ℂ))) ?_ ?_</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    · <span class="lk">rw</span> [Matrix.det_mul, det_expDiag, mul_one]; <span class="lk">exact</span> (hG₀ _ hb).2</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    · <span class="lk">rw</span> [v2, eseg, ← v1, Matrix.mul_assoc]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  · <span class="lc">-- comparison at `- 1 / 2`</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">have</span> hb : ((-1 / 2 : ℝ) : ℂ) ∈ ball (0 : ℂ) 1 := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      <span class="lk">rw</span> [mem_ball_zero_iff, norm_real, Real.norm_eq_abs, abs_lt]; norm_num</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    <span class="lk">have</span> hs : -((-1 / 2 : ℝ) : ℂ) ∈ slitPlane :=</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> <span class="lk">rw</span> [neg_re, ofReal_re]; norm_num))</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">have</span> hl : ContinuousAt (<span class="lk">fun</span> z : ℂ ↦ log (-z)) ((-1 / 2 : ℝ) : ℂ) :=</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      ContinuousAt.clog (<span class="lk">by</span> fun_prop) hs</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">have</span> hg := (hG₀ _ hb).1.continuousAt</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">have</span> u1 := tendsto_of_formula (S := {z | 0 &lt; z.im}) (Ψ := P.hgSol)</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      (F := <span class="lk">fun</span> z ↦ G₀ z * expDiag P.θ₀ (log (-z) + π * I) * C₁) (isOpen_ball.mem_nhds hb)</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>      ((hg.mul ((continuous_expDiag _).continuousAt.comp (hl.add continuousAt_const))).mul</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>        continuousAt_const) <span class="lk">fun</span> z hz hi ↦ <span class="lk">by</span> <span class="lk">rw</span> [f2 z hz hi, log_eq_of_im_pos hi]</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">have</span> u2 := tendsto_of_formula (S := {z | z.im &lt; 0}) (Ψ := P.hgSol)</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      (F := <span class="lk">fun</span> z ↦ G₀ z * expDiag P.θ₀ (log (-z) - π * I) * C₂) (isOpen_ball.mem_nhds hb)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      ((hg.mul ((continuous_expDiag _).continuousAt.comp (hl.sub continuousAt_const))).mul</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>        continuousAt_const) <span class="lk">fun</span> z hz hi ↦ <span class="lk">by</span> <span class="lk">rw</span> [f3 z hz hi, log_eq_of_im_neg hi]</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">have</span> ng := neg (-1 / 2) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">have</span> v1 := tendsto_nhds_unique u1 ng.1</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    <span class="lk">have</span> v2 := tendsto_nhds_unique u2 ng.2</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    beta_reduce at v1 v2</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">set</span> l := log (-((-1 / 2 : ℝ) : ℂ))</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">refine</span> mul_cancel_det (A := G₀ ((-1 / 2 : ℝ) : ℂ) * expDiag P.θ₀ (l - π * I)) ?_ ?_</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    · <span class="lk">rw</span> [Matrix.det_mul, det_expDiag, mul_one]; <span class="lk">exact</span> (hG₀ _ hb).2</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    · <span class="lk">have</span> e : l + π * I = l - π * I + 2 * π * I := <span class="lk">by</span> ring</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      <span class="lk">rw</span> [e, expDiag_add] at v1</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      <span class="lk">rw</span> [v2, r1, ← Matrix.mul_assoc, ← v1]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a><span class="lk">end</span> HGData</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/GammaLaplace.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/GammaLaplace.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/GammaLaplace.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Stirling</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.MeijerG</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Complex.LogBounds</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.ImproperIntegrals</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">/-!</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc"># The Gamma function near a saddle point</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">For `s = t + i √t y` and `t → +∞`, the function `Γ (β + s) t ^ (-s)`, divided by</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">`t ^ (β - 1 / 2) exp (-t)`, tends to `√(2π) exp (-y ^ 2 / 2)`, and it is dominated by</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">`C / (1 + y ^ 2)`. This is what Laplace's method needs for Mellin-Barnes integrals.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `tendsto_gammaSaddle`: the limit.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `exists_norm_gammaSaddle_le`: the bound.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### Vertical decay relative to the real axis -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a id="norm_Gamma_mul_pow_le"></a><a class="no" href="#L28">28</a><span class="lk">theorem</span> norm_Gamma_mul_pow_le (v : ℝ) {X : ℝ} (n : ℕ) {x : ℝ} (hx : 0 &lt; x) (hX : x + n ≤ X) :</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>    ‖Gamma (x + v * I)‖ * √(1 + v ^ 2 / X ^ 2) ^ n ≤ Real.Gamma x := <span class="lk">by</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  induction n generalizing x <span class="lk">with</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  | zero =&gt; <span class="lk">simpa</span> using norm_Gamma_le_Gamma_re (s := x + v * I) (<span class="lk">by</span> <span class="lk">simpa</span> using hx)</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  | succ n ih =&gt;</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    <span class="lk">have</span> hn : (0 : ℝ) ≤ n := n.cast_nonneg</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    push_cast at hX</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    <span class="lk">have</span> hX0 : 0 &lt; X := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    <span class="lk">have</span> h1 := ih (x := x + 1) (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    <span class="lk">have</span> h0 : (x + v * I : ℂ) ≠ 0 := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>      <span class="lk">have</span> := congrArg re h</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>      <span class="lk">simp</span> at this; linarith</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">have</span> h2 : x * √(1 + v ^ 2 / X ^ 2) ≤ ‖(x + v * I : ℂ)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>      <span class="lk">rw</span> [norm_add_mul_I]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>      <span class="lk">refine</span> Real.le_sqrt_of_sq_le ?_</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>      <span class="lk">rw</span> [mul_pow, Real.sq_sqrt (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>      <span class="lk">have</span> h3 : x ^ 2 / X ^ 2 ≤ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>        <span class="lk">rw</span> [div_le_one (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>        <span class="lk">exact</span> pow_le_pow_left₀ hx.le (<span class="lk">by</span> linarith) 2</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>      calc x ^ 2 * (1 + v ^ 2 / X ^ 2) = x ^ 2 + x ^ 2 / X ^ 2 * v ^ 2 := <span class="lk">by</span> ring</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>        _ ≤ x ^ 2 + 1 * v ^ 2 := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>        _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    <span class="lk">rw</span> [<span class="lk">show</span> ((x + 1 : ℝ) : ℂ) + v * I = x + v * I + 1 <span class="lk">by</span> push_cast; ring, Gamma_add_one _ h0,</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      Real.Gamma_add_one hx.ne', norm_mul] at h1</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    <span class="lk">refine</span> le_of_mul_le_mul_left ?_ hx</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    calc x * (‖Gamma (x + v * I)‖ * √(1 + v ^ 2 / X ^ 2) ^ (n + 1))</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>        = x * √(1 + v ^ 2 / X ^ 2) * ‖Gamma (x + v * I)‖ * √(1 + v ^ 2 / X ^ 2) ^ n := <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>          <span class="lk">rw</span> [pow_succ]; ring</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      _ ≤ ‖(x + v * I : ℂ)‖ * ‖Gamma (x + v * I)‖ * √(1 + v ^ 2 / X ^ 2) ^ n := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      _ ≤ _ := h1</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- `|Γ (x + i v)| / Γ x` decays at the scale `v ~ √x`. -/</span></span>
+<span class="ln" id="L60"><a id="norm_Gamma_mul_le"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> norm_Gamma_mul_le {x : ℝ} (hx : 1 ≤ x) (v : ℝ) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    ‖Gamma (x + v * I)‖ * (1 + v ^ 2 / (25 * x)) ≤ Real.Gamma x := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">have</span> h0 : 0 &lt; x := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">set</span> m := ⌈x⌉₊</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">have</span> hm : x ≤ m := Nat.le_ceil x</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> hm' : (m : ℝ) ≤ 2 * x := <span class="lk">by</span> linarith [Nat.ceil_lt_add_one h0.le]</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> h1 := norm_Gamma_mul_pow_le v (X := 5 * x) (2 * m) h0 (<span class="lk">by</span> push_cast; linarith)</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">refine</span> (mul_le_mul_of_nonneg_left ?_ (norm_nonneg _)).trans h1</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">rw</span> [pow_mul, Real.sq_sqrt (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">refine</span> le_trans ?_ (one_add_mul_le_pow (le_trans (<span class="lk">by</span> norm_num) (<span class="lk">by</span> positivity :</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    (0 : ℝ) ≤ v ^ 2 / (5 * x) ^ 2)) m)</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> h2 : v ^ 2 / (25 * x) = x * (v ^ 2 / (5 * x) ^ 2) := <span class="lk">by</span> field_simp; ring</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  gcongr</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a><span class="lc">/-- The normalized Gamma function near the saddle point `s = t`. -/</span></span>
+<span class="ln" id="L76"><a id="gammaSaddle"></a><a class="no" href="#L76">76</a><span class="lk">noncomputable</span> <span class="lk">def</span> gammaSaddle (β t y : ℝ) : ℂ :=</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  Gamma (β + (t + √t * y * I)) *</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    exp (t + (1 / 2 - β) * Real.log t - (t + √t * y * I) * Real.log t)</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a id="gammaSaddle_add_one"></a><a class="no" href="#L80">80</a><span class="lk">theorem</span> gammaSaddle_add_one {β t : ℝ} (ht : 0 &lt; t) (hβ : 0 &lt; β + t) (y : ℝ) :</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    gammaSaddle (β + 1) t y = (β / t + 1 + y * I / √t) * gammaSaddle β t y := <span class="lk">by</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">have</span> ht' : (t : ℂ) ≠ 0 := ofReal_ne_zero.2 ht.ne'</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">have</span> hs : (√t : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 ht).ne'</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">have</span> hs2 : (√t : ℂ) * √t = t := <span class="lk">by</span> <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt ht.le]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> h0 : (β + (t + √t * y * I) : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    intro h</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">have</span> := congrArg re h</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">simp</span> [-ofReal_eq_zero] at this</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    linarith</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> h1 : exp (t + (1 / 2 - (β + 1 : ℝ)) * Real.log t - (t + √t * y * I) * Real.log t) =</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>      exp (t + (1 / 2 - β) * Real.log t - (t + √t * y * I) * Real.log t) / t := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> h2 : exp (Real.log t : ℂ) = t := <span class="lk">by</span> <span class="lk">rw</span> [← ofReal_exp, Real.exp_log ht]</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">rw</span> [eq_div_iff ht']</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    nth_rw 3 [← h2]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">rw</span> [← Complex.exp_add]</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    push_cast; ring_nf</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">rw</span> [gammaSaddle, gammaSaddle, h1,</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">show</span> ((β + 1 : ℝ) : ℂ) + (t + √t * y * I) = β + (t + √t * y * I) + 1 <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    Gamma_add_one _ h0]</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> h3 : (β + (t + √t * y * I) : ℂ) / t = β / t + 1 + y * I / √t := <span class="lk">by</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    <span class="lk">rw</span> [← hs2]; field_simp; ring</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">rw</span> [← h3]; ring</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">/-! ### The limit -/</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a id="tendsto_saddle_phase"></a><a class="no" href="#L106">106</a><span class="lk">theorem</span> tendsto_saddle_phase (y : ℝ) :</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    Tendsto (<span class="lk">fun</span> t : ℝ ↦ (t + √t * y * I) * log (1 + y * I / √t) - √t * y * I) atTop</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      (𝓝 (-y ^ 2 / 2 : ℂ)) := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">set</span> ε : ℝ → ℂ := <span class="lk">fun</span> t ↦ y * I / √t</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">set</span> δ : ℝ → ℂ := <span class="lk">fun</span> t ↦ log (1 + ε t) - (ε t - ε t ^ 2 / 2)</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">have</span> hε : Tendsto ε atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ ((y / √t : ℝ) : ℂ) * I) atTop (𝓝 ((0 : ℝ) * I)) :=</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>      ((continuous_ofReal.tendsto _).comp</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>        (tendsto_const_nhds.div_atTop Real.tendsto_sqrt_atTop)).mul_const I</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    <span class="lk">rw</span> [ofReal_zero, zero_mul] at h2</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">refine</span> h2.congr <span class="lk">fun</span> t ↦ ?_</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">simp</span> only [ε]; push_cast; ring</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> hε2 : ∀ t : ℝ, 0 &lt; t → t * ε t ^ 2 = -y ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    intro t ht</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">have</span> hs : (√t : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 ht).ne'</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">have</span> hs2 : (√t : ℂ) ^ 2 = t := <span class="lk">by</span> <span class="lk">rw</span> [← ofReal_pow, Real.sq_sqrt ht.le]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">simp</span> only [ε]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">rw</span> [div_pow, hs2, mul_pow, I_sq]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    field_simp [ofReal_ne_zero.2 ht.ne']</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> hδ : Tendsto (<span class="lk">fun</span> t : ℝ ↦ t * δ t) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">have</span> h3 : Tendsto (<span class="lk">fun</span> t ↦ y ^ 2 * ‖ε t‖) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      <span class="lk">simpa</span> using hε.norm.const_mul (y ^ 2)</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">refine</span> squeeze_zero_norm' ?_ h3</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    filter_upwards [eventually_gt_atTop 0, hε.norm.eventually (ge_mem_nhds</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      (<span class="lk">by</span> norm_num : ‖(0 : ℂ)‖ &lt; 1 / 2))] <span class="lk">with</span> t ht h4</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">have</span> h5 := norm_log_sub_logTaylor_le 2 (z := ε t) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">have</span> h6 : logTaylor (2 + 1) (ε t) = ε t - ε t ^ 2 / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      <span class="lk">simp</span> [logTaylor, Finset.sum_range_succ]; ring</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">rw</span> [h6] at h5</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">have</span> h7 : (1 - ‖ε t‖)⁻¹ ≤ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      <span class="lk">rw</span> [inv_le_comm₀ (<span class="lk">by</span> linarith) two_pos]; linarith</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">have</span> h8 : ‖(t : ℂ)‖ * ‖ε t‖ ^ 2 = y ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      <span class="lk">rw</span> [← norm_pow, ← norm_mul, hε2 t ht]; <span class="lk">simp</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    calc ‖(t : ℂ) * δ t‖ ≤ ‖(t : ℂ)‖ * (‖ε t‖ ^ (2 + 1) * (1 - ‖ε t‖)⁻¹ / (2 + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>          <span class="lk">rw</span> [norm_mul]; <span class="lk">exact</span> mul_le_mul_of_nonneg_left (<span class="lk">by</span> exact_mod_cast h5) (norm_nonneg _)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      _ ≤ ‖(t : ℂ)‖ * (‖ε t‖ ^ (2 + 1) * 2 / (2 + 1)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      _ = ‖(t : ℂ)‖ * ‖ε t‖ ^ 2 * ‖ε t‖ * (2 / 3) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      _ ≤ y ^ 2 * ‖ε t‖ := <span class="lk">by</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>          <span class="lk">rw</span> [h8]; <span class="lk">exact</span> mul_le_of_le_one_right (<span class="lk">by</span> positivity) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> h9 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ -(y : ℂ) ^ 2 / 2 + y ^ 2 / 2 * ε t + (1 + ε t) * (t * δ t)) atTop</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      (𝓝 (-(y : ℂ) ^ 2 / 2 + y ^ 2 / 2 * 0 + (1 + 0) * 0)) :=</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    ((hε.const_mul _).const_add _).add ((hε.const_add 1).mul hδ)</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">simp</span> only [mul_zero, add_zero] at h9</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">refine</span> h9.congr' ?_</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> hs : (√t : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 ht).ne'</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> hs2 : (√t : ℂ) ^ 2 = t := <span class="lk">by</span> <span class="lk">rw</span> [← ofReal_pow, Real.sq_sqrt ht.le]</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">have</span> h10 : (√t : ℂ) * y * I = t * ε t := <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">simp</span> only [ε]; <span class="lk">rw</span> [← hs2]; field_simp</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">rw</span> [h10]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  change _ = (t + t * ε t) * log (1 + ε t) - t * ε t</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">simp</span> only [δ]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  linear_combination (-(1 : ℂ) / 2 + ε t / 2) * hε2 t ht</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a></span>
+<span class="ln" id="L160"><a id="tendsto_gammaSaddle_aux"></a><a class="no" href="#L160">160</a><span class="lk">private</span> <span class="lk">theorem</span> tendsto_gammaSaddle_aux {h : ℝ} (hh : h ∈ Icc (0 : ℝ) 1) (y : ℝ) :</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    Tendsto (<span class="lk">fun</span> t ↦ gammaSaddle h t y) atTop (𝓝 (√(2 * π) * exp (-y ^ 2 / 2))) := <span class="lk">by</span></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">obtain</span> ⟨C, hC, h1⟩ := exists_Gamma_stirling 0 hh (<span class="lk">show</span> 3 * π / 4 &lt; π <span class="lk">by</span> linarith [Real.pi_pos])</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">set</span> w : ℝ → ℂ := <span class="lk">fun</span> t ↦ t + √t * y * I</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">have</span> hre : ∀ t, (w t).re = t := <span class="lk">fun</span> t ↦ <span class="lk">by</span> <span class="lk">simp</span> [w]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> hwn : ∀ t, 1 ≤ t → t ≤ ‖w t‖ := <span class="lk">fun</span> t ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">have</span> := (le_abs_self _).trans (abs_re_le_norm (w t))</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    rwa [hre] at this</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">have</span> h2 : ∀ t : ℝ, ∃ S : ℂ, 1 ≤ t → ‖S‖ ≤ C / t ∧</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      Gamma (w t + h) = (√(2 * π) : ℝ) * exp (stirlingMain h 0 (w t) + S) := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    intro t</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    by_cases ht : 1 ≤ t</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    · <span class="lk">obtain</span> ⟨S, h3, h4⟩ := h1 (w t) (ht.trans (hwn t ht)) (<span class="lk">by</span></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>        <span class="lk">have</span> := abs_arg_le_pi_div_two_iff.2 (<span class="lk">show</span> 0 ≤ (w t).re <span class="lk">by</span> <span class="lk">rw</span> [hre]; linarith)</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>        linarith [Real.pi_pos])</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>      <span class="lk">refine</span> ⟨S, <span class="lk">fun</span> _ ↦ ⟨h3.trans ?_, h4⟩⟩</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      <span class="lk">rw</span> [zero_add, pow_one]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      gcongr</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>      <span class="lk">exact</span> hwn t ht</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    · <span class="lk">exact</span> ⟨0, <span class="lk">fun</span> h ↦ absurd h ht⟩</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  choose S hS using h2</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> hS0 : Tendsto S atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">refine</span> squeeze_zero_norm' ?_ ((tendsto_const_nhds (x := C)).div_atTop tendsto_id)</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    filter_upwards [eventually_ge_atTop 1] <span class="lk">with</span> t ht using (hS t ht).1</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">have</span> hε : Tendsto (<span class="lk">fun</span> t : ℝ ↦ (1 + y * I / √t : ℂ)) atTop (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ ((y / √t : ℝ) : ℂ) * I) atTop (𝓝 ((0 : ℝ) * I)) :=</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      ((continuous_ofReal.tendsto _).comp</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>        (tendsto_const_nhds.div_atTop Real.tendsto_sqrt_atTop)).mul_const I</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">have</span> := h2.const_add 1</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">rw</span> [ofReal_zero, zero_mul, add_zero] at this</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">refine</span> this.congr <span class="lk">fun</span> t ↦ ?_</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    push_cast; ring</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> hlog : Tendsto (<span class="lk">fun</span> t : ℝ ↦ log (1 + y * I / √t)) atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">have</span> := (continuousAt_clog (<span class="lk">by</span> <span class="lk">simp</span> : (1 : ℂ) ∈ slitPlane)).tendsto.comp hε</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    rwa [log_one] at this</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">have</span> h3 := ((tendsto_saddle_phase y).add ((hlog.const_mul (h - 1 / 2 : ℂ)).add hS0))</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">rw</span> [mul_zero, add_zero, add_zero] at h3</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">refine</span> (((continuous_exp.tendsto _).comp h3).const_mul (√(2 * π) : ℂ)).congr' ?_</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  filter_upwards [eventually_ge_atTop 1] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> ht0 : 0 &lt; t := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">have</span> hs : (√t : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 ht0).ne'</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  <span class="lk">have</span> hs2 : (√t : ℂ) ^ 2 = t := <span class="lk">by</span> <span class="lk">rw</span> [← ofReal_pow, Real.sq_sqrt ht0.le]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">have</span> h4 : log (w t) = Real.log t + log (1 + y * I / √t) := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">have</span> h5 : w t = t * (1 + y * I / √t) := <span class="lk">by</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      <span class="lk">simp</span> only [w]; <span class="lk">rw</span> [← hs2]; field_simp</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">have</span> h6 : (1 + y * I / √t : ℂ) ≠ 0 := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      <span class="lk">rw</span> [h, mul_zero] at h5</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      <span class="lk">have</span> := hre t; <span class="lk">rw</span> [h5] at this; <span class="lk">simp</span> at this; linarith</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">rw</span> [h5, log_ofReal_mul ht0 h6]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">rw</span> [gammaSaddle, <span class="lk">show</span> (h : ℂ) + (t + √t * y * I) = w t + h <span class="lk">by</span> <span class="lk">simp</span> only [w]; ring, (hS t ht).2,</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    Function.comp_apply, mul_assoc (√(2 * π) : ℂ), ← Complex.exp_add]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  congr 2</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">rw</span> [stirlingMain, stirlingSum, Finset.sum_range_zero, h4]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">simp</span> only [w]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  ring</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a><span class="lc">/-- **The limit at the saddle point.** -/</span></span>
+<span class="ln" id="L217"><a id="tendsto_gammaSaddle"></a><a class="no" href="#L217">217</a><span class="lk">theorem</span> tendsto_gammaSaddle (β y : ℝ) :</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    Tendsto (<span class="lk">fun</span> t ↦ gammaSaddle β t y) atTop (𝓝 (√(2 * π) * exp (-y ^ 2 / 2))) := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">have</span> hfac : ∀ β : ℝ, Tendsto (<span class="lk">fun</span> t : ℝ ↦ (β / t + 1 + y * I / √t : ℂ)) atTop (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    intro β</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ ((β / t : ℝ) : ℂ)) atTop (𝓝 ((0 : ℝ) : ℂ)) :=</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>      (continuous_ofReal.tendsto _).comp (tendsto_const_nhds.div_atTop tendsto_id)</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> t : ℝ ↦ ((y / √t : ℝ) : ℂ) * I) atTop (𝓝 ((0 : ℝ) * I)) :=</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>      ((continuous_ofReal.tendsto _).comp</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>        (tendsto_const_nhds.div_atTop Real.tendsto_sqrt_atTop)).mul_const I</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">have</span> := (h1.add_const 1).add h2</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">simp</span> only [ofReal_zero, zero_add, zero_mul, add_zero] at this</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">refine</span> this.congr <span class="lk">fun</span> t ↦ ?_</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    push_cast; ring</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lc">-- shifts by integers</span></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> hup : ∀ β : ℝ, Tendsto (<span class="lk">fun</span> t ↦ gammaSaddle β t y) atTop</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>      (𝓝 (√(2 * π) * exp (-y ^ 2 / 2))) ↔ Tendsto (<span class="lk">fun</span> t ↦ gammaSaddle (β + 1) t y) atTop</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      (𝓝 (√(2 * π) * exp (-y ^ 2 / 2))) := <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    intro β</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">have</span> he : ∀ᶠ t : ℝ <span class="lk">in</span> atTop, gammaSaddle (β + 1) t y =</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>        (β / t + 1 + y * I / √t) * gammaSaddle β t y := <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      filter_upwards [eventually_gt_atTop 0, eventually_gt_atTop (-β)] <span class="lk">with</span> t ht ht'</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      <span class="lk">exact</span> gammaSaddle_add_one ht (<span class="lk">by</span> linarith) y</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    constructor</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    · intro h</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      <span class="lk">have</span> := (hfac β).mul h</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>      <span class="lk">rw</span> [one_mul] at this</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      <span class="lk">exact</span> this.congr' (he.mono <span class="lk">fun</span> t ht ↦ ht.symm)</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    · intro h</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      <span class="lk">have</span> := ((hfac β).inv₀ one_ne_zero).mul h</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      <span class="lk">rw</span> [inv_one, one_mul] at this</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      <span class="lk">refine</span> this.congr' ?_</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      filter_upwards [he, (hfac β).eventually_ne one_ne_zero] <span class="lk">with</span> t ht ht'</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">rw</span> [ht, inv_mul_cancel_left₀ ht']</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> hint : ∀ n : ℕ, ∀ β : ℝ, (Tendsto (<span class="lk">fun</span> t ↦ gammaSaddle β t y) atTop</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      (𝓝 (√(2 * π) * exp (-y ^ 2 / 2))) ↔ Tendsto (<span class="lk">fun</span> t ↦ gammaSaddle (β + n) t y) atTop</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>      (𝓝 (√(2 * π) * exp (-y ^ 2 / 2)))) := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    intro n</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    induction n <span class="lk">with</span></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    | zero =&gt; intro β; <span class="lk">simp</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    | succ n ih =&gt; intro β; <span class="lk">rw</span> [ih β, hup (β + n)]; push_cast; <span class="lk">rw</span> [add_assoc]</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">have</span> hfr := tendsto_gammaSaddle_aux ⟨Int.fract_nonneg β, (Int.fract_lt_one β).le⟩ y</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">obtain</span> ⟨n, hn | hn⟩ := Int.eq_nat_or_neg ⌊β⌋</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  · <span class="lk">have</span> := (hint n _).1 hfr</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    rwa [<span class="lk">show</span> Int.fract β + n = β <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      <span class="lk">have</span> := Int.fract_add_floor β; <span class="lk">rw</span> [hn] at this; exact_mod_cast this] at this</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  · <span class="lk">refine</span> (hint n β).2 ?_</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    rwa [<span class="lk">show</span> β + n = Int.fract β <span class="lk">by</span></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      <span class="lk">have</span> := Int.fract_add_floor β; <span class="lk">rw</span> [hn] at this; push_cast at this; linarith]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a><span class="lc">/-! ### The bound -/</span></span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a><span class="lc">/-- **The bound near the saddle point.** -/</span></span>
+<span class="ln" id="L269"><a id="exists_norm_gammaSaddle_le"></a><a class="no" href="#L269">269</a><span class="lk">theorem</span> exists_norm_gammaSaddle_le (β : ℝ) : ∃ C T : ℝ, 0 ≤ C ∧ 1 ≤ T ∧ ∀ t : ℝ, T ≤ t → ∀ y : ℝ,</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    ‖gammaSaddle β t y‖ ≤ C * (1 + y ^ 2)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">have</span> h0 := (tendsto_gammaSaddle β 0).norm.eventually (ge_mem_nhds (lt_add_one _))</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">obtain</span> ⟨T, hT⟩ := eventually_atTop.1 (h0.and ((eventually_ge_atTop (1 + |β|)).and</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    (eventually_ge_atTop 1)))</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">set</span> M := ‖(√(2 * π) : ℂ) * exp (-((0 : ℝ) : ℂ) ^ 2 / 2)‖ + 1</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">refine</span> ⟨M * 50, max T 1, <span class="lk">by</span> positivity, le_max_right _ _, <span class="lk">fun</span> t ht y ↦ ?_⟩</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">obtain</span> ⟨h1, h2, h3⟩ := hT t ((le_max_left _ _).trans ht)</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> hβ := abs_le.1 (<span class="lk">show</span> |β| ≤ t - 1 <span class="lk">by</span> linarith)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> hx : 1 ≤ β + t := <span class="lk">by</span> linarith [neg_abs_le β]</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">have</span> ht0 : 0 &lt; t := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> h4 := norm_Gamma_mul_le hx (√t * y)</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> h5 : ‖gammaSaddle β t y‖ = ‖Gamma ((β + t : ℝ) + (√t * y : ℝ) * I)‖ *</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      Real.exp (t + (1 / 2 - β) * Real.log t - t * Real.log t) := <span class="lk">by</span></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">rw</span> [gammaSaddle, norm_mul, norm_exp]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    congr 2</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    · push_cast; ring_nf</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">have</span> h6 : ‖gammaSaddle β t 0‖ = Real.Gamma (β + t) *</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>      Real.exp (t + (1 / 2 - β) * Real.log t - t * Real.log t) := <span class="lk">by</span></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">rw</span> [gammaSaddle, norm_mul, norm_exp]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    congr 1</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    · <span class="lk">rw</span> [<span class="lk">show</span> (β + (t + √t * (0 : ℝ) * I) : ℂ) = ((β + t : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>        Complex.Gamma_ofReal, norm_real,</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>        Real.norm_of_nonneg (Real.Gamma_pos_of_pos (<span class="lk">by</span> linarith)).le]</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> h7 : (1 + y ^ 2) / 50 ≤ 1 + (√t * y) ^ 2 / (25 * (β + t)) := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    <span class="lk">rw</span> [mul_pow, Real.sq_sqrt ht0.le]</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    <span class="lk">have</span> h8 : y ^ 2 / 50 ≤ t * y ^ 2 / (25 * (β + t)) := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      <span class="lk">rw</span> [div_le_div_iff₀ (<span class="lk">by</span> norm_num) (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>      nlinarith [sq_nonneg y]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    linarith</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">rw</span> [h6] at h1</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">have</span> h9 : 0 &lt; 1 + y ^ 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">rw</span> [h5, ← div_eq_mul_inv, le_div_iff₀ h9]</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">set</span> E := Real.exp (t + (1 / 2 - β) * Real.log t - t * Real.log t)</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">have</span> hE : 0 ≤ E := Real.exp_nonneg _</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">set</span> N := ‖Gamma ((β + t : ℝ) + (√t * y : ℝ) * I)‖</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">have</span> h10 : N * ((1 + y ^ 2) / 50) ≤ Real.Gamma (β + t) :=</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    (mul_le_mul_of_nonneg_left h7 (norm_nonneg _)).trans h4</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> h11 := mul_le_mul_of_nonneg_right h10 hE</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  linarith</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

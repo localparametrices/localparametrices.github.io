@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/DegenerationBesselFold.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/DegenerationBesselFold.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/DegenerationBesselFold.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Bessel</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Bessel origin to hard-edge Bessel, by `ζ ↦ ζ²`</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The Bessel kernel at the origin of the spectrum lives on the whole real line. With the functions</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`J_{α ± 1/2}` its even and odd parts are hard-edge Bessel kernels of order `α ∓ 1/2` in the</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">squared variables. The function `J` is Mathlib's `Complex.besselJ`.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `besselOriginKernel α x y`: the kernel `K°_α`, for all real `x, y`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `besselOriginKernel_pos`, `besselOriginKernel_neg`: the formulas for `K°_α(x, y)` and</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `K°_α(x, -y)`, `x, y &gt; 0`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `besselHardKernel ν u v`: the hard-edge Bessel kernel `K^Be_ν`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `hasDerivAt_besselJ_sub_one`, `hasDerivAt_besselJ_add_one`: the two recurrences for `J_ν'`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `besselOriginKernel_add`, `besselOriginKernel_sub`: the even and the odd part.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">The order may be any complex number.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">-/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> Complex</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-! ### The recurrences -/</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-- `J_ν' = J_{ν-1} - (ν / x) J_ν` [DLMF 10.6.2]. -/</span></span>
+<span class="ln" id="L31"><a id="hasDerivAt_besselJ_sub_one"></a><a class="no" href="#L31">31</a><span class="lk">theorem</span> hasDerivAt_besselJ_sub_one (ν : ℂ) {x : ℝ} (hx : 0 &lt; x) :</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    HasDerivAt (besselJ ν) (besselJ (ν - 1) x - ν / x * besselJ ν x) x := <span class="lk">by</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>  <span class="lk">have</span> hs : (x : ℂ) ∈ slitPlane := ofReal_mem_slitPlane.2 hx</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">have</span> h0 : (x : ℂ) ≠ 0 := ofReal_ne_zero.2 hx.ne'</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">refine</span> (analyticAt_besselJ ν hs).differentiableAt.hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">have</span> h := mul_deriv_besselJ_eq_besselJ_sub_one ν hs</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  field_simp</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  linear_combination h</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a><span class="lc">/-- `J_ν' = -J_{ν+1} + (ν / x) J_ν` [DLMF 10.6.2]. -/</span></span>
+<span class="ln" id="L41"><a id="hasDerivAt_besselJ_add_one"></a><a class="no" href="#L41">41</a><span class="lk">theorem</span> hasDerivAt_besselJ_add_one (ν : ℂ) {x : ℝ} (hx : 0 &lt; x) :</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    HasDerivAt (besselJ ν) (-besselJ (ν + 1) x + ν / x * besselJ ν x) x := <span class="lk">by</span></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> hs : (x : ℂ) ∈ slitPlane := ofReal_mem_slitPlane.2 hx</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">have</span> h0 : (x : ℂ) ≠ 0 := ofReal_ne_zero.2 hx.ne'</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">refine</span> (analyticAt_besselJ ν hs).differentiableAt.hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">have</span> h := mul_deriv_besselJ_eq_besselJ_add_one ν hs</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  field_simp</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  linear_combination h</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lc">/-! ### The kernels -/</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a><span class="lc">/-- The Bessel kernel at the origin of the spectrum,</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a><span class="lc">`(√|x| √|y| / 2) (sgn x J_{α+1/2}(|x|) J_{α-1/2}(|y|) - sgn y J_{α-1/2}(|x|) J_{α+1/2}(|y|))`</span></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a><span class="lc">divided by `x - y`. -/</span></span>
+<span class="ln" id="L55"><a id="besselOriginKernel"></a><a class="no" href="#L55">55</a><span class="lk">noncomputable</span> <span class="lk">def</span> besselOriginKernel (α : ℂ) (x y : ℝ) : ℂ :=</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  (√(|x| * |y|) : ℝ) / 2 *</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    ((SignType.sign x : ℝ) * besselJ (α + 1 / 2) (|x| : ℝ) * besselJ (α - 1 / 2) (|y| : ℝ) -</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>      (SignType.sign y : ℝ) * besselJ (α - 1 / 2) (|x| : ℝ) * besselJ (α + 1 / 2) (|y| : ℝ)) /</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    (x - y)</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a><span class="lc">/-- The hard-edge Bessel kernel</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lc">`(J_ν(√u) √v J_ν'(√v) - √u J_ν'(√u) J_ν(√v)) / (2 (u - v))`. -/</span></span>
+<span class="ln" id="L63"><a id="besselHardKernel"></a><a class="no" href="#L63">63</a><span class="lk">noncomputable</span> <span class="lk">def</span> besselHardKernel (ν : ℂ) (u v : ℝ) : ℂ :=</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  (besselJ ν (√u : ℝ) * ((√v : ℝ) * deriv (besselJ ν) (√v : ℝ)) -</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    (√u : ℝ) * deriv (besselJ ν) (√u : ℝ) * besselJ ν (√v : ℝ)) / (2 * (u - v))</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a><span class="lc">/-- `K°_α(x, y)` for `x, y &gt; 0`. -/</span></span>
+<span class="ln" id="L68"><a id="besselOriginKernel_pos"></a><a class="no" href="#L68">68</a><span class="lk">theorem</span> besselOriginKernel_pos (α : ℂ) {x y : ℝ} (hx : 0 &lt; x) (hy : 0 &lt; y) :</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    besselOriginKernel α x y = (√(x * y) : ℝ) / 2 *</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      (besselJ (α + 1 / 2) x * besselJ (α - 1 / 2) y -</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>        besselJ (α - 1 / 2) x * besselJ (α + 1 / 2) y) / (x - y) := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  <span class="lk">simp</span> [besselOriginKernel, abs_of_pos hx, abs_of_pos hy, sign_pos hx, sign_pos hy]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a><span class="lc">/-- `K°_α(x, -y)` for `x, y &gt; 0`. -/</span></span>
+<span class="ln" id="L75"><a id="besselOriginKernel_neg"></a><a class="no" href="#L75">75</a><span class="lk">theorem</span> besselOriginKernel_neg (α : ℂ) {x y : ℝ} (hx : 0 &lt; x) (hy : 0 &lt; y) :</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    besselOriginKernel α x (-y) = (√(x * y) : ℝ) / 2 *</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      (besselJ (α + 1 / 2) x * besselJ (α - 1 / 2) y +</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>        besselJ (α - 1 / 2) x * besselJ (α + 1 / 2) y) / (x + y) := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">simp</span> [besselOriginKernel, abs_of_pos hx, abs_of_pos hy, sign_pos hx, sign_neg (neg_neg_of_pos hy)]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a><span class="lc">/-! ### The even and the odd part -/</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a id="sub_ne"></a><a class="no" href="#L83">83</a><span class="lk">private</span> <span class="lk">theorem</span> sub_ne {x y : ℝ} (hxy : x ≠ y) : (x - y : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">rw</span> [← ofReal_sub, ofReal_ne_zero]; <span class="lk">exact</span> sub_ne_zero.2 hxy</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a id="add_ne"></a><a class="no" href="#L86">86</a><span class="lk">private</span> <span class="lk">theorem</span> add_ne {x y : ℝ} (hx : 0 &lt; x) (hy : 0 &lt; y) : (x + y : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">rw</span> [← ofReal_add, ofReal_ne_zero]; positivity</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a></span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a><span class="lc">/-- **The even part**: `K°_α(x, y) + K°_α(x, -y) = 2 √(xy) K^Be_{α-1/2}(x², y²)`. -/</span></span>
+<span class="ln" id="L90"><a id="besselOriginKernel_add"></a><a class="no" href="#L90">90</a><span class="lk">theorem</span> besselOriginKernel_add (α : ℂ) {x y : ℝ} (hx : 0 &lt; x) (hy : 0 &lt; y) (hxy : x ≠ y) :</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    besselOriginKernel α x y + besselOriginKernel α x (-y) =</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      2 * (√(x * y) : ℝ) * besselHardKernel (α - 1 / 2) (x ^ 2) (y ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">have</span> h1 := sub_ne hxy</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> h2 := add_ne hx hy</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h3 : (x ^ 2 - y ^ 2 : ℂ) ≠ 0 := <span class="lk">by</span> <span class="lk">rw</span> [sq_sub_sq]; <span class="lk">exact</span> mul_ne_zero h2 h1</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">have</span> hx0 : (x : ℂ) ≠ 0 := ofReal_ne_zero.2 hx.ne'</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">have</span> hy0 : (y : ℂ) ≠ 0 := ofReal_ne_zero.2 hy.ne'</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">rw</span> [besselOriginKernel_pos α hx hy, besselOriginKernel_neg α hx hy, besselHardKernel,</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    Real.sqrt_sq hx.le, Real.sqrt_sq hy.le, (hasDerivAt_besselJ_add_one _ hx).deriv,</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    (hasDerivAt_besselJ_add_one _ hy).deriv, <span class="lk">show</span> α - 1 / 2 + 1 = α + 1 / 2 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  push_cast</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  field_simp</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  ring</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a><span class="lc">/-- **The odd part**: `K°_α(x, y) - K°_α(x, -y) = 2 √(xy) K^Be_{α+1/2}(x², y²)`. -/</span></span>
+<span class="ln" id="L106"><a id="besselOriginKernel_sub"></a><a class="no" href="#L106">106</a><span class="lk">theorem</span> besselOriginKernel_sub (α : ℂ) {x y : ℝ} (hx : 0 &lt; x) (hy : 0 &lt; y) (hxy : x ≠ y) :</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    besselOriginKernel α x y - besselOriginKernel α x (-y) =</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      2 * (√(x * y) : ℝ) * besselHardKernel (α + 1 / 2) (x ^ 2) (y ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">have</span> h1 := sub_ne hxy</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> h2 := add_ne hx hy</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">have</span> h3 : (x ^ 2 - y ^ 2 : ℂ) ≠ 0 := <span class="lk">by</span> <span class="lk">rw</span> [sq_sub_sq]; <span class="lk">exact</span> mul_ne_zero h2 h1</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">have</span> hx0 : (x : ℂ) ≠ 0 := ofReal_ne_zero.2 hx.ne'</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">have</span> hy0 : (y : ℂ) ≠ 0 := ofReal_ne_zero.2 hy.ne'</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">rw</span> [besselOriginKernel_pos α hx hy, besselOriginKernel_neg α hx hy, besselHardKernel,</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    Real.sqrt_sq hx.le, Real.sqrt_sq hy.le, (hasDerivAt_besselJ_sub_one _ hx).deriv,</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    (hasDerivAt_besselJ_sub_one _ hy).deriv, <span class="lk">show</span> α + 1 / 2 - 1 = α - 1 / 2 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  push_cast</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  field_simp</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  ring</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

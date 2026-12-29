@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/GeneralMeijerTheorem.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/GeneralMeijerTheorem.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/GeneralMeijerTheorem.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.GeneralMeijerAsymptotics</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Chapter 16: existence and uniqueness</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">* `meijerPsi_isBigO`: `Ψ = (1 + M₁ / ζ + O(ζ⁻²)) P₀ L₀ D` in all three sectors.</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `meijerPsi_isSolution`: the explicit matrix solves the model problem.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">* `meijerPsi_det`, `meijer_unique`: its determinant is one, and it is the only solution. This holds</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">  for all parameters with `ν 0 + ν j &gt; -1`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">-/</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">variable</span> {r : ℕ}</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">/-! ### The three sectors -/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a id="meijerCol_J3&#x27;"></a><a class="no" href="#L25">25</a><span class="lk">theorem</span> meijerCol_J3' (b : Fin (r + 1) → ℝ) (m : Fin (r + 1)) (ℓ : ℂ) :</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>    meijerCol b 0 m ℓ = ∑ l, meijerCol b 1 l ℓ * (Matrix.of <span class="lk">fun</span> i j : Fin (r + 1) ↦</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>      <span class="lk">if</span> j = 0 <span class="lk">then</span> meijerRho b i r / meijerRho b 0 r <span class="lk">else</span> <span class="lk">if</span> i = j <span class="lk">then</span> 1 <span class="lk">else</span> 0) l m := <span class="lk">by</span></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  change (<span class="lk">if</span> m = 0 <span class="lk">then</span> _ <span class="lk">else</span> _ : ℂ → ℂ) ℓ = ∑ l : Fin (r + 1), meijerSheet b l ℓ * _</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  <span class="lk">simp</span> only [Matrix.of_apply]</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  split_ifs <span class="lk">with</span> h</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  · beta_reduce</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    <span class="lk">rw</span> [meijerG0_eq_sum, Finset.sum_mul]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    <span class="lk">exact</span> Finset.sum_congr rfl <span class="lk">fun</span> l _ ↦ <span class="lk">by</span> <span class="lk">rw</span> [div_eq_mul_inv, mul_assoc]</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  · <span class="lk">simp</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lc">/-- In each sector the Wronskian matrix is the one of the first sector times a constant matrix,</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">whose nonzero entries belong to exponentially small terms. -/</span></span>
+<span class="ln" id="L38"><a id="exists_meijerW_eq_mul"></a><a class="no" href="#L38">38</a><span class="lk">theorem</span> exists_meijerW_eq_mul {φ : ℝ} (h0 : 0 &lt; φ) (b : Fin (r + 1) → ℝ) (s : Fin 3) :</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    ∃ A : Matrix (Fin (r + 1)) (Fin (r + 1)) ℂ, (∀ k, A k k = 1) ∧</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>      (∀ ℓ, meijerW b s ℓ = meijerW b 1 ℓ * A) ∧</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>      ∀ ζ ∈ sector (sectorLo (meijerAngle φ) s) (meijerAngle φ s), ∀ l k : Fin (r + 1), l ≠ k →</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>        A l k = 0 ∨ ‖exp (meijerPhase r l ζ - meijerPhase r k ζ)‖ ≤</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>          Real.exp (-(meijerGap r φ * ‖qRoot r ζ‖)) := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  fin_cases s</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  · <span class="lk">refine</span> ⟨.of <span class="lk">fun</span> i j ↦ <span class="lk">if</span> j = 0 <span class="lk">then</span> meijerRho b i r / meijerRho b 0 r <span class="lk">else</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      <span class="lk">if</span> i = j <span class="lk">then</span> 1 <span class="lk">else</span> 0, <span class="lk">fun</span> k ↦ ?_, <span class="lk">fun</span> ℓ ↦ meijerFrame_eq_mul b</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>        (differentiable_meijerCol b 1) (meijerCol_J3' b) ℓ, <span class="lk">fun</span> ζ hζ l k hlk ↦ ?_⟩</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    · <span class="lk">simp</span> only [Matrix.of_apply, ite_true]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      split_ifs <span class="lk">with</span> h</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>      · <span class="lk">rw</span> [h, Fin.val_zero, div_self (meijerRho_zero_ne_zero b r)]</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      · rfl</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    · by_cases hk : k = 0</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      · right</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>        <span class="lk">have</span> h2 : arg ζ &lt; -φ := hζ.2.2</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>        <span class="lk">rw</span> [hk] at hlk ⊢</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>        <span class="lk">exact</span> norm_exp_phase_zero h0 hζ.1 h2 (Nat.pos_of_ne_zero <span class="lk">fun</span> h ↦ hlk (Fin.ext h))</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>          (Nat.lt_succ_iff.1 l.isLt)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>      · left; <span class="lk">simp</span> [hk, hlk]</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  · <span class="lk">exact</span> ⟨1, <span class="lk">fun</span> k ↦ Matrix.one_apply_eq k, <span class="lk">fun</span> ℓ ↦ (Matrix.mul_one _).symm,</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>      <span class="lk">fun</span> ζ _ l k hlk ↦ Or.inl (Matrix.one_apply_ne hlk)⟩</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  · <span class="lk">refine</span> ⟨meijerJ1 b, <span class="lk">fun</span> k ↦ ?_, <span class="lk">fun</span> ℓ ↦ meijerW_J1 b ℓ, <span class="lk">fun</span> ζ hζ l k hlk ↦ ?_⟩</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    · <span class="lk">simp</span> only [meijerJ1, Matrix.of_apply, ite_true]</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>      split_ifs <span class="lk">with</span> h</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      · <span class="lk">rw</span> [h, Fin.val_last, div_self (meijerRho_self_ne_zero b le_rfl)]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      · rfl</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    · by_cases hk : k = Fin.last r</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      · right</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>        <span class="lk">have</span> h2 : φ &lt; arg ζ := hζ.2.1</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>        <span class="lk">rw</span> [hk] at hlk ⊢</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>        <span class="lk">refine</span> norm_exp_phase_two h0 hζ.1 h2 (lt_of_le_of_ne (Nat.lt_succ_iff.1 l.isLt) <span class="lk">fun</span> h ↦ ?_)</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>        <span class="lk">exact</span> hlk (Fin.ext h)</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>      · left; <span class="lk">simp</span> [meijerJ1, hk, hlk]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a><span class="lc">/-- **The error in each sector**, before the normalization. -/</span></span>
+<span class="ln" id="L75"><a id="exists_meijer_error"></a><a class="no" href="#L75">75</a><span class="lk">theorem</span> exists_meijer_error {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) (hr : 0 &lt; r)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    (b : Fin (r + 1) → ℝ) (s : Fin 3) : ∃ K R : ℝ, 0 ≤ K ∧ 1 ≤ R ∧</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      ∀ ζ ∈ sector (sectorLo (meijerAngle φ) s) (meijerAngle φ s), arg ζ ≠ π →</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>        R ≤ ‖qRoot r ζ‖ → ∀ j k : Fin (r + 1),</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>        ‖meijerW b s (log ζ) j k * exp (-meijerPhase r k ζ) - meijerFormal b ζ j k‖ ≤</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>          K * (‖meijerPref r ζ‖ * (‖qRoot r ζ‖ ^ (2 * (r + 1)))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">obtain</span> ⟨K, R, hK, hR, h2⟩ := exists_meijer_sheet_bounds hr b</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">obtain</span> ⟨A, hA1, hA2, hA3⟩ := exists_meijerW_eq_mul h0 b s</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">have</span> hc := meijerGap_pos hr h0 h1</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">set</span> M : ℝ := ((r + 2 * (r + 1)).factorial : ℝ) / meijerGap r φ ^ (r + 2 * (r + 1))</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> hM : 0 ≤ M := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">set</span> S := ∑ l, ∑ k, ‖A l k‖</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> hS : ∀ k, ∑ l ∈ Finset.univ.erase k, ‖A l k‖ ≤ S := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">refine</span> (Finset.sum_le_sum_of_subset_of_nonneg (Finset.erase_subset _ _)</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>      <span class="lk">fun</span> _ _ _ ↦ norm_nonneg _).trans (Finset.sum_le_sum <span class="lk">fun</span> l _ ↦ ?_)</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    <span class="lk">exact</span> Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖A l k‖) (<span class="lk">fun</span> _ _ ↦ norm_nonneg _)</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>      (Finset.mem_univ k)</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> hS0 : 0 ≤ S := Finset.sum_nonneg <span class="lk">fun</span> _ _ ↦ Finset.sum_nonneg <span class="lk">fun</span> _ _ ↦ norm_nonneg _</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">refine</span> ⟨K + S * (K * M), R, <span class="lk">by</span> positivity, hR, <span class="lk">fun</span> ζ hζ hπ hx j k ↦ ?_⟩</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> hx0 : 0 &lt; ‖qRoot r ζ‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">set</span> p := ‖meijerPref r ζ‖</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">set</span> x := ‖qRoot r ζ‖</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">have</span> h3 := h2 ζ hζ.1 hπ hx j</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">have</span> h4 : meijerW b s (log ζ) j k * exp (-meijerPhase r k ζ) =</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>      meijerW b 1 (log ζ) j k * exp (-meijerPhase r k ζ) +</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>      ∑ l ∈ Finset.univ.erase k, meijerW b 1 (log ζ) j l * exp (-meijerPhase r l ζ) *</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>        (A l k * exp (meijerPhase r l ζ - meijerPhase r k ζ)) := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">rw</span> [hA2, Matrix.mul_apply, ← Finset.add_sum_erase _ _ (Finset.mem_univ k), hA1, mul_one,</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      add_mul, Finset.sum_mul]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>    congr 1</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> l _ ↦ ?_</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    <span class="lk">have</span> : exp (-meijerPhase r k ζ) = exp (-meijerPhase r l ζ) *</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>        exp (meijerPhase r l ζ - meijerPhase r k ζ) := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">have</span> h5 : ∀ l ∈ Finset.univ.erase k, ‖meijerW b 1 (log ζ) j l * exp (-meijerPhase r l ζ) *</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>      (A l k * exp (meijerPhase r l ζ - meijerPhase r k ζ))‖ ≤</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>        ‖A l k‖ * (K * M * (p * (x ^ (2 * (r + 1)))⁻¹)) := <span class="lk">by</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    intro l hl</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    rcases hA3 ζ hζ l k (Finset.ne_of_mem_erase hl) <span class="lk">with</span> h6 | h6</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    · <span class="lk">rw</span> [h6]; <span class="lk">simp</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    · <span class="lk">have</span> h7 := h6.trans (exp_neg_mul_pow_le hc hx0 (r + 2 * (r + 1)))</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>      <span class="lk">rw</span> [norm_mul, norm_mul (A l k)]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>      calc _ ≤ K * (p * x ^ r) * (‖A l k‖ * (M * (x ^ (r + 2 * (r + 1)))⁻¹)) := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>            gcongr</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>            <span class="lk">exact</span> (h3 l).2</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>        _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [pow_add]; field_simp</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">rw</span> [h4, add_sub_right_comm]</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">rw</span> [add_mul]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">refine</span> add_le_add (h3 k).1 ((norm_sum_le _ _).trans ((Finset.sum_le_sum h5).trans ?_))</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">rw</span> [← Finset.sum_mul, mul_assoc S]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">exact</span> mul_le_mul_of_nonneg_right (hS k) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a><span class="lc">/-! ### Normalization -/</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a></span>
+<span class="ln" id="L130"><a id="det_meijerC_zero"></a><a class="no" href="#L130">130</a><span class="lk">theorem</span> det_meijerC_zero (b : Fin (r + 1) → ℝ) : (meijerC b 0).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">rw</span> [Matrix.det_of_isLowerTriangular]</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  · <span class="lk">refine</span> Finset.prod_eq_one <span class="lk">fun</span> j _ ↦ ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">simp</span> [meijerC, meijerQ]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  · intro i j (hij : i &lt; j)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">simp</span> only [meijerC, Matrix.of_apply, mul_zero, add_zero]</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">exact</span> ite_eq_right (not_le.2 hij)</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a id="isUnit_det_meijerC_zero"></a><a class="no" href="#L138">138</a><span class="lk">theorem</span> isUnit_det_meijerC_zero (b : Fin (r + 1) → ℝ) : IsUnit (meijerC b 0).det := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">rw</span> [det_meijerC_zero]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a></span>
+<span class="ln" id="L141"><a id="det_meijerP0_mul_L0"></a><a class="no" href="#L141">141</a><span class="lk">theorem</span> det_meijerP0_mul_L0 {ζ : ℂ} (h : ζ ≠ 0) : (meijerP0 r ζ * meijerL0 r).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">rw</span> [Matrix.det_mul, det_meijerP0 r h, det_meijerL0, one_mul]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a></span>
+<span class="ln" id="L144"><a id="norm_inv_P0_L0_le"></a><a class="no" href="#L144">144</a><span class="lk">theorem</span> norm_inv_P0_L0_le {ζ : ℂ} (h : ζ ≠ 0) (hx : 1 ≤ ‖qRoot r ζ‖) (l k : Fin (r + 1)) :</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    ‖(meijerP0 r ζ * meijerL0 r)⁻¹ l k‖ ≤ ‖meijerL0 r k l‖ * ‖meijerPref r ζ‖⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">have</span> h1 : (meijerP0 r ζ * meijerL0 r)⁻¹ = (meijerL0 r).conjTranspose *</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      Matrix.diagonal <span class="lk">fun</span> j : Fin (r + 1) ↦ (meijerPref r ζ * qRoot r ζ ^ (j : ℕ))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">refine</span> Matrix.inv_eq_left_inv ?_</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">have</span> h2 : (Matrix.diagonal <span class="lk">fun</span> j : Fin (r + 1) ↦</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>        (meijerPref r ζ * qRoot r ζ ^ (j : ℕ))⁻¹) * meijerP0 r ζ = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      <span class="lk">rw</span> [meijerP0, Matrix.diagonal_mul_diagonal, ← Matrix.diagonal_one]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      congr 1; funext j</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      <span class="lk">rw</span> [meijerP0_apply h]</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      <span class="lk">exact</span> inv_mul_cancel₀ (mul_ne_zero (meijerPref_ne_zero h) (pow_ne_zero _ (qRoot_ne_zero h)))</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    <span class="lk">rw</span> [Matrix.mul_assoc, ← Matrix.mul_assoc _ (meijerP0 r ζ), h2, Matrix.one_mul,</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      meijerL0_conjTranspose_mul]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">rw</span> [h1, Matrix.mul_diagonal, Matrix.conjTranspose_apply, norm_mul, norm_star, norm_inv, norm_mul,</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    norm_pow, mul_inv]</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  gcongr</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">exact</span> mul_le_of_le_one_right (<span class="lk">by</span> positivity) (inv_le_one_of_one_le₀ (one_le_pow₀ hx))</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a><span class="lc">/-- The normalized solution, in terms of the error matrix. -/</span></span>
+<span class="ln" id="L163"><a id="meijer_normalized"></a><a class="no" href="#L163">163</a><span class="lk">theorem</span> meijer_normalized {b : Fin (r + 1) → ℝ} {ζ : ℂ} (h : ζ ≠ 0)</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    (W : Matrix (Fin (r + 1)) (Fin (r + 1)) ℂ) :</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    (meijerC b 0)⁻¹ * W * (meijerRight r ζ)⁻¹ - (1 + ζ⁻¹ • meijerM1 b) =</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      (meijerC b 0)⁻¹ * (ζ⁻¹ ^ 2 • meijerC b 2 +</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>        (W * (Matrix.diagonal <span class="lk">fun</span> k : Fin (r + 1) ↦ exp (-meijerPhase r k ζ)) -</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>          meijerFormal b ζ) * (meijerP0 r ζ * meijerL0 r)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> h1 : (Matrix.diagonal <span class="lk">fun</span> k : Fin (r + 1) ↦ exp (meijerPhase r k ζ))⁻¹ =</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      Matrix.diagonal <span class="lk">fun</span> k : Fin (r + 1) ↦ exp (-meijerPhase r k ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">refine</span> Matrix.inv_eq_left_inv ?_</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">rw</span> [Matrix.diagonal_mul_diagonal, ← Matrix.diagonal_one]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    congr 1; funext k</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">rw</span> [← exp_add, neg_add_cancel, exp_zero]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> h2 : IsUnit (meijerP0 r ζ * meijerL0 r).det := <span class="lk">by</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [det_meijerP0_mul_L0 h]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  <span class="lk">have</span> h3 := Matrix.nonsing_inv_mul _ (isUnit_det_meijerC_zero b)</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">rw</span> [meijerRight, Matrix.mul_inv_rev, h1, meijerFormal, Matrix.sub_mul,</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    Matrix.mul_nonsing_inv_cancel_right _ _ h2, meijerM1]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">simp</span> only [Matrix.mul_add, Matrix.mul_sub, h3, Matrix.mul_smul, Matrix.mul_assoc]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  abel</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a></span>
+<span class="ln" id="L183"><a id="eventually_le_norm_qRoot"></a><a class="no" href="#L183">183</a><span class="lk">theorem</span> eventually_le_norm_qRoot (r : ℕ) (R : ℝ) :</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    ∀ᶠ ζ <span class="lk">in</span> cobounded ℂ, R ≤ ‖qRoot r ζ‖ := <span class="lk">by</span></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  filter_upwards [tendsto_norm_cobounded_atTop.eventually_ge_atTop (|R| ^ (r + 1))] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">rw</span> [← norm_qRoot_pow r ζ] at hζ</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">exact</span> (le_abs_self R).trans (le_of_pow_le_pow_left₀ r.succ_ne_zero (norm_nonneg _) hζ)</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a><span class="lc">/-- **The asymptotics of the solution at infinity.** -/</span></span>
+<span class="ln" id="L190"><a id="meijerPsi_isBigO"></a><a class="no" href="#L190">190</a><span class="lk">theorem</span> meijerPsi_isBigO {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) (hr : 0 &lt; r) (b : Fin (r + 1) → ℝ)</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    (μ : Fin (r + 1) → ℕ) :</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    (<span class="lk">fun</span> z ↦ ((meijerRHP φ b μ).leftFactor z)⁻¹ * meijerPsi φ b z *</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      ((meijerRHP φ b μ).rightFactor z)⁻¹ - (meijerRHP φ b μ).expansion z)</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>        =O[(meijerRHP φ b μ).atInfinity] <span class="lk">fun</span> z ↦ ‖z‖ ^ (-(meijerRHP φ b μ).decay) := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lc">-- it is enough to consider one sector</span></span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  suffices h : ∀ s : Fin 3, (<span class="lk">fun</span> z ↦ (meijerC b 0)⁻¹ * meijerW b s (log z) *</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      (meijerRight r z)⁻¹ - (1 + z⁻¹ • meijerM1 b)) =O[cobounded ℂ ⊓</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>        𝓟 (sector (sectorLo (meijerAngle φ) s) (meijerAngle φ s))] <span class="lk">fun</span> z ↦ ‖z‖ ^ (-2 : ℝ) <span class="lk">by</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    choose c hc using <span class="lk">fun</span> s ↦ (h s).bound</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">refine</span> .of_bound (∑ s, |c s|) ?_</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    <span class="lk">have</span> h2 := eventually_all.2 <span class="lk">fun</span> s ↦ eventually_inf_principal.1 (hc s)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">refine</span> eventually_inf_principal.2 ?_</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    filter_upwards [h2] <span class="lk">with</span> z hz hzc</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">obtain</span> ⟨h3, s, h4⟩ := (meijerAngle_isSectorAngles h0 h1).exists_sector (<span class="lk">fun</span> _ ↦ rfl) hzc</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">have</span> h5 := hz s ⟨h3, h4⟩</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    <span class="lk">have</span> h6 : meijerPsi φ b z = (meijerC b 0)⁻¹ * meijerW b s (log z) := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      <span class="lk">obtain</span> ⟨h7, h8⟩ := h4</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      fin_cases s</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>      · change arg z &lt; -φ at h8</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>        <span class="lk">rw</span> [meijerPsi, ite_eq_left h8]; rfl</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      · change -φ &lt; arg z at h7</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>        change arg z &lt; φ at h8</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>        <span class="lk">rw</span> [meijerPsi, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_left h8]; rfl</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      · change φ &lt; arg z at h7</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>        <span class="lk">rw</span> [meijerPsi, ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]; rfl</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    change ‖(1 : Matrix (Fin (r + 1)) (Fin (r + 1)) ℂ)⁻¹ * meijerPsi φ b z * (meijerRight r z)⁻¹ -</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      (1 + z⁻¹ • meijerM1 b)‖ ≤ _ * ‖‖z‖ ^ (-2 : ℝ)‖</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">rw</span> [inv_one, one_mul, h6]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">refine</span> h5.trans (mul_le_mul_of_nonneg_right ?_ (norm_nonneg _))</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    <span class="lk">exact</span> (le_abs_self _).trans (Finset.single_le_sum (f := <span class="lk">fun</span> s ↦ |c s|)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      (<span class="lk">fun</span> _ _ ↦ abs_nonneg _) (Finset.mem_univ s))</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  intro s</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">obtain</span> ⟨K, R, hK, hR, h2⟩ := exists_meijer_error h0 h1 hr b s</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">set</span> l := cobounded ℂ ⊓ 𝓟 (sector (sectorLo (meijerAngle φ) s) (meijerAngle φ s))</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> hev : ∀ᶠ z <span class="lk">in</span> l, z ∈ sector (sectorLo (meijerAngle φ) s) (meijerAngle φ s) ∧</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>      R ≤ ‖qRoot r z‖ :=</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    (eventually_inf_principal.2 (.of_forall <span class="lk">fun</span> _ h ↦ h)).and</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>      ((eventually_le_norm_qRoot r R).filter_mono inf_le_left)</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> hang : ∀ z ∈ sector (sectorLo (meijerAngle φ) s) (meijerAngle φ s), arg z ≠ π := <span class="lk">by</span></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    intro z hz</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">have</span> h3 := (meijerAngle_isSectorAngles h0 h1).mem s</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">exact</span> (hz.2.2.trans_le h3.2).ne</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hpow : ∀ z : ℂ, z ≠ 0 → ‖z‖ ^ (-2 : ℝ) = ‖z⁻¹ ^ 2‖ := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    <span class="lk">rw</span> [norm_pow, norm_inv, Real.rpow_neg (norm_nonneg _), inv_pow]; norm_cast</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">refine</span> (isBigO_matrix <span class="lk">fun</span> i k ↦ ?_).congr' (hev.mono <span class="lk">fun</span> z hz ↦ (meijer_normalized hz.1.1</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    (meijerW b s (log z))).symm) .rfl</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">simp</span> only [Matrix.mul_apply (M := (meijerC b 0)⁻¹), Matrix.add_apply, Matrix.smul_apply,</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    smul_eq_mul]</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">refine</span> .fun_sum <span class="lk">fun</span> j _ ↦ IsBigO.const_mul_left (IsBigO.add ?_ ?_) _</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  · <span class="lk">refine</span> .of_bound ‖meijerC b 2 j k‖ ?_</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    filter_upwards [hev] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">rw</span> [hpow z hz.1.1, norm_mul, norm_norm, mul_comm]</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  · <span class="lk">simp</span> only [Matrix.mul_apply (N := (_ * _)⁻¹)]</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    <span class="lk">refine</span> .fun_sum <span class="lk">fun</span> m _ ↦ .of_bound (K * ‖meijerL0 r k m‖) ?_</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    filter_upwards [hev] <span class="lk">with</span> z ⟨hz, hzR⟩</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">have</span> hx : 1 ≤ ‖qRoot r z‖ := hR.trans hzR</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    <span class="lk">have</span> h3 := h2 z hz (hang z hz) hzR j m</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    <span class="lk">have</span> h4 := norm_inv_P0_L0_le hz.1 hx m k</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    <span class="lk">have</span> h5 : 0 &lt; ‖meijerPref r z‖ := norm_pos_iff.2 (meijerPref_ne_zero hz.1)</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    <span class="lk">have</span> h6 : ‖z⁻¹ ^ 2‖ = (‖qRoot r z‖ ^ (2 * (r + 1)))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      <span class="lk">rw</span> [norm_pow, norm_inv, ← norm_qRoot_pow r z, inv_pow, ← pow_mul, mul_comm]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    <span class="lk">rw</span> [norm_mul, hpow z hz.1, norm_norm, h6, Matrix.sub_apply, Matrix.mul_diagonal]</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    calc _ ≤ K * (‖meijerPref r z‖ * (‖qRoot r z‖ ^ (2 * (r + 1)))⁻¹) *</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>          (‖meijerL0 r k m‖ * ‖meijerPref r z‖⁻¹) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      _ = _ := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a><span class="lc">/-! ### The main theorem -/</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a><span class="lc">/-- **The explicit matrix solves the general Meijer-G model problem**, for the exact powers of the</span></span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a><span class="lc">logarithm, and for all larger ones. -/</span></span>
+<span class="ln" id="L261"><a id="meijerPsi_isSolution"></a><a class="no" href="#L261">261</a><span class="lk">theorem</span> meijerPsi_isSolution {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) (hr : 0 &lt; r)</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    {b : Fin (r + 1) → ℝ} (hb : IsMeijerParam b) {μ : Fin (r + 1) → ℕ}</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    (hμ : ∀ m, meijerMult b m ≤ μ m) : (meijerRHP φ b μ).IsSolution (meijerPsi φ b) <span class="lk">where</span></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>  differentiableOn := meijerPsi_differentiableOn h0 h1 b μ</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  hasJump := meijerPsi_hasJump h0 h1 hb μ</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  localBehavior := meijerPsi_localBehavior h0 hb hμ</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  isBigO := meijerPsi_isBigO h0 h1 hr b μ</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a></span>
+<span class="ln" id="L269"><a id="meijerPsi_det"></a><a class="no" href="#L269">269</a><span class="lk">theorem</span> meijerPsi_det {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) (hr : 0 &lt; r) {b : Fin (r + 1) → ℝ}</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    (hb : IsMeijerParam b) (μ : Fin (r + 1) → ℕ) :</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    ∀ z ∈ (meijerRHP φ b μ).contourᶜ, (meijerPsi φ b z).det = 1 :=</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  (meijerPsi_isSolution h0 h1 hr hb (<span class="lk">fun</span> _ ↦ le_rfl)).det_eq_one_of_weak</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    (meijer_isUnimodular h0 h1 hr b _) (meijer_weak_det h0 h1 hb _)</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a><span class="lc">/-- **Uniqueness**: every solution is the explicit one. The powers `μ` of the logarithm in the</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a><span class="lc">local condition are arbitrary. -/</span></span>
+<span class="ln" id="L277"><a id="meijer_unique"></a><a class="no" href="#L277">277</a><span class="lk">theorem</span> meijer_unique {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) (hr : 0 &lt; r) {b : Fin (r + 1) → ℝ}</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    (hb : IsMeijerParam b) {μ : Fin (r + 1) → ℕ} {Ψ : ℂ → Matrix (Fin (r + 1)) (Fin (r + 1)) ℂ}</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    (h : (meijerRHP φ b μ).IsSolution Ψ) :</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    ∀ z ∈ (meijerRHP φ b μ).contourᶜ, Ψ z = meijerPsi φ b z := <span class="lk">by</span></span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lc">-- compare for powers of the logarithm which are large enough for both</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">set</span> μ' : Fin (r + 1) → ℕ := <span class="lk">fun</span> m ↦ max (μ m) (meijerMult b m)</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">have</span> h' : (meijerRHP φ b μ').IsSolution Ψ := <span class="lk">by</span></span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">refine</span> ⟨h.differentiableOn, h.hasJump, <span class="lk">fun</span> k i m ↦ (h.localBehavior k i m).trans ?_, h.isBigO⟩</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">refine</span> .of_bound 1 (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">have</span> h2 : (1 : ℝ) ≤ 1 + |Real.log ‖z‖| := <span class="lk">by</span> linarith [abs_nonneg (Real.log ‖z‖)]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity), Real.norm_of_nonneg (<span class="lk">by</span> positivity), one_mul]</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_left (pow_le_pow_right₀ h2 (le_max_left _ _)) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">exact</span> h'.eq_of_weak (meijerPsi_isSolution h0 h1 hr hb <span class="lk">fun</span> m ↦ le_max_right _ _)</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    (meijer_isUnimodular h0 h1 hr b μ') (meijerPsi_det h0 h1 hr hb μ')</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    (meijer_weak_mul_adjugate h0 h1 hb μ' h'.localBehavior)</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a><span class="lc">/-- Every solution has determinant one. -/</span></span>
+<span class="ln" id="L294"><a id="meijer_det_eq_one"></a><a class="no" href="#L294">294</a><span class="lk">theorem</span> meijer_det_eq_one {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) (hr : 0 &lt; r) {b : Fin (r + 1) → ℝ}</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    (hb : IsMeijerParam b) {μ : Fin (r + 1) → ℕ} {Ψ : ℂ → Matrix (Fin (r + 1)) (Fin (r + 1)) ℂ}</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    (h : (meijerRHP φ b μ).IsSolution Ψ) :</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    ∀ z ∈ (meijerRHP φ b μ).contourᶜ, (Ψ z).det = 1 := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">rw</span> [meijer_unique h0 h1 hr hb h z hz, meijerPsi_det h0 h1 hr hb μ z hz]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

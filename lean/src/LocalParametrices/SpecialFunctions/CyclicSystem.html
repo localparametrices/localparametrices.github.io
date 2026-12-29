@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/CyclicSystem.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/CyclicSystem.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/CyclicSystem.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.TailEstimate</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.RingTheory.RootsOfUnity.Complex</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.Deriv.ZPow</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">/-!</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc"># Formal and actual solutions of a cyclic linear system at infinity</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">The equation `∏ (ϑ - b j) f = (-1) ^ q z f`, written in the variable `t = z ^ (1 / q)` for the</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">functions `X j = exp (q t) t ^ (-g) (-t) ^ (-j) ϑ ^ j f`, becomes the system</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">`X j' = q (X j - X (j + 1)) - (g + j) / t * X j`, for `j &lt; q`, with</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">`X q = X 0 - ∑ m &lt; q, e m (-t) ^ (m - q) X m`,</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">where `e m` are the coefficients of the polynomial `∏ (x - b j)`. We put `q = r + 1`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `cyclicQ`: the coefficients of the formal solution `X j = ∑ n, Q n j t ^ (-n)`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `IsCyclicSolution`: the system.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `IsCyclicSolution.exists_norm_sub_le`: if a solution tends to a constant `c` along rays, in a</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">  direction in which the other modes grow, then it is asymptotic to `c` times the formal solution.</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">-/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> Complex Filter Topology Set Finset</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-! ### The formal solution -/</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- The coefficients of the formal solution. The first index is the power of `1 / t`. -/</span></span>
+<span class="ln" id="L35"><a id="cyclicQ"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> cyclicQ (r : ℕ) (g : ℂ) (e : ℕ → ℂ) : ℕ → ℕ → ℂ</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  | 0, _ =&gt; 1</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  | n + 1, j =&gt;</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    (∑ l ∈ range (r + 1), (g + l - (n + 1)) / (r + 1) *</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>        -∑ i ∈ range l, (g + i - n) / (r + 1) * cyclicQ r g e n i +</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>      e r * -∑ i ∈ range r, (g + i - n) / (r + 1) * cyclicQ r g e n i -</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>      ∑ i ∈ range (n + 1), <span class="lk">if</span> i + 1 ≤ r <span class="lk">then</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>        e (r - 1 - i) * (-1) ^ i * cyclicQ r g e (n - i) (r - 1 - i) <span class="lk">else</span> 0) / (n + 1) +</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    -∑ i ∈ range j, (g + i - n) / (r + 1) * cyclicQ r g e n i</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  termination_by n =&gt; n</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  decreasing_by all_goals omega</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lk">variable</span> {r : ℕ} {g : ℂ} {e : ℕ → ℂ}</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a id="cyclicQ_zero"></a><a class="no" href="#L49">49</a>@[<span class="lk">simp</span>] <span class="lk">theorem</span> cyclicQ_zero (j : ℕ) : cyclicQ r g e 0 j = 1 := <span class="lk">by</span> <span class="lk">rw</span> [cyclicQ]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- The recursion in the second index. -/</span></span>
+<span class="ln" id="L52"><a id="cyclicQ_succ_succ"></a><a class="no" href="#L52">52</a><span class="lk">theorem</span> cyclicQ_succ_succ (n j : ℕ) : cyclicQ r g e (n + 1) (j + 1) =</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    cyclicQ r g e (n + 1) j - (g + j - n) / (r + 1) * cyclicQ r g e n j := <span class="lk">by</span></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">rw</span> [cyclicQ, cyclicQ, sum_range_succ _ j]; ring</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="cyclicQ_eq_sub_sum"></a><a class="no" href="#L56">56</a><span class="lk">theorem</span> cyclicQ_eq_sub_sum (n j : ℕ) : cyclicQ r g e (n + 1) j =</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    cyclicQ r g e (n + 1) 0 - ∑ i ∈ range j, (g + i - n) / (r + 1) * cyclicQ r g e n i := <span class="lk">by</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  induction j <span class="lk">with</span></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  | succ j ih =&gt; <span class="lk">rw</span> [cyclicQ_succ_succ, ih, sum_range_succ]; ring</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a id="sum_exponents"></a><a class="no" href="#L62">62</a><span class="lk">theorem</span> sum_exponents (hg : g = -e r - r / 2) (x : ℂ) :</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    ∑ l ∈ range (r + 1), (g + l - x) / (r + 1) = -e r - x := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">have</span> h0 : ((r : ℂ) + 1) ≠ 0 := <span class="lk">by</span> exact_mod_cast r.succ_ne_zero</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> h1 : ∑ l ∈ range (r + 1), (l : ℂ) = r * (r + 1) / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    <span class="lk">have</span> := congrArg (Nat.cast (R := ℂ)) (Finset.sum_range_id_mul_two (r + 1))</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    push_cast at this</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">rw</span> [eq_div_iff two_ne_zero, this]; ring</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">simp</span> only [div_eq_mul_inv _ ((r : ℂ) + 1)]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">rw</span> [← Finset.sum_mul, sum_sub_distrib, sum_add_distrib, h1, hg]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">simp</span> only [sum_const, card_range, nsmul_eq_mul]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  push_cast</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  field_simp</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  ring</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lc">/-- The closing relation, in the form which determines the coefficients. -/</span></span>
+<span class="ln" id="L77"><a id="cyclicQ_closing_aux"></a><a class="no" href="#L77">77</a><span class="lk">theorem</span> cyclicQ_closing_aux (hg : g = -e r - r / 2) (n : ℕ) :</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    ∑ l ∈ range (r + 1), (g + l - n) / (r + 1) * cyclicQ r g e n l =</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>      -e r * cyclicQ r g e n r + ∑ i ∈ range n, <span class="lk">if</span> i + 1 ≤ r <span class="lk">then</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>        e (r - 1 - i) * (-1) ^ i * cyclicQ r g e (n - 1 - i) (r - 1 - i) <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  cases n <span class="lk">with</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  | zero =&gt;</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    <span class="lk">have</span> := sum_exponents hg 0</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  | succ n =&gt;</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">have</span> hn : ((n : ℂ) + 1) ≠ 0 := <span class="lk">by</span> exact_mod_cast n.succ_ne_zero</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">set</span> T : ℕ → ℂ := <span class="lk">fun</span> j ↦ -∑ i ∈ range j, (g + i - n) / (r + 1) * cyclicQ r g e n i <span class="lk">with</span> hT</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    <span class="lk">set</span> V := ∑ i ∈ range (n + 1), <span class="lk">if</span> i + 1 ≤ r <span class="lk">then</span></span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>        e (r - 1 - i) * (-1) ^ i * cyclicQ r g e (n - i) (r - 1 - i) <span class="lk">else</span> 0 <span class="lk">with</span> hV</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>    <span class="lk">set</span> W := ∑ l ∈ range (r + 1), (g + l - (n + 1)) / (r + 1) * T l <span class="lk">with</span> hW</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">set</span> M := (W + e r * T r - V) / (n + 1) <span class="lk">with</span> hM</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> h1 : ∀ j, cyclicQ r g e (n + 1) j = M + T j := <span class="lk">fun</span> j ↦ <span class="lk">by</span> <span class="lk">rw</span> [cyclicQ]</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    <span class="lk">have</span> h2 := sum_exponents hg ((n : ℂ) + 1)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    <span class="lk">have</span> h3 : M * (n + 1) = W + e r * T r - V := <span class="lk">by</span> <span class="lk">rw</span> [hM]; field_simp</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">simp</span> only [h1, Nat.succ_sub_one, Nat.cast_add, Nat.cast_one]</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">simp</span> only [mul_add, sum_add_distrib, ← Finset.sum_mul, h2]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    <span class="lk">rw</span> [← hW]</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    clear_value M W V T</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    linear_combination hV - h3</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a><span class="lc">/-- **The closing relation** of the formal solution. -/</span></span>
+<span class="ln" id="L102"><a id="cyclicQ_closing"></a><a class="no" href="#L102">102</a><span class="lk">theorem</span> cyclicQ_closing (hg : g = -e r - r / 2) (n : ℕ) :</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    cyclicQ r g e (n + 1) (r + 1) = cyclicQ r g e (n + 1) 0 -</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      ∑ i ∈ range (n + 1), <span class="lk">if</span> i ≤ r <span class="lk">then</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>        e (r - i) * (-1) ^ (i + 1) * cyclicQ r g e (n - i) (r - i) <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">rw</span> [cyclicQ_eq_sub_sum, cyclicQ_closing_aux hg n, sum_range_succ']</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> : ∀ i, (<span class="lk">if</span> i + 1 ≤ r <span class="lk">then</span> e (r - (i + 1)) * (-1) ^ (i + 1 + 1) *</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      cyclicQ r g e (n - (i + 1)) (r - (i + 1)) <span class="lk">else</span> 0) = <span class="lk">if</span> i + 1 ≤ r <span class="lk">then</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      e (r - 1 - i) * (-1) ^ i * cyclicQ r g e (n - 1 - i) (r - 1 - i) <span class="lk">else</span> 0 := <span class="lk">fun</span> i ↦ <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    split_ifs</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    · <span class="lk">rw</span> [<span class="lk">show</span> r - (i + 1) = r - 1 - i <span class="lk">by</span> omega, <span class="lk">show</span> n - (i + 1) = n - 1 - i <span class="lk">by</span> omega]; ring</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    · rfl</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">simp</span> only [this]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">simp</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  ring</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lc">/-- A partial sum of the formal solution. -/</span></span>
+<span class="ln" id="L118"><a id="cyclicSum"></a><a class="no" href="#L118">118</a><span class="lk">noncomputable</span> <span class="lk">def</span> cyclicSum (r : ℕ) (g : ℂ) (e : ℕ → ℂ) (N j : ℕ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  ∑ n ∈ range N, cyclicQ r g e n j * t⁻¹ ^ n</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a id="hasDerivAt_cyclicSum"></a><a class="no" href="#L121">121</a><span class="lk">theorem</span> hasDerivAt_cyclicSum (N j : ℕ) {t : ℂ} (ht : t ≠ 0) :</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    HasDerivAt (cyclicSum r g e (N + 1) j)</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      ((r + 1) * (cyclicSum r g e (N + 1) j t - cyclicSum r g e (N + 1) (j + 1) t) -</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>        (g + j) / t * cyclicSum r g e (N + 1) j t +</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>        (g + j - N) * cyclicQ r g e N j * t⁻¹ ^ (N + 1)) t := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> h0 : ((r : ℂ) + 1) ≠ 0 := <span class="lk">by</span> exact_mod_cast r.succ_ne_zero</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> h1 : HasDerivAt (cyclicSum r g e (N + 1) j)</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      (∑ n ∈ range (N + 1), -(n * cyclicQ r g e n j * t⁻¹ ^ (n + 1))) t := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">refine</span> HasDerivAt.fun_sum <span class="lk">fun</span> n _ ↦ ?_</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">refine</span> (((hasDerivAt_inv ht).fun_pow n).const_mul (cyclicQ r g e n j)).congr_deriv ?_</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    cases n <span class="lk">with</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    | succ n =&gt; <span class="lk">rw</span> [Nat.add_sub_cancel, ← inv_pow]; push_cast; ring</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">refine</span> h1.congr_deriv ?_</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">have</span> h2 : (r + 1 : ℂ) * (cyclicSum r g e (N + 1) j t - cyclicSum r g e (N + 1) (j + 1) t) =</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      ∑ n ∈ range N, (g + j - n) * cyclicQ r g e n j * t⁻¹ ^ (n + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">rw</span> [cyclicSum, cyclicSum, ← sum_sub_distrib, sum_range_succ', mul_add, mul_sum]</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">simp</span> only [cyclicQ_zero, sub_self, mul_zero, add_zero]</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">refine</span> sum_congr rfl <span class="lk">fun</span> n _ ↦ ?_</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">rw</span> [cyclicQ_succ_succ]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    field_simp</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    ring</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">rw</span> [h2, cyclicSum, mul_sum, sum_range_succ, sum_range_succ (<span class="lk">fun</span> n ↦ (g + j) / t * _),</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    add_comm (∑ n ∈ range N, (g + j) / t * _), ← sub_sub, sub_right_comm, ← sum_sub_distrib]</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> h3 : ∀ n : ℕ, (g + j - n) * cyclicQ r g e n j * t⁻¹ ^ (n + 1) -</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      (g + j) / t * (cyclicQ r g e n j * t⁻¹ ^ n) = -(n * cyclicQ r g e n j * t⁻¹ ^ (n + 1)) :=</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">fun</span> n ↦ <span class="lk">by</span> <span class="lk">rw</span> [pow_succ]; ring</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">simp</span> only [h3]</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">rw</span> [pow_succ]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  ring</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a><span class="lc">/-- The defect of the closing relation for a partial sum. -/</span></span>
+<span class="ln" id="L153"><a id="cyclicDefect"></a><a class="no" href="#L153">153</a><span class="lk">noncomputable</span> <span class="lk">def</span> cyclicDefect (r : ℕ) (g : ℂ) (e : ℕ → ℂ) (N : ℕ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  cyclicSum r g e (N + 1) (r + 1) t - cyclicSum r g e (N + 1) 0 t +</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    ∑ m ∈ range (r + 1), e m * (-t)⁻¹ ^ (r + 1 - m) * cyclicSum r g e (N + 1) m t</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a id="exists_norm_cyclicDefect_le"></a><a class="no" href="#L157">157</a><span class="lk">theorem</span> exists_norm_cyclicDefect_le (hg : g = -e r - r / 2) (N : ℕ) :</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    ∃ K : ℝ, 0 ≤ K ∧ ∀ t : ℂ, 1 ≤ ‖t‖ →</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      ‖cyclicDefect r g e N t‖ ≤ K * (‖t‖⁻¹) ^ (N + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">set</span> F : ℕ → ℕ → ℂ := <span class="lk">fun</span> i p ↦ e (r - i) * (-1) ^ (i + 1) * cyclicQ r g e p (r - i) <span class="lk">with</span> hF</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">refine</span> ⟨∑ i ∈ range (r + 1), ∑ p ∈ range (N + 1), ‖F i p‖, <span class="lk">by</span> positivity, <span class="lk">fun</span> t ht ↦ ?_⟩</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">have</span> h1 : ∑ m ∈ range (r + 1), e m * (-t)⁻¹ ^ (r + 1 - m) * cyclicSum r g e (N + 1) m t =</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>      ∑ i ∈ range (r + 1), ∑ p ∈ range (N + 1), F i p * t⁻¹ ^ (i + p + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    <span class="lk">rw</span> [← sum_range_reflect]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    <span class="lk">refine</span> sum_congr rfl <span class="lk">fun</span> i hi ↦ ?_</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    <span class="lk">have</span> hi' : i ≤ r := Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">rw</span> [<span class="lk">show</span> r + 1 - 1 - i = r - i <span class="lk">by</span> omega, <span class="lk">show</span> r + 1 - (r - i) = i + 1 <span class="lk">by</span> omega, cyclicSum,</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      mul_sum]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">refine</span> sum_congr rfl <span class="lk">fun</span> p _ ↦ ?_</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">simp</span> only [hF]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">rw</span> [inv_neg, neg_pow, <span class="lk">show</span> i + p + 1 = i + 1 + p <span class="lk">by</span> ring, pow_add _ (i + 1) p]</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    ring</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> h2 : cyclicSum r g e (N + 1) (r + 1) t - cyclicSum r g e (N + 1) 0 t =</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>      -∑ i ∈ range (r + 1), ∑ p ∈ range (N + 1),</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>        <span class="lk">if</span> i + p &lt; N <span class="lk">then</span> F i p * t⁻¹ ^ (i + p + 1) <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">have</span> h3 : cyclicSum r g e (N + 1) (r + 1) t - cyclicSum r g e (N + 1) 0 t =</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>        -∑ n ∈ range N, ∑ i ∈ range (n + 1),</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>          <span class="lk">if</span> i ≤ r <span class="lk">then</span> F i (n - i) * t⁻¹ ^ (n + 1) <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      <span class="lk">rw</span> [cyclicSum, cyclicSum, ← sum_sub_distrib, sum_range_succ', ← sum_neg_distrib]</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      <span class="lk">simp</span> only [cyclicQ_zero, sub_self, add_zero]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      <span class="lk">refine</span> sum_congr rfl <span class="lk">fun</span> n _ ↦ ?_</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      <span class="lk">rw</span> [cyclicQ_closing hg, sub_mul, sub_sub_cancel_left, sum_mul]</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>      <span class="lk">refine</span> congrArg Neg.neg (sum_congr rfl <span class="lk">fun</span> i _ ↦ ?_)</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      split_ifs</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      · rfl</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      · <span class="lk">rw</span> [zero_mul]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">rw</span> [h3]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">refine</span> congrArg Neg.neg ?_</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">rw</span> [sum_sigma', sum_sigma', ← sum_filter, ← sum_filter]</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">refine</span> sum_nbij' (<span class="lk">fun</span> x ↦ ⟨x.2, x.1 - x.2⟩) (<span class="lk">fun</span> x ↦ ⟨x.1 + x.2, x.1⟩) ?_ ?_ ?_ ?_ ?_</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    · rintro ⟨n, i⟩ h</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      <span class="lk">simp</span> only [mem_filter, mem_sigma, Finset.mem_range] at h ⊢</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      omega</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    · rintro ⟨i, p⟩ h</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>      <span class="lk">simp</span> only [mem_filter, mem_sigma, Finset.mem_range] at h ⊢</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      omega</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    · rintro ⟨n, i⟩ h</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>      <span class="lk">simp</span> only [mem_filter, mem_sigma, Finset.mem_range] at h</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      <span class="lk">simp</span> only [Sigma.mk.injEq, heq_eq_eq, and_true]</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      omega</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    · rintro ⟨i, p⟩ h</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      <span class="lk">simp</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    · rintro ⟨n, i⟩ h</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      <span class="lk">simp</span> only [mem_filter, mem_sigma, Finset.mem_range] at h</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>      <span class="lk">simp</span> only</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      <span class="lk">rw</span> [<span class="lk">show</span> i + (n - i) + 1 = n + 1 <span class="lk">by</span> omega]</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">rw</span> [cyclicDefect, h1, h2, neg_add_eq_sub, ← sum_sub_distrib, sum_mul]</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">refine</span> (norm_sum_le _ _).trans (sum_le_sum <span class="lk">fun</span> i _ ↦ ?_)</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">rw</span> [← sum_sub_distrib, sum_mul]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">refine</span> (norm_sum_le _ _).trans (sum_le_sum <span class="lk">fun</span> p _ ↦ ?_)</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> h4 : 0 ≤ ‖t‖⁻¹ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">have</span> h5 : ‖t‖⁻¹ ≤ 1 := inv_le_one_of_one_le₀ ht</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  split_ifs <span class="lk">with</span> h</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  · <span class="lk">rw</span> [sub_self, norm_zero]; positivity</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  · <span class="lk">rw</span> [sub_zero, norm_mul, norm_pow, norm_inv]</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_left (pow_le_pow_of_le_one h4 h5 (<span class="lk">by</span> omega)) (norm_nonneg _)</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a><span class="lc">/-! ### Discrete Fourier transform -/</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-- The primitive root of unity `exp (2 π i / (r + 1))`. -/</span></span>
+<span class="ln" id="L221"><a id="cyclicRoot"></a><a class="no" href="#L221">221</a><span class="lk">noncomputable</span> <span class="lk">def</span> cyclicRoot (r : ℕ) : ℂ := exp (2 * π * I / (r + 1 : ℕ))</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a></span>
+<span class="ln" id="L223"><a id="isPrimitiveRoot_cyclicRoot"></a><a class="no" href="#L223">223</a><span class="lk">theorem</span> isPrimitiveRoot_cyclicRoot (r : ℕ) : IsPrimitiveRoot (cyclicRoot r) (r + 1) :=</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  Complex.isPrimitiveRoot_exp _ r.succ_ne_zero</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a></span>
+<span class="ln" id="L226"><a id="norm_cyclicRoot"></a><a class="no" href="#L226">226</a><span class="lk">theorem</span> norm_cyclicRoot (r : ℕ) : ‖cyclicRoot r‖ = 1 :=</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  (isPrimitiveRoot_cyclicRoot r).norm'_eq_one r.succ_ne_zero</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a><span class="lc">/-- The modes of a vector `z 0, …, z r`. -/</span></span>
+<span class="ln" id="L230"><a id="cyclicMode"></a><a class="no" href="#L230">230</a><span class="lk">noncomputable</span> <span class="lk">def</span> cyclicMode (r k : ℕ) (z : ℕ → ℂ) : ℂ :=</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  ∑ j ∈ range (r + 1), cyclicRoot r ^ (k * j) * z j</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a></span>
+<span class="ln" id="L233"><a id="sum_cyclicRoot_pow"></a><a class="no" href="#L233">233</a><span class="lk">theorem</span> sum_cyclicRoot_pow {j l : ℕ} (hj : j ≤ r) (hl : l ≤ r) :</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    ∑ k ∈ range (r + 1), (cyclicRoot r ^ (k * j))⁻¹ * cyclicRoot r ^ (k * l) =</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>      <span class="lk">if</span> j = l <span class="lk">then</span> (r + 1 : ℂ) <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">have</span> h := isPrimitiveRoot_cyclicRoot r</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">have</span> h0 : cyclicRoot r ≠ 0 := h.ne_zero r.succ_ne_zero</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  split_ifs <span class="lk">with</span> hjl</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  · subst hjl</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">simp</span> [inv_mul_cancel₀ (pow_ne_zero _ h0)]</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  · <span class="lk">set</span> x := (cyclicRoot r ^ j)⁻¹ * cyclicRoot r ^ l</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">have</span> h1 : x ≠ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      intro hx</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>      <span class="lk">rw</span> [inv_mul_eq_one₀ (pow_ne_zero _ h0)] at hx</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      <span class="lk">exact</span> hjl (h.pow_inj (<span class="lk">by</span> omega) (<span class="lk">by</span> omega) hx)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">have</span> h2 : x ^ (r + 1) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      <span class="lk">rw</span> [mul_pow, inv_pow, ← pow_mul, ← pow_mul, mul_comm j, mul_comm l, pow_mul, pow_mul,</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>        h.pow_eq_one]</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">simp</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    <span class="lk">have</span> h3 : ∀ k, (cyclicRoot r ^ (k * j))⁻¹ * cyclicRoot r ^ (k * l) = x ^ k := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>      <span class="lk">rw</span> [mul_pow, inv_pow, ← pow_mul, ← pow_mul, mul_comm j, mul_comm l]</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    <span class="lk">simp</span> only [h3]</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">have</span> := geom_sum_mul x (r + 1)</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">rw</span> [h2, sub_self] at this</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    <span class="lk">exact</span> (mul_eq_zero.1 this).resolve_right (sub_ne_zero.2 h1)</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a><span class="lc">/-- Inversion of the discrete Fourier transform. -/</span></span>
+<span class="ln" id="L258"><a id="sum_cyclicMode"></a><a class="no" href="#L258">258</a><span class="lk">theorem</span> sum_cyclicMode {j : ℕ} (hj : j ≤ r) (z : ℕ → ℂ) :</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    ∑ k ∈ range (r + 1), (cyclicRoot r ^ (k * j))⁻¹ * cyclicMode r k z = (r + 1) * z j := <span class="lk">by</span></span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">simp</span> only [cyclicMode, mul_sum]</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  <span class="lk">rw</span> [sum_comm]</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">have</span> h1 : ∀ l ∈ range (r + 1), ∑ k ∈ range (r + 1),</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      (cyclicRoot r ^ (k * j))⁻¹ * (cyclicRoot r ^ (k * l) * z l) =</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>        <span class="lk">if</span> j = l <span class="lk">then</span> (r + 1) * z l <span class="lk">else</span> 0 := <span class="lk">by</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    intro l hl</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">simp</span> only [← mul_assoc]</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    <span class="lk">rw</span> [← sum_mul, sum_cyclicRoot_pow hj (Nat.lt_succ_iff.1 (Finset.mem_range.1 hl)), ite_mul,</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>      zero_mul]</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">rw</span> [sum_congr rfl h1, sum_ite_eq,</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    ite_eq_left (Finset.mem_range.2 (Nat.lt_succ_iff.2 hj))]</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a><span class="lc">/-- The mean value `z j - a / (r + 1)`, with `a` the neutral mode, only involves the other</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a><span class="lc">modes. -/</span></span>
+<span class="ln" id="L274"><a id="norm_sub_cyclicMode_zero_le"></a><a class="no" href="#L274">274</a><span class="lk">theorem</span> norm_sub_cyclicMode_zero_le {j : ℕ} (hj : j ≤ r) {z : ℕ → ℂ} {U : ℝ} (hU : 0 ≤ U)</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    (h : ∀ k &lt; r, ‖cyclicMode r (k + 1) z‖ ≤ U) : ‖z j - cyclicMode r 0 z / (r + 1)‖ ≤ U := <span class="lk">by</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">have</span> h0 : ((r : ℂ) + 1) ≠ 0 := <span class="lk">by</span> exact_mod_cast r.succ_ne_zero</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> h1 := sum_cyclicMode hj z</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">rw</span> [sum_range_succ'] at h1</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">simp</span> only [zero_mul, pow_zero, inv_one, one_mul] at h1</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> h2 : z j - cyclicMode r 0 z / (r + 1) = (∑ k ∈ range r,</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      (cyclicRoot r ^ ((k + 1) * j))⁻¹ * cyclicMode r (k + 1) z) / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">rw</span> [eq_div_iff h0, sub_mul, div_mul_cancel₀ _ h0]; linear_combination -h1</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">have</span> h3 : ‖((r : ℂ) + 1)‖ = r + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">rw</span> [← Nat.cast_one, ← Nat.cast_add, Complex.norm_natCast]; push_cast; ring</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">rw</span> [h2, norm_div, h3, div_le_iff₀ (<span class="lk">by</span> positivity)]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">refine</span> (norm_sum_le _ _).trans ((sum_le_card_nsmul _ _ U <span class="lk">fun</span> k hk ↦ ?_).trans ?_)</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  · <span class="lk">rw</span> [norm_mul, norm_inv, norm_pow, norm_cyclicRoot]</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">simpa</span> using h k (Finset.mem_range.1 hk)</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  · <span class="lk">rw</span> [card_range, nsmul_eq_mul]; nlinarith</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a></span>
+<span class="ln" id="L291"><a id="norm_le_of_cyclicMode"></a><a class="no" href="#L291">291</a><span class="lk">theorem</span> norm_le_of_cyclicMode {j : ℕ} (hj : j ≤ r) {z : ℕ → ℂ} {S : ℝ}</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    (h0 : ‖cyclicMode r 0 z‖ ≤ S) (h : ∀ k &lt; r, ‖cyclicMode r (k + 1) z‖ ≤ S) : ‖z j‖ ≤ S := <span class="lk">by</span></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">have</span> hr0 : ((r : ℂ) + 1) ≠ 0 := <span class="lk">by</span> exact_mod_cast r.succ_ne_zero</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">have</span> h1 := sum_cyclicMode hj z</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> h3 : ‖((r : ℂ) + 1)‖ = r + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    <span class="lk">rw</span> [← Nat.cast_one, ← Nat.cast_add, Complex.norm_natCast]; push_cast; ring</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">have</span> h4 : ‖((r : ℂ) + 1) * z j‖ ≤ (r + 1) * S := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    <span class="lk">rw</span> [← h1]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    <span class="lk">refine</span> (norm_sum_le _ _).trans ((sum_le_card_nsmul _ _ S <span class="lk">fun</span> k hk ↦ ?_).trans ?_)</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    · <span class="lk">rw</span> [norm_mul, norm_inv, norm_pow, norm_cyclicRoot, one_pow, inv_one, one_mul]</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>      cases k <span class="lk">with</span></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>      | zero =&gt; <span class="lk">exact</span> h0</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      | succ k =&gt; <span class="lk">exact</span> h k (<span class="lk">by</span> <span class="lk">simpa</span> using hk)</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    · <span class="lk">rw</span> [card_range, nsmul_eq_mul]; push_cast; rfl</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">rw</span> [norm_mul, h3] at h4</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">exact</span> le_of_mul_le_mul_left h4 (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a></span>
+<span class="ln" id="L308"><a id="norm_cyclicMode_le"></a><a class="no" href="#L308">308</a><span class="lk">theorem</span> norm_cyclicMode_le (k : ℕ) {z : ℕ → ℂ} {S : ℝ} (h : ∀ j ≤ r, ‖z j‖ ≤ S) :</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    ‖cyclicMode r k z‖ ≤ (r + 1) * S := <span class="lk">by</span></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">refine</span> (norm_sum_le _ _).trans ((sum_le_card_nsmul _ _ S <span class="lk">fun</span> j hj ↦ ?_).trans ?_)</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  · <span class="lk">rw</span> [norm_mul, norm_pow, norm_cyclicRoot, one_pow, one_mul]</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    <span class="lk">exact</span> h j (Nat.lt_succ_iff.1 (Finset.mem_range.1 hj))</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  · <span class="lk">rw</span> [card_range, nsmul_eq_mul]; push_cast; rfl</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a><span class="lc">/-- The modes of the shifted vector. -/</span></span>
+<span class="ln" id="L316"><a id="cyclicMode_shift"></a><a class="no" href="#L316">316</a><span class="lk">theorem</span> cyclicMode_shift (k : ℕ) (z : ℕ → ℂ) :</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    cyclicMode r k (<span class="lk">fun</span> j ↦ z (j + 1)) =</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>      (cyclicRoot r ^ k)⁻¹ * (cyclicMode r k z + z (r + 1) - z 0) := <span class="lk">by</span></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  <span class="lk">have</span> h := isPrimitiveRoot_cyclicRoot r</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  <span class="lk">have</span> h0 : cyclicRoot r ≠ 0 := h.ne_zero r.succ_ne_zero</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  <span class="lk">have</span> h1 : ∑ j ∈ range (r + 1), cyclicRoot r ^ (k * (j + 1)) * z (j + 1) =</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>      cyclicMode r k z + z (r + 1) - z 0 := <span class="lk">by</span></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">have</span> h2 := sum_range_succ' (<span class="lk">fun</span> j ↦ cyclicRoot r ^ (k * j) * z j) (r + 1)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">rw</span> [sum_range_succ] at h2</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    <span class="lk">have</span> h3 : cyclicRoot r ^ (k * (r + 1)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      <span class="lk">rw</span> [mul_comm, pow_mul, h.pow_eq_one, one_pow]</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    <span class="lk">rw</span> [h3] at h2</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    <span class="lk">simp</span> only [mul_zero, pow_zero, one_mul] at h2</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    <span class="lk">rw</span> [cyclicMode]</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    linear_combination -h2</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  <span class="lk">rw</span> [← h1, cyclicMode, mul_sum]</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  <span class="lk">refine</span> sum_congr rfl <span class="lk">fun</span> j _ ↦ ?_</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  <span class="lk">rw</span> [mul_add, mul_one, pow_add]</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  field_simp</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a><span class="lc">/-! ### Actual solutions -/</span></span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a></span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a><span class="lc">/-- The cyclic system in the variable `t = z ^ (1 / (r + 1))`. -/</span></span>
+<span class="ln" id="L339"><a id="IsCyclicSolution"></a><a class="no" href="#L339">339</a><span class="lk">structure</span> IsCyclicSolution (r : ℕ) (g : ℂ) (e : ℕ → ℂ) (U : Set ℂ) (X : ℕ → ℂ → ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  hasDerivAt : ∀ t ∈ U, ∀ j ≤ r,</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    HasDerivAt (X j) ((r + 1) * (X j t - X (j + 1) t) - (g + j) / t * X j t) t</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  closing : ∀ t ∈ U, X (r + 1) t = X 0 t - ∑ m ∈ range (r + 1), e m * (-t)⁻¹ ^ (r + 1 - m) * X m t</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a></span>
+<span class="ln" id="L344"><a id="norm_natCast_add_one"></a><a class="no" href="#L344">344</a><span class="lk">theorem</span> norm_natCast_add_one (r : ℕ) : ‖((r : ℂ) + 1)‖ = r + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">rw</span> [← Nat.cast_one, ← Nat.cast_add, Complex.norm_natCast]; push_cast; ring</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a></span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a><span class="lc">/-- The inhomogeneous term of the `k`-th mode. -/</span></span>
+<span class="ln" id="L348"><a id="cyclicForce"></a><a class="no" href="#L348">348</a><span class="lk">noncomputable</span> <span class="lk">def</span> cyclicForce (r : ℕ) (g t : ℂ) (z δ : ℕ → ℂ) (k : ℕ) : ℂ :=</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  -((r + 1) * (cyclicRoot r ^ k)⁻¹ * (z (r + 1) - z 0)) -</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    cyclicMode r k (<span class="lk">fun</span> j ↦ (g + j) / t * z j + δ j)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a></span>
+<span class="ln" id="L352"><a id="norm_coeff_le"></a><a class="no" href="#L352">352</a><span class="lk">theorem</span> norm_coeff_le (g : ℂ) {j : ℕ} (hj : j ≤ r) (t : ℂ) :</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    ‖(g + j) / t‖ ≤ (‖g‖ + r) / ‖t‖ := <span class="lk">by</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">rw</span> [norm_div]</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  gcongr</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  <span class="lk">rw</span> [Complex.norm_natCast]</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  gcongr</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a></span>
+<span class="ln" id="L360"><a id="norm_cyclicForce_le"></a><a class="no" href="#L360">360</a><span class="lk">theorem</span> norm_cyclicForce_le {t : ℂ} (ht : 1 ≤ ‖t‖) {z δ : ℕ → ℂ} {Δ : ℂ} {S K : ℝ}</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    (hz : ∀ j ≤ r, ‖z j‖ ≤ S)</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    (hc : z (r + 1) = z 0 - ∑ m ∈ range (r + 1), e m * (-t)⁻¹ ^ (r + 1 - m) * z m - Δ)</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    (hΔ : ‖Δ‖ ≤ K) (hδ : ∀ j ≤ r, ‖δ j‖ ≤ K) (k : ℕ) :</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    ‖cyclicForce r g t z δ k‖ ≤</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      (r + 1) * (∑ m ∈ range (r + 1), ‖e m‖ + ‖g‖ + r) / ‖t‖ * S + 2 * (r + 1) * K := <span class="lk">by</span></span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  <span class="lk">have</span> ht0 : 0 &lt; ‖t‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">have</span> hr0 : (0 : ℝ) ≤ r := r.cast_nonneg</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">have</span> h1 : ‖∑ m ∈ range (r + 1), e m * (-t)⁻¹ ^ (r + 1 - m) * z m‖ ≤</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>      (∑ m ∈ range (r + 1), ‖e m‖) / ‖t‖ * S := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    <span class="lk">rw</span> [div_eq_mul_inv, sum_mul, sum_mul]</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>    <span class="lk">refine</span> (norm_sum_le _ _).trans (sum_le_sum <span class="lk">fun</span> m hm ↦ ?_)</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    <span class="lk">have</span> hm' : m ≤ r := Nat.lt_succ_iff.1 (Finset.mem_range.1 hm)</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    <span class="lk">rw</span> [norm_mul, norm_mul, norm_pow, norm_inv, norm_neg]</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    gcongr</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    · <span class="lk">exact</span> pow_le_of_le_one (<span class="lk">by</span> positivity) (inv_le_one_of_one_le₀ ht) (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    · <span class="lk">exact</span> hz m hm'</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> h2 : ‖z (r + 1) - z 0‖ ≤ (∑ m ∈ range (r + 1), ‖e m‖) / ‖t‖ * S + K := <span class="lk">by</span></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    <span class="lk">rw</span> [hc, <span class="lk">show</span> ∀ x y w : ℂ, x - y - w - x = -(y + w) <span class="lk">by</span> intros; ring, norm_neg]</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    <span class="lk">exact</span> (norm_add_le _ _).trans (add_le_add h1 hΔ)</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  <span class="lk">have</span> h3 : ‖cyclicMode r k (<span class="lk">fun</span> j ↦ (g + j) / t * z j + δ j)‖ ≤</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>      (r + 1) * ((‖g‖ + r) / ‖t‖ * S + K) := <span class="lk">by</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    <span class="lk">refine</span> norm_cyclicMode_le k <span class="lk">fun</span> j hj ↦ (norm_add_le _ _).trans (add_le_add ?_ (hδ j hj))</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">exact</span> mul_le_mul (norm_coeff_le g hj t) (hz j hj) (norm_nonneg _) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">rw</span> [cyclicForce]</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">refine</span> (norm_sub_le _ _).trans ?_</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">rw</span> [norm_neg, norm_mul, norm_mul, norm_natCast_add_one, norm_inv, norm_pow, norm_cyclicRoot,</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    one_pow, inv_one, mul_one]</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  calc _ ≤ (r + 1) * ((∑ m ∈ range (r + 1), ‖e m‖) / ‖t‖ * S + K) +</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>        (r + 1) * ((‖g‖ + r) / ‖t‖ * S + K) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a><span class="lc">/-- In the neutral mode, the terms of order `1 / t` cancel. -/</span></span>
+<span class="ln" id="L394"><a id="norm_cyclicForce_zero_le"></a><a class="no" href="#L394">394</a><span class="lk">theorem</span> norm_cyclicForce_zero_le (hg : g = -e r - r / 2) {t : ℂ} (ht : 1 ≤ ‖t‖) {z δ : ℕ → ℂ}</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    {Δ : ℂ} {S U K : ℝ} (hS : 0 ≤ S) (hz : ∀ j ≤ r, ‖z j‖ ≤ S)</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    (hU : ∀ j ≤ r, ‖z j - cyclicMode r 0 z / (r + 1)‖ ≤ U)</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    (hc : z (r + 1) = z 0 - ∑ m ∈ range (r + 1), e m * (-t)⁻¹ ^ (r + 1 - m) * z m - Δ)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    (hΔ : ‖Δ‖ ≤ K) (hδ : ∀ j ≤ r, ‖δ j‖ ≤ K) :</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    ‖cyclicForce r g t z δ 0‖ ≤ (r + 1) * (∑ m ∈ range (r + 1), ‖e m‖ + ‖g‖ + r) / ‖t‖ * U +</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>      (r + 1) * (∑ m ∈ range (r + 1), ‖e m‖ + ‖g‖ + r) / ‖t‖ ^ 2 * S + 2 * (r + 1) * K := <span class="lk">by</span></span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>  <span class="lk">have</span> ht0 : 0 &lt; ‖t‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  <span class="lk">have</span> ht1 : t ≠ 0 := norm_pos_iff.1 ht0</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>  <span class="lk">have</span> hr0 : (0 : ℝ) ≤ r := r.cast_nonneg</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  <span class="lk">have</span> hr1 : ((r : ℂ) + 1) ≠ 0 := <span class="lk">by</span> exact_mod_cast r.succ_ne_zero</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">have</span> hU0 : 0 ≤ U := (norm_nonneg _).trans (hU 0 r.zero_le)</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">set</span> a := cyclicMode r 0 z / (r + 1)</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">set</span> w : ℕ → ℂ := <span class="lk">fun</span> j ↦ z j - a</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">set</span> E := ∑ m ∈ range (r + 1), ‖e m‖</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> hE : ∑ m ∈ range r, ‖e m‖ ≤ E := <span class="lk">by</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>    <span class="lk">simp</span> only [E]; <span class="lk">rw</span> [sum_range_succ]; <span class="lk">exact</span> le_add_of_nonneg_right (norm_nonneg _)</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">have</span> hEr : ‖e r‖ ≤ E := <span class="lk">by</span></span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    <span class="lk">simp</span> only [E]; <span class="lk">rw</span> [sum_range_succ]</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    <span class="lk">exact</span> le_add_of_nonneg_left (sum_nonneg <span class="lk">fun</span> _ _ ↦ norm_nonneg _)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lc">-- the decomposition</span></span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  <span class="lk">have</span> h1 : cyclicForce r g t z δ 0 =</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>      (r + 1) * (∑ m ∈ range r, e m * (-t)⁻¹ ^ (r + 1 - m) * z m) + (r + 1) * Δ -</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>      ∑ j ∈ range (r + 1), δ j -</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>      ((r + 1) * e r / t * w r + ∑ j ∈ range (r + 1), (g + j) / t * w j) := <span class="lk">by</span></span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    <span class="lk">have</span> h2 : ∑ j ∈ range (r + 1), (g + j) / t * z j =</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>        ∑ j ∈ range (r + 1), (g + j) / t * w j - (r + 1) * e r / t * a := <span class="lk">by</span></span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>      <span class="lk">have</span> h3 : ∑ j ∈ range (r + 1), (g + j) / t * a = -((r + 1) * e r / t * a) := <span class="lk">by</span></span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>        <span class="lk">have</span> h4 := sum_exponents hg 0</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>        <span class="lk">simp</span> only [sub_zero] at h4</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>        <span class="lk">have</span> h5 : ∀ j ∈ range (r + 1), (g + j) / t * a =</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>            (g + j) / (r + 1) * ((r + 1) / t * a) := <span class="lk">fun</span> j _ ↦ <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>        <span class="lk">rw</span> [sum_congr rfl h5, ← sum_mul, h4]; ring</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>      <span class="lk">rw</span> [sub_eq_add_neg, ← h3, ← sum_add_distrib]</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>      <span class="lk">exact</span> sum_congr rfl <span class="lk">fun</span> j _ ↦ <span class="lk">by</span> <span class="lk">simp</span> only [w]; ring</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    <span class="lk">have</span> h6 : cyclicMode r 0 (<span class="lk">fun</span> j ↦ (g + j) / t * z j + δ j) =</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>        ∑ j ∈ range (r + 1), (g + j) / t * z j + ∑ j ∈ range (r + 1), δ j := <span class="lk">by</span></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>      <span class="lk">simp</span> [cyclicMode, sum_add_distrib]</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    <span class="lk">rw</span> [cyclicForce, h6, h2, hc, sum_range_succ (<span class="lk">fun</span> m ↦ e m * (-t)⁻¹ ^ (r + 1 - m) * z m)]</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    <span class="lk">simp</span> only [w, pow_zero, inv_one, mul_one, Nat.add_sub_cancel_left, pow_one, inv_neg]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    ring</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  <span class="lk">have</span> h2 : ‖∑ m ∈ range r, e m * (-t)⁻¹ ^ (r + 1 - m) * z m‖ ≤ E / ‖t‖ ^ 2 * S := <span class="lk">by</span></span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    <span class="lk">refine</span> le_trans ?_ (mul_le_mul_of_nonneg_right</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>      (div_le_div_of_nonneg_right hE (<span class="lk">by</span> positivity : 0 ≤ ‖t‖ ^ 2)) hS)</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">rw</span> [div_eq_mul_inv, sum_mul, sum_mul]</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>    <span class="lk">refine</span> (norm_sum_le _ _).trans (sum_le_sum <span class="lk">fun</span> m hm ↦ ?_)</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    <span class="lk">have</span> hm' : m &lt; r := Finset.mem_range.1 hm</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    <span class="lk">rw</span> [norm_mul, norm_mul, norm_pow, norm_inv, norm_neg, ← inv_pow]</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>    gcongr ‖e m‖ * ?_ * ?_</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    · <span class="lk">exact</span> pow_le_pow_of_le_one (<span class="lk">by</span> positivity) (inv_le_one_of_one_le₀ ht) (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    · <span class="lk">exact</span> hz m hm'.le</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>  <span class="lk">have</span> h3 : ‖∑ j ∈ range (r + 1), δ j‖ ≤ (r + 1) * K := <span class="lk">by</span></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    <span class="lk">refine</span> (norm_sum_le _ _).trans ((sum_le_card_nsmul _ _ K <span class="lk">fun</span> j hj ↦</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      hδ j (Nat.lt_succ_iff.1 (Finset.mem_range.1 hj))).trans ?_)</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    <span class="lk">rw</span> [card_range, nsmul_eq_mul]; push_cast; rfl</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>  <span class="lk">have</span> h4 : ‖∑ j ∈ range (r + 1), (g + j) / t * w j‖ ≤ (r + 1) * ((‖g‖ + r) / ‖t‖ * U) := <span class="lk">by</span></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    <span class="lk">refine</span> (norm_sum_le _ _).trans ((sum_le_card_nsmul _ _ ((‖g‖ + r) / ‖t‖ * U)</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      <span class="lk">fun</span> j hj ↦ ?_).trans ?_)</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>    · <span class="lk">have</span> hj' := Nat.lt_succ_iff.1 (Finset.mem_range.1 hj)</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      <span class="lk">exact</span> mul_le_mul (norm_coeff_le g hj' t) (hU j hj') (norm_nonneg _) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    · <span class="lk">rw</span> [card_range, nsmul_eq_mul]; push_cast; rfl</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  <span class="lk">have</span> h5 : ‖(r + 1) * e r / t * w r‖ ≤ (r + 1) * E / ‖t‖ * U := <span class="lk">by</span></span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    <span class="lk">rw</span> [norm_mul, norm_div, norm_mul, norm_natCast_add_one]</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    gcongr</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    <span class="lk">exact</span> hU r le_rfl</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>  <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  <span class="lk">have</span> h6 : ‖(r + 1 : ℂ) * ∑ m ∈ range r, e m * (-t)⁻¹ ^ (r + 1 - m) * z m‖ ≤</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>      (r + 1) * (E / ‖t‖ ^ 2 * S) := <span class="lk">by</span></span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    <span class="lk">rw</span> [norm_mul, norm_natCast_add_one]; gcongr</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">have</span> h7 : ‖(r + 1 : ℂ) * Δ‖ ≤ (r + 1) * K := <span class="lk">by</span></span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    <span class="lk">rw</span> [norm_mul, norm_natCast_add_one]; gcongr</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">refine</span> (norm_sub_le _ _).trans ((add_le_add ((norm_sub_le _ _).trans</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>    (add_le_add ((norm_add_le _ _).trans (add_le_add h6 h7)) h3)) ((norm_add_le _ _).trans</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    (add_le_add h5 h4))).trans ?_)</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  <span class="lk">have</span> h8 : 0 ≤ (r + 1) * (‖g‖ + r) / ‖t‖ ^ 2 * S := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  <span class="lk">have</span> h9 : (r + 1) * (E + ‖g‖ + r) / ‖t‖ ^ 2 * S =</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>      (r + 1) * (E / ‖t‖ ^ 2 * S) + (r + 1) * (‖g‖ + r) / ‖t‖ ^ 2 * S := <span class="lk">by</span> ring</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">rw</span> [h9]</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>  <span class="lk">have</span> h10 : (r + 1) * (E + ‖g‖ + r) / ‖t‖ * U = (r + 1) * E / ‖t‖ * U +</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>      (r + 1) * ((‖g‖ + r) / ‖t‖ * U) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  <span class="lk">rw</span> [h10]</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  linarith</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a></span>
+<span class="ln" id="L478"><a id="tendsto_cyclicSum"></a><a class="no" href="#L478">478</a><span class="lk">theorem</span> tendsto_cyclicSum {l : Filter ℝ} {f : ℝ → ℂ} (hf : Tendsto (<span class="lk">fun</span> x ↦ ‖f x‖) l atTop)</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    (N j : ℕ) : Tendsto (<span class="lk">fun</span> x ↦ cyclicSum r g e (N + 1) j (f x)) l (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> x ↦ (f x)⁻¹) l (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    <span class="lk">rw</span> [tendsto_zero_iff_norm_tendsto_zero]</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    <span class="lk">simpa</span> only [norm_inv, Function.comp_def] using tendsto_inv_atTop_zero.comp hf</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>  <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> x ↦ ∑ n ∈ range (N + 1), cyclicQ r g e n j * (f x)⁻¹ ^ n) l</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>      (𝓝 (∑ n ∈ range (N + 1), cyclicQ r g e n j * 0 ^ n)) :=</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    tendsto_finsetSum _ <span class="lk">fun</span> n _ ↦ (h1.pow n).const_mul _</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">rw</span> [sum_range_succ'] at h2</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>  <span class="lk">simpa</span> [cyclicSum] using h2</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a></span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a><span class="lc">/-- **Solutions along a ray.** If a solution of the cyclic system tends to a constant `c` along the</span></span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a><span class="lc">rays `t + ρ d`, and if the other modes grow in the direction `d`, then the solution is asymptotic</span></span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a><span class="lc">to `c` times the formal solution, uniformly in the starting point `t` of the ray. -/</span></span>
+<span class="ln" id="L492"><a id="IsCyclicSolution.exists_norm_sub_le"></a><a class="no" href="#L492">492</a><span class="lk">theorem</span> IsCyclicSolution.exists_norm_sub_le {U : Set ℂ} {X : ℕ → ℂ → ℂ}</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    (hX : IsCyclicSolution r g e U X) (hr : 0 &lt; r) (hg : g = -e r - r / 2)</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>    (c : ℂ) {d : ℂ} (hd : ‖d‖ = 1)</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    {η κ : ℝ} (hη : 0 &lt; η) (hκ : 0 &lt; κ) (hκ1 : κ ≤ 1)</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>    (hmode : ∀ k &lt; r, η ≤ (d * ((r + 1) * (1 - (cyclicRoot r ^ (k + 1))⁻¹))).re) {N : ℕ}</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>    (hN : 0 &lt; N) : ∃ C R : ℝ, 0 ≤ C ∧ ∀ t₀ : ℂ, R ≤ ‖t₀‖ →</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>      (∀ ρ : ℝ, 0 ≤ ρ → t₀ + ρ * d ∈ U ∧ κ * (‖t₀‖ + ρ) ≤ ‖t₀ + ρ * d‖) →</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>      (∀ j ≤ r, Tendsto (<span class="lk">fun</span> ρ : ℝ ↦ X j (t₀ + ρ * d)) atTop (𝓝 c)) →</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>      ∀ j ≤ r, ‖X j t₀ - c * cyclicSum r g e N j t₀‖ ≤ C / ‖t₀‖ ^ N := <span class="lk">by</span></span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>  <span class="lk">obtain</span> ⟨K₁, hK₁, h1⟩ := exists_norm_cyclicDefect_le hg N</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>  <span class="lk">have</span> hr0 : (0 : ℝ) ≤ r := r.cast_nonneg</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>  <span class="lk">set</span> D := ∑ j ∈ range (r + 1), ‖(g + j - N) * cyclicQ r g e N j‖</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>  <span class="lk">set</span> K₂ := ‖c‖ * (K₁ + D)</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>  <span class="lk">set</span> β := (r + 1) * (∑ m ∈ range (r + 1), ‖e m‖ + ‖g‖ + r)</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>  <span class="lk">have</span> hD : 0 ≤ D := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>  <span class="lk">have</span> hK₂ : 0 ≤ K₂ := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>  <span class="lk">have</span> hβ : 0 ≤ β := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>  <span class="lk">obtain</span> ⟨C, T₀, hC, hT₀, h2⟩ := exists_tail_estimate (κ := Fin r) (β := β / κ ^ 2)</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    (K := 2 * (r + 1) * K₂ / κ ^ (N + 1)) (<span class="lk">by</span> positivity) (<span class="lk">by</span> positivity) hη hN</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>  <span class="lk">refine</span> ⟨C + ‖c‖ * ∑ j ∈ range (r + 1), ‖cyclicQ r g e N j‖, max T₀ (1 / κ), <span class="lk">by</span> positivity,</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>    <span class="lk">fun</span> t₀ ht₀ hray hlim ↦ ?_⟩</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>  <span class="lk">set</span> T := ‖t₀‖</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">have</span> hT : T₀ ≤ T := (le_max_left _ _).trans ht₀</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  <span class="lk">have</span> hT1 : 1 ≤ κ * T := <span class="lk">by</span></span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>    <span class="lk">have</span> := (le_max_right _ _).trans ht₀</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>    rwa [div_le_iff₀ hκ, mul_comm] at this</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>  <span class="lk">have</span> hT0 : 0 &lt; T := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  <span class="lk">set</span> γ : ℝ → ℂ := <span class="lk">fun</span> ρ ↦ t₀ + ρ * d</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>  <span class="lk">have</span> hγ : ∀ ρ, HasDerivAt γ d ρ := <span class="lk">fun</span> ρ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>    <span class="lk">have</span> h3 := (((hasDerivAt_id ρ).ofReal_comp).mul_const d).const_add t₀</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>    <span class="lk">simp</span> only [ofReal_one, one_mul, id] at h3</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    <span class="lk">exact</span> h3</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  <span class="lk">have</span> hγU : ∀ ρ, 0 ≤ ρ → γ ρ ∈ U := <span class="lk">fun</span> ρ hρ ↦ (hray ρ hρ).1</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>  <span class="lk">have</span> hγn : ∀ ρ, 0 ≤ ρ → κ * (T + ρ) ≤ ‖γ ρ‖ := <span class="lk">fun</span> ρ hρ ↦ (hray ρ hρ).2</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>  <span class="lk">have</span> hγ1 : ∀ ρ, 0 ≤ ρ → 1 ≤ ‖γ ρ‖ := <span class="lk">fun</span> ρ hρ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>    <span class="lk">have</span> := hγn ρ hρ</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    <span class="lk">have</span> := mul_nonneg hκ.le hρ</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>    linarith</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>  <span class="lk">have</span> hγ0 : ∀ ρ, 0 ≤ ρ → γ ρ ≠ 0 := <span class="lk">fun</span> ρ hρ ↦ norm_pos_iff.1 (<span class="lk">by</span> linarith [hγ1 ρ hρ])</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>  <span class="lk">have</span> hγt : Tendsto (<span class="lk">fun</span> ρ ↦ ‖γ ρ‖) atTop atTop := <span class="lk">by</span></span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>    <span class="lk">refine</span> tendsto_atTop_mono' _ (f₁ := <span class="lk">fun</span> ρ ↦ κ * (T + ρ)) ?_</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>      ((tendsto_atTop_add_const_left _ _ tendsto_id).const_mul_atTop hκ)</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>    filter_upwards [eventually_ge_atTop 0] <span class="lk">with</span> ρ hρ using hγn ρ hρ</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>  <span class="lc">-- the difference with the formal solution</span></span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>  <span class="lk">set</span> z : ℝ → ℕ → ℂ := <span class="lk">fun</span> ρ j ↦ X j (γ ρ) - c * cyclicSum r g e (N + 1) j (γ ρ)</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>  <span class="lk">set</span> δ : ℝ → ℕ → ℂ := <span class="lk">fun</span> ρ j ↦ c * ((g + j - N) * cyclicQ r g e N j * (γ ρ)⁻¹ ^ (N + 1))</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>  <span class="lk">set</span> Δ : ℝ → ℂ := <span class="lk">fun</span> ρ ↦ c * cyclicDefect r g e N (γ ρ)</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>  <span class="lk">have</span> hz' : ∀ ρ, 0 ≤ ρ → ∀ j ≤ r, HasDerivAt (<span class="lk">fun</span> ρ ↦ z ρ j)</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>      (d * ((r + 1) * (z ρ j - z ρ (j + 1)) - ((g + j) / γ ρ * z ρ j + δ ρ j))) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>    intro ρ hρ j hj</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>    <span class="lk">have</span> h3 := (hX.hasDerivAt _ (hγU ρ hρ) j hj).sub</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>      ((hasDerivAt_cyclicSum (r := r) (g := g) (e := e) N j (hγ0 ρ hρ)).const_mul c)</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>    <span class="lk">refine</span> (h3.scomp ρ (hγ ρ)).congr_deriv ?_</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>    <span class="lk">simp</span> only [z, δ, smul_eq_mul]; ring</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>  <span class="lk">have</span> hclose : ∀ ρ, 0 ≤ ρ → z ρ (r + 1) = z ρ 0 -</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>      ∑ m ∈ range (r + 1), e m * (-γ ρ)⁻¹ ^ (r + 1 - m) * z ρ m - Δ ρ := <span class="lk">by</span></span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>    intro ρ hρ</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>    <span class="lk">simp</span> only [z, Δ, cyclicDefect]</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>    <span class="lk">rw</span> [hX.closing _ (hγU ρ hρ)]</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>    <span class="lk">simp</span> only [mul_sub, sum_sub_distrib, mul_add, mul_sum]</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>    <span class="lk">rw</span> [← sub_eq_zero]</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>    <span class="lk">have</span> h3 : ∑ m ∈ range (r + 1), e m * (-γ ρ)⁻¹ ^ (r + 1 - m) *</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>        (c * cyclicSum r g e (N + 1) m (γ ρ)) = ∑ m ∈ range (r + 1),</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>        c * (e m * (-γ ρ)⁻¹ ^ (r + 1 - m) * cyclicSum r g e (N + 1) m (γ ρ)) :=</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>      sum_congr rfl <span class="lk">fun</span> m _ ↦ <span class="lk">by</span> ring</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>    <span class="lk">rw</span> [h3]; ring</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>  <span class="lc">-- the modes</span></span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>  <span class="lk">have</span> hmode' : ∀ ρ, 0 ≤ ρ → ∀ k, HasDerivAt (<span class="lk">fun</span> ρ ↦ cyclicMode r k (z ρ))</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>      (d * ((r + 1) * (1 - (cyclicRoot r ^ k)⁻¹)) * cyclicMode r k (z ρ) +</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>        d * cyclicForce r g (γ ρ) (z ρ) (δ ρ) k) ρ := <span class="lk">by</span></span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>    intro ρ hρ k</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>    <span class="lk">have</span> h3 : HasDerivAt (<span class="lk">fun</span> ρ ↦ cyclicMode r k (z ρ)) (∑ j ∈ range (r + 1),</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>        cyclicRoot r ^ (k * j) * (d * ((r + 1) * (z ρ j - z ρ (j + 1)) -</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>          ((g + j) / γ ρ * z ρ j + δ ρ j)))) ρ :=</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>      HasDerivAt.fun_sum <span class="lk">fun</span> j hj ↦</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>        (hz' ρ hρ j (Nat.lt_succ_iff.1 (Finset.mem_range.1 hj))).const_mul _</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>    <span class="lk">refine</span> h3.congr_deriv ?_</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>    <span class="lk">have</span> h4 := cyclicMode_shift (r := r) k (z ρ)</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>    <span class="lk">have</span> h5 : ∑ j ∈ range (r + 1), cyclicRoot r ^ (k * j) * (d * ((r + 1) *</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>        (z ρ j - z ρ (j + 1)) - ((g + j) / γ ρ * z ρ j + δ ρ j))) =</span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>        d * ((r + 1) * (cyclicMode r k (z ρ) - cyclicMode r k (<span class="lk">fun</span> j ↦ z ρ (j + 1))) -</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>          cyclicMode r k (<span class="lk">fun</span> j ↦ (g + j) / γ ρ * z ρ j + δ ρ j)) := <span class="lk">by</span></span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>      <span class="lk">simp</span> only [cyclicMode]</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>      <span class="lk">rw</span> [← sum_sub_distrib, mul_sum, ← sum_sub_distrib, mul_sum]</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>      <span class="lk">exact</span> sum_congr rfl <span class="lk">fun</span> j _ ↦ <span class="lk">by</span> ring</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>    <span class="lk">rw</span> [h5, h4, cyclicForce]; ring</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>  <span class="lc">-- the bounds of the inhomogeneous terms</span></span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>  <span class="lk">have</span> hinv : ∀ ρ, 0 ≤ ρ → ‖γ ρ‖⁻¹ ≤ (κ * (T + ρ))⁻¹ := <span class="lk">fun</span> ρ hρ ↦</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>    inv_anti₀ (<span class="lk">by</span> positivity) (hγn ρ hρ)</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>  <span class="lk">have</span> hK₂' : ∀ ρ, 0 ≤ ρ → 0 ≤ K₂ * ‖γ ρ‖⁻¹ ^ (N + 1) := <span class="lk">fun</span> ρ _ ↦ <span class="lk">by</span> positivity</span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>  <span class="lk">have</span> hΔ : ∀ ρ, 0 ≤ ρ → ‖Δ ρ‖ ≤ K₂ * ‖γ ρ‖⁻¹ ^ (N + 1) := <span class="lk">fun</span> ρ hρ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>    <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>    calc _ ≤ ‖c‖ * (K₁ * ‖γ ρ‖⁻¹ ^ (N + 1)) := <span class="lk">by</span> gcongr; <span class="lk">exact</span> h1 _ (hγ1 ρ hρ)</span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a>      _ ≤ ‖c‖ * ((K₁ + D) * ‖γ ρ‖⁻¹ ^ (N + 1)) := <span class="lk">by</span> gcongr; linarith</span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>  <span class="lk">have</span> hδ : ∀ ρ, 0 ≤ ρ → ∀ j ≤ r, ‖δ ρ j‖ ≤ K₂ * ‖γ ρ‖⁻¹ ^ (N + 1) := <span class="lk">fun</span> ρ hρ j hj ↦ <span class="lk">by</span></span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>    <span class="lk">have</span> h3 : ‖(g + j - N) * cyclicQ r g e N j‖ ≤ D :=</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>      single_le_sum (f := <span class="lk">fun</span> j ↦ ‖(g + j - N) * cyclicQ r g e N j‖)</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>        (<span class="lk">fun</span> _ _ ↦ norm_nonneg _) (Finset.mem_range.2 (Nat.lt_succ_iff.2 hj))</span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>    <span class="lk">simp</span> only [δ]</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>    <span class="lk">rw</span> [norm_mul, norm_mul, norm_pow, norm_inv]</span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>    calc _ ≤ ‖c‖ * ((K₁ + D) * ‖γ ρ‖⁻¹ ^ (N + 1)) := <span class="lk">by</span> gcongr; linarith</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>  <span class="lk">have</span> hK₃ : ∀ ρ, 0 ≤ ρ → 2 * (r + 1) * (K₂ * ‖γ ρ‖⁻¹ ^ (N + 1)) ≤</span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>      2 * (r + 1) * K₂ / κ ^ (N + 1) / (T + ρ) ^ (N + 1) := <span class="lk">fun</span> ρ hρ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>    calc _ ≤ 2 * (r + 1) * (K₂ * (κ * (T + ρ))⁻¹ ^ (N + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>          gcongr; <span class="lk">exact</span> hγn ρ hρ</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [inv_pow, mul_pow]; field_simp</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>  <span class="lk">have</span> hβ1 : ∀ ρ, 0 ≤ ρ → β / ‖γ ρ‖ ≤ β / κ ^ 2 / (T + ρ) := <span class="lk">fun</span> ρ hρ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>    <span class="lk">have</span> h3 : 1 ≤ κ⁻¹ := (one_le_inv₀ hκ).2 hκ1</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>    <span class="lk">have</span> h4 : 0 &lt; T + ρ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>    calc _ ≤ β * (κ * (T + ρ))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>          <span class="lk">rw</span> [div_eq_mul_inv]; <span class="lk">exact</span> mul_le_mul_of_nonneg_left (hinv ρ hρ) hβ</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>      _ = β * κ⁻¹ / (T + ρ) * 1 := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>      _ ≤ β * κ⁻¹ / (T + ρ) * κ⁻¹ := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>      _ = _ := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>  <span class="lk">have</span> hβ2 : ∀ ρ, 0 ≤ ρ → β / ‖γ ρ‖ ^ 2 ≤ β / κ ^ 2 / (T + ρ) ^ 2 := <span class="lk">fun</span> ρ hρ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>    <span class="lk">have</span> h4 : 0 &lt; T + ρ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>    calc _ ≤ β / (κ * (T + ρ)) ^ 2 := <span class="lk">by</span> gcongr; <span class="lk">exact</span> hγn ρ hρ</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [mul_pow, div_div]</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>  <span class="lk">have</span> hzlim : ∀ j ≤ r, Tendsto (<span class="lk">fun</span> ρ ↦ z ρ j) atTop (𝓝 0) := <span class="lk">fun</span> j hj ↦ <span class="lk">by</span></span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>    <span class="lk">have</span> := (hlim j hj).sub ((tendsto_cyclicSum (r := r) (g := g) (e := e) hγt N j).const_mul c)</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>    rwa [mul_one, sub_self] at this</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>  <span class="lk">have</span> hmlim : ∀ k, Tendsto (<span class="lk">fun</span> ρ ↦ cyclicMode r k (z ρ)) atTop (𝓝 0) := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a>    <span class="lk">have</span> := tendsto_finsetSum (range (r + 1)) <span class="lk">fun</span> j hj ↦</span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>      (hzlim j (Nat.lt_succ_iff.1 (Finset.mem_range.1 hj))).const_mul (cyclicRoot r ^ (k * j))</span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>    <span class="lk">simpa</span> [cyclicMode] using this</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>  <span class="lk">have</span> hF : ∀ ρ, 0 ≤ ρ → ∀ S, ‖cyclicMode r 0 (z ρ)‖ ≤ S →</span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a>      (∀ k : Fin r, ‖cyclicMode r (k + 1) (z ρ)‖ ≤ S) → ∀ k : Fin r,</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>      ‖d * cyclicForce r g (γ ρ) (z ρ) (δ ρ) (k + 1)‖ ≤ β / κ ^ 2 / (T + ρ) * S +</span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a>        2 * (r + 1) * K₂ / κ ^ (N + 1) / (T + ρ) ^ (N + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>    intro ρ hρ S hS1 hS2 k</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>    <span class="lk">have</span> hS0 : 0 ≤ S := (norm_nonneg _).trans hS1</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>    <span class="lk">have</span> hzS : ∀ j ≤ r, ‖z ρ j‖ ≤ S := <span class="lk">fun</span> j hj ↦</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>      norm_le_of_cyclicMode hj hS1 <span class="lk">fun</span> k hk ↦ hS2 ⟨k, hk⟩</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>    <span class="lk">rw</span> [norm_mul, hd, one_mul]</span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>    <span class="lk">refine</span> (norm_cyclicForce_le (hγ1 ρ hρ) hzS (hclose ρ hρ) (hΔ ρ hρ) (hδ ρ hρ) _).trans ?_</span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>    <span class="lk">exact</span> add_le_add (mul_le_mul_of_nonneg_right (hβ1 ρ hρ) hS0) (hK₃ ρ hρ)</span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>  <span class="lk">have</span> hF0 : ∀ ρ, 0 ≤ ρ → ∀ S V, ‖cyclicMode r 0 (z ρ)‖ ≤ S →</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>      (∀ k : Fin r, ‖cyclicMode r (k + 1) (z ρ)‖ ≤ V) → V ≤ S →</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>      ‖d * cyclicForce r g (γ ρ) (z ρ) (δ ρ) 0‖ ≤ β / κ ^ 2 / (T + ρ) * V +</span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>        β / κ ^ 2 / (T + ρ) ^ 2 * S + 2 * (r + 1) * K₂ / κ ^ (N + 1) / (T + ρ) ^ (N + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>    intro ρ hρ S V hS1 hS2 hVS</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>    <span class="lk">have</span> hS0 : 0 ≤ S := (norm_nonneg _).trans hS1</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>    <span class="lk">have</span> hzS : ∀ j ≤ r, ‖z ρ j‖ ≤ S := <span class="lk">fun</span> j hj ↦</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>      norm_le_of_cyclicMode hj hS1 <span class="lk">fun</span> k hk ↦ (hS2 ⟨k, hk⟩).trans hVS</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>    <span class="lk">rw</span> [norm_mul, hd, one_mul]</span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>    <span class="lk">have</span> hV : 0 ≤ V := (norm_nonneg _).trans (hS2 ⟨0, hr⟩)</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>    <span class="lk">refine</span> (norm_cyclicForce_zero_le hg (hγ1 ρ hρ) hS0 hzS (<span class="lk">fun</span> j hj ↦</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>      norm_sub_cyclicMode_zero_le hj hV <span class="lk">fun</span> k hk ↦ hS2 ⟨k, hk⟩) (hclose ρ hρ) (hΔ ρ hρ)</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>      (hδ ρ hρ)).trans ?_</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a>    <span class="lk">exact</span> add_le_add (add_le_add (mul_le_mul_of_nonneg_right (hβ1 ρ hρ) hV)</span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a>      (mul_le_mul_of_nonneg_right (hβ2 ρ hρ) hS0)) (hK₃ ρ hρ)</span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a>  <span class="lk">obtain</span> ⟨h3, h4⟩ := h2 T hT (<span class="lk">fun</span> ρ ↦ cyclicMode r 0 (z ρ))</span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a>    (<span class="lk">fun</span> ρ ↦ d * cyclicForce r g (γ ρ) (z ρ) (δ ρ) 0)</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>    (<span class="lk">fun</span> k ρ ↦ cyclicMode r (k + 1) (z ρ))</span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>    (<span class="lk">fun</span> k ρ ↦ d * cyclicForce r g (γ ρ) (z ρ) (δ ρ) (k + 1))</span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>    (<span class="lk">fun</span> k ↦ d * ((r + 1) * (1 - (cyclicRoot r ^ ((k : ℕ) + 1))⁻¹))) (<span class="lk">fun</span> k ↦ hmode k k.isLt)</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>    (<span class="lk">fun</span> ρ hρ ↦ (hmode' ρ hρ 0).congr_deriv (<span class="lk">by</span> <span class="lk">simp</span>)) (<span class="lk">fun</span> k ρ hρ ↦ hmode' ρ hρ (k + 1))</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>    hF hF0 (hmlim 0)</span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>    (<span class="lk">fun</span> k ↦ hmlim (k + 1))</span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>  intro j hj</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>  <span class="lk">have</span> h5 : ‖z 0 j‖ ≤ C / T ^ N := norm_le_of_cyclicMode hj h3 <span class="lk">fun</span> k hk ↦ h4 ⟨k, hk⟩</span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>  <span class="lk">have</span> h6 : X j t₀ - c * cyclicSum r g e N j t₀ = z 0 j +</span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>      c * (cyclicQ r g e N j * t₀⁻¹ ^ N) := <span class="lk">by</span></span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>    <span class="lk">simp</span> only [z, γ, cyclicSum, sum_range_succ _ N, ofReal_zero, zero_mul, add_zero]; ring</span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>  <span class="lk">rw</span> [h6]</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>  <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>  <span class="lk">rw</span> [add_div]</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a>  <span class="lk">refine</span> add_le_add h5 ?_</span>
+<span class="ln" id="L662"><a class="no" href="#L662">662</a>  <span class="lk">rw</span> [norm_mul, norm_mul, norm_pow, norm_inv, inv_pow, mul_div_assoc, ← div_eq_mul_inv]</span>
+<span class="ln" id="L663"><a class="no" href="#L663">663</a>  gcongr</span>
+<span class="ln" id="L664"><a class="no" href="#L664">664</a>  <span class="lk">exact</span> single_le_sum (f := <span class="lk">fun</span> j ↦ ‖cyclicQ r g e N j‖) (<span class="lk">fun</span> _ _ ↦ norm_nonneg _)</span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a>    (Finset.mem_range.2 (Nat.lt_succ_iff.2 hj))</span>
+<span class="ln" id="L666"><a class="no" href="#L666">666</a></span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/Hankel.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/Hankel.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/Hankel.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.BesselGeneral</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.LocallyUniformLimit</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Bessel functions of the second kind and Hankel functions</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Mathlib defines `Complex.besselJ`. We add the other standard solutions of Bessel's equation, for</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">complex order:</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `besselY ν z`, the limit of `(J_μ(z) cos (πμ) - J_{-μ}(z)) / sin (πμ)` as `μ → ν`, `μ ≠ ν`</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  [DLMF 10.2.3]. The limit always exists for `z ≠ 0` (`tendsto_besselY`). For non-integer `ν` it is</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  the quotient itself (`besselY_eq_div`).</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `hankelH1 ν z = J_ν(z) + i Y_ν(z)` and `hankelH2 ν z = J_ν(z) - i Y_ν(z)` [DLMF 10.4.3].</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">For real order, integers included, `besselK_I_mul` and `besselK_neg_I_mul` relate them to the</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">function `besselK`, which is defined by an integral [DLMF 10.27.8].</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">-/</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-! ### Dependence of `J_ν(z)` on the order -/</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a id="exists_norm_inv_Gamma_le"></a><a class="no" href="#L30">30</a><span class="lk">private</span> <span class="lk">theorem</span> exists_norm_inv_Gamma_le (c : ℂ) :</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    ∃ C : ℝ, ∀ u ∈ Metric.ball c 1, ∀ n : ℕ, ‖(Gamma (u + n))⁻¹‖ ≤ C := <span class="lk">by</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  <span class="lk">obtain</span> ⟨m, hm⟩ := exists_nat_ge (‖c‖ + 2)</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>  <span class="lk">have</span> hcont : Continuous <span class="lk">fun</span> v : ℂ ↦ (Gamma v)⁻¹ := differentiable_one_div_Gamma.continuous</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">obtain</span> ⟨C, hC⟩ := (isCompact_closedBall (0 : ℂ) (2 * m)).exists_bound_of_continuousOn</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>    hcont.continuousOn</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">refine</span> ⟨C, <span class="lk">fun</span> u hu n ↦ ?_⟩</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lk">have</span> hu1 : ‖u‖ ≤ ‖c‖ + 1 := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    <span class="lk">have</span> h1 : ‖u - c‖ &lt; 1 := <span class="lk">by</span> <span class="lk">simpa</span> [dist_eq_norm] using hu</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    <span class="lk">have</span> h2 := norm_add_le (u - c) c</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">rw</span> [sub_add_cancel] at h2</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    linarith</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  rcases le_total n m <span class="lk">with</span> hn | hn</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  · <span class="lk">refine</span> hC _ (mem_closedBall_zero_iff.2 ?_)</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    <span class="lk">have</span> h1 := norm_add_le u n</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    <span class="lk">have</span> h2 : (n : ℝ) ≤ m := <span class="lk">by</span> exact_mod_cast hn</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    <span class="lk">rw</span> [norm_natCast] at h1</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    linarith</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  · induction n, hn using Nat.le_induction <span class="lk">with</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    | base =&gt;</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>      <span class="lk">refine</span> hC _ (mem_closedBall_zero_iff.2 ?_)</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      <span class="lk">have</span> h1 := norm_add_le u m</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      <span class="lk">rw</span> [norm_natCast] at h1</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>      linarith</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    | succ n hn ih =&gt;</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      <span class="lk">have</span> h2 : (m : ℝ) ≤ n := <span class="lk">by</span> exact_mod_cast hn</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      <span class="lk">have</span> h3 : 1 ≤ ‖u + n‖ := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>        <span class="lk">have</span> h1 := norm_sub_le (u + n) u</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>        <span class="lk">rw</span> [add_sub_cancel_left, norm_natCast] at h1</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>        linarith</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>      <span class="lk">have</span> h4 : u + n ≠ 0 := norm_pos_iff.1 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      <span class="lk">rw</span> [Nat.cast_succ, ← add_assoc, Gamma_add_one _ h4, mul_inv, norm_mul, norm_inv]</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      <span class="lk">exact</span> (mul_le_of_le_one_left (norm_nonneg _) (inv_le_one_of_one_le₀ h3)).trans ih</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a><span class="lc">/-- `₀F₁(; u; x) / Γ(u)` is entire in the parameter `u`. -/</span></span>
+<span class="ln" id="L65"><a id="differentiable_regularizedHGFun_param"></a><a class="no" href="#L65">65</a><span class="lk">theorem</span> differentiable_regularizedHGFun_param (x : ℂ) :</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    Differentiable ℂ <span class="lk">fun</span> u : ℂ ↦ regularizedHGFun 0 {u} x := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  intro c</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">obtain</span> ⟨C, hC⟩ := exists_norm_inv_Gamma_le c</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> hG : Differentiable ℂ <span class="lk">fun</span> v : ℂ ↦ (Gamma v)⁻¹ := differentiable_one_div_Gamma</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">have</span> e : (<span class="lk">fun</span> u : ℂ ↦ regularizedHGFun 0 {u} x) =</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>      <span class="lk">fun</span> u ↦ ∑' n : ℕ, (Gamma (u + n))⁻¹ * (x ^ n / n.factorial) := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    funext u</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    <span class="lk">simp</span> only [regularizedHGFun, FormalMultilinearSeries.sum]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    <span class="lk">refine</span> tsum_congr <span class="lk">fun</span> n ↦ ?_</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">simp</span> [regularizedHGFunSeries, regularizedHGFunCoeff]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    ring</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">refine</span> (differentiableOn_tsum_of_summable_norm (u := <span class="lk">fun</span> n ↦ C * (‖x‖ ^ n / n.factorial))</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    ((Real.summable_pow_div_factorial ‖x‖).mul_left C) (<span class="lk">fun</span> n ↦ ?_) Metric.isOpen_ball</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">fun</span> n u hu ↦ ?_).differentiableAt (Metric.isOpen_ball.mem_nhds (Metric.mem_ball_self one_pos))</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  · <span class="lk">exact</span> ((hG.comp (differentiable_id.add_const _)).mul_const _).differentiableOn</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  · <span class="lk">rw</span> [norm_mul, norm_div, norm_pow, norm_natCast]</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_right (hC u hu n) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a><span class="lc">/-- `J_ν(z)` is entire in the order `ν`. -/</span></span>
+<span class="ln" id="L86"><a id="differentiable_besselJ_order"></a><a class="no" href="#L86">86</a><span class="lk">theorem</span> differentiable_besselJ_order {z : ℂ} (hz : z ≠ 0) :</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    Differentiable ℂ <span class="lk">fun</span> ν ↦ besselJ ν z := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">have</span> h1 : Differentiable ℂ <span class="lk">fun</span> ν : ℂ ↦ (z / 2) ^ ν := <span class="lk">fun</span> ν ↦</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    (hasStrictDerivAt_const_cpow (Or.inl (half_ne_zero hz))).hasDerivAt.differentiableAt</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">exact</span> h1.mul ((differentiable_regularizedHGFun_param (-(z / 2) ^ 2)).comp</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    (differentiable_id.add_const 1))</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a><span class="lc">/-! ### Definitions -/</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a><span class="lc">/-- The quotient in the definition of `Y_ν`, valid for non-integer order. -/</span></span>
+<span class="ln" id="L96"><a id="besselYQuot"></a><a class="no" href="#L96">96</a><span class="lk">noncomputable</span> <span class="lk">def</span> besselYQuot (z μ : ℂ) : ℂ :=</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  (besselJ μ z * cos (π * μ) - besselJ (-μ) z) / sin (π * μ)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a><span class="lc">/-- The Bessel function of the second kind, as a limit in the order [DLMF 10.2.3]. -/</span></span>
+<span class="ln" id="L100"><a id="besselY"></a><a class="no" href="#L100">100</a><span class="lk">noncomputable</span> <span class="lk">def</span> besselY (ν z : ℂ) : ℂ := limUnder (𝓝[≠] ν) (besselYQuot z)</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a><span class="lc">/-- The first Hankel function [DLMF 10.4.3]. -/</span></span>
+<span class="ln" id="L103"><a id="hankelH1"></a><a class="no" href="#L103">103</a><span class="lk">noncomputable</span> <span class="lk">def</span> hankelH1 (ν z : ℂ) : ℂ := besselJ ν z + I * besselY ν z</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a><span class="lc">/-- The second Hankel function [DLMF 10.4.3]. -/</span></span>
+<span class="ln" id="L106"><a id="hankelH2"></a><a class="no" href="#L106">106</a><span class="lk">noncomputable</span> <span class="lk">def</span> hankelH2 (ν z : ℂ) : ℂ := besselJ ν z - I * besselY ν z</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a><span class="lc">/-- [DLMF 10.4.4]. -/</span></span>
+<span class="ln" id="L109"><a id="besselJ_eq_hankel"></a><a class="no" href="#L109">109</a><span class="lk">theorem</span> besselJ_eq_hankel (ν z : ℂ) : besselJ ν z = (hankelH1 ν z + hankelH2 ν z) / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">rw</span> [hankelH1, hankelH2]; ring</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a><span class="lc">/-- [DLMF 10.4.4]. -/</span></span>
+<span class="ln" id="L113"><a id="besselY_eq_hankel"></a><a class="no" href="#L113">113</a><span class="lk">theorem</span> besselY_eq_hankel (ν z : ℂ) :</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    besselY ν z = (hankelH1 ν z - hankelH2 ν z) / (2 * I) := <span class="lk">by</span></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">have</span> := I_ne_zero</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">rw</span> [hankelH1, hankelH2]; field_simp; ring</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a><span class="lc">/-! ### Existence of the limit -/</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a></span>
+<span class="ln" id="L120"><a id="differentiable_numerator"></a><a class="no" href="#L120">120</a><span class="lk">private</span> <span class="lk">theorem</span> differentiable_numerator {z : ℂ} (hz : z ≠ 0) :</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    Differentiable ℂ <span class="lk">fun</span> μ ↦ besselJ μ z * cos (π * μ) - besselJ (-μ) z := <span class="lk">by</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> h1 := differentiable_besselJ_order hz</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">have</span> h2 : Differentiable ℂ <span class="lk">fun</span> μ : ℂ ↦ cos (π * μ) := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">exact</span> (h1.mul h2).sub (h1.comp differentiable_neg)</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a id="hasDerivAt_sin_pi"></a><a class="no" href="#L126">126</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_sin_pi (ν : ℂ) :</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    HasDerivAt (<span class="lk">fun</span> μ : ℂ ↦ sin (π * μ)) (cos (π * ν) * π) ν := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> h : HasDerivAt (<span class="lk">fun</span> μ : ℂ ↦ (π : ℂ) * μ) π ν := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">simpa</span> using (hasDerivAt_id ν).const_mul (π : ℂ)</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">exact</span> h.csin</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a></span>
+<span class="ln" id="L132"><a id="exists_int_of_sin_eq_zero"></a><a class="no" href="#L132">132</a><span class="lk">private</span> <span class="lk">theorem</span> exists_int_of_sin_eq_zero {ν : ℂ} (h : sin (π * ν) = 0) : ∃ n : ℤ, ν = n := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">obtain</span> ⟨n, hn⟩ := sin_eq_zero_iff.1 h</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">refine</span> ⟨n, mul_left_cancel₀ (ofReal_ne_zero.2 Real.pi_ne_zero) ?_⟩</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">rw</span> [hn, mul_comm]</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a></span>
+<span class="ln" id="L137"><a id="cos_pi_int"></a><a class="no" href="#L137">137</a><span class="lk">private</span> <span class="lk">theorem</span> cos_pi_int (n : ℤ) : cos (π * (n : ℂ)) = (-1) ^ n := <span class="lk">by</span></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> h := congrArg ofReal (Real.cos_int_mul_pi n)</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  push_cast at h</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">rw</span> [mul_comm, h]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a></span>
+<span class="ln" id="L142"><a id="exists_tendsto_besselYQuot"></a><a class="no" href="#L142">142</a><span class="lk">private</span> <span class="lk">theorem</span> exists_tendsto_besselYQuot {z : ℂ} (hz : z ≠ 0) (ν : ℂ) :</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    ∃ L, Tendsto (besselYQuot z) (𝓝[≠] ν) (𝓝 L) := <span class="lk">by</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  by_cases h : sin (π * ν) = 0</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  · <span class="lk">obtain</span> ⟨n, rfl⟩ := exists_int_of_sin_eq_zero h</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">have</span> h1 := (differentiable_numerator hz (n : ℂ)).hasDerivAt.tendsto_slope</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">have</span> h2 := (hasDerivAt_sin_pi (n : ℂ)).tendsto_slope</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">have</span> hc : cos (π * (n : ℂ)) * π ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      <span class="lk">rw</span> [cos_pi_int]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      <span class="lk">exact</span> mul_ne_zero (zpow_ne_zero _ (<span class="lk">by</span> <span class="lk">simp</span>)) (ofReal_ne_zero.2 Real.pi_ne_zero)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">refine</span> ⟨_, (h1.div h2 hc).congr' ?_⟩</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> μ hμ</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">have</span> h3 : μ - (n : ℂ) ≠ 0 := sub_ne_zero.2 hμ</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">have</span> h4 : besselJ n z * cos (π * n) - besselJ (-n) z = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      <span class="lk">rw</span> [besselJ_neg_int, cos_pi_int]; ring</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    <span class="lk">simp</span> only [Pi.div_apply, slope_def_field, h, h4, sub_zero, besselYQuot]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    <span class="lk">exact</span> div_div_div_cancel_right₀ h3 _ _</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  · <span class="lk">exact</span> ⟨_, (((differentiable_numerator hz).continuous.continuousAt.div</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      (hasDerivAt_sin_pi ν).continuousAt h).tendsto).mono_left nhdsWithin_le_nhds⟩</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a><span class="lc">/-- The limit which defines `Y_ν(z)` exists for every complex order. -/</span></span>
+<span class="ln" id="L162"><a id="tendsto_besselY"></a><a class="no" href="#L162">162</a><span class="lk">theorem</span> tendsto_besselY {z : ℂ} (hz : z ≠ 0) (ν : ℂ) :</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    Tendsto (besselYQuot z) (𝓝[≠] ν) (𝓝 (besselY ν z)) :=</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  tendsto_nhds_limUnder (exists_tendsto_besselYQuot hz ν)</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">/-- For non-integer order `Y_ν` is given by the usual quotient [DLMF 10.2.3]. -/</span></span>
+<span class="ln" id="L167"><a id="besselY_eq_div"></a><a class="no" href="#L167">167</a><span class="lk">theorem</span> besselY_eq_div {z : ℂ} (hz : z ≠ 0) {ν : ℂ} (h : sin (π * ν) ≠ 0) : besselY ν z =</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    (besselJ ν z * cos (π * ν) - besselJ (-ν) z) / sin (π * ν) :=</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  tendsto_nhds_unique (tendsto_besselY hz ν)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    ((((differentiable_numerator hz).continuous.continuousAt.div</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      (hasDerivAt_sin_pi ν).continuousAt h).tendsto).mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a><span class="lc">/-! ### `I_{-ν}`, `I_ν` and `K_ν` for all real orders -/</span></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a><span class="lc">/-- [DLMF 10.27.4], for every real order. -/</span></span>
+<span class="ln" id="L176"><a id="besselI_neg_order_real"></a><a class="no" href="#L176">176</a><span class="lk">theorem</span> besselI_neg_order_real (ν : ℝ) {w : ℂ} (hw : w ∈ besselSector) :</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    besselI (-ν) w = besselI ν w + 2 / π * sin (π * ν) * besselK ν w := <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">have</span> key : ∀ n : ℕ, ∀ ν : ℝ, 0 ≤ ν → ν &lt; n + 1 → ∀ w ∈ besselSector,</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      besselI (-ν) w = besselI ν w + 2 / π * sin (π * ν) * besselK ν w := <span class="lk">by</span></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    intro n</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    induction n <span class="lk">with</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    | zero =&gt;</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>      intro ν h0 h1 w hw</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      rcases h0.eq_or_lt <span class="lk">with</span> rfl | h0</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>      · <span class="lk">simp</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      · <span class="lk">exact</span> besselI_neg_order h0 (<span class="lk">by</span> <span class="lk">simpa</span> using h1) hw</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    | succ n ih =&gt;</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      intro ν h0 h1 w hw</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      rcases lt_or_ge ν (n + 1) <span class="lk">with</span> h | h</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      · <span class="lk">exact</span> ih ν h0 h w hw</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      <span class="lc">-- differentiate the formula of order `ν - 1`</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      <span class="lk">obtain</span> ⟨a, rfl⟩ : ∃ a, ν = a + 1 := ⟨ν - 1, <span class="lk">by</span> ring⟩</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      <span class="lk">have</span> ha : 0 ≤ a := <span class="lk">by</span> <span class="lk">have</span> : (0 : ℝ) ≤ n := n.cast_nonneg; linarith</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      <span class="lk">have</span> hs := mem_slitPlane_of_mem_besselSector hw</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>      <span class="lk">have</span> d0 := (besselSystem_I_neg (a : ℂ) w hs).1</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      <span class="lk">have</span> d1 := (besselSystem_I (a : ℂ) w hs).1</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      <span class="lk">have</span> d2 := (besselSystem_K ha w hw).1</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>      <span class="lk">have</span> e : besselI (-a) =ᶠ[𝓝 w]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>          <span class="lk">fun</span> w ↦ besselI a w + 2 / π * sin (π * a) * besselK a w := <span class="lk">by</span></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>        filter_upwards [isOpen_besselSector.mem_nhds hw] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>        <span class="lk">exact</span> ih a ha (<span class="lk">by</span> push_cast at h1; linarith) z hz</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      <span class="lk">have</span> d3 := d0.unique ((d1.add (d2.const_mul (2 / π * sin (π * a)))).congr_of_eventuallyEq e)</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      <span class="lk">have</span> e1 := e.self_of_nhds</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      <span class="lk">have</span> hsin : sin (π * ((a + 1 : ℝ) : ℂ)) = -sin (π * a) := <span class="lk">by</span></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>        push_cast; <span class="lk">rw</span> [mul_add, mul_one, sin_add_pi]</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      <span class="lk">rw</span> [hsin]</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      push_cast</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      <span class="lk">rw</span> [<span class="lk">show</span> -((a : ℂ) + 1) = -a - 1 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>      <span class="lk">simp</span> only at e1</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      linear_combination d3 - a / w * e1</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">obtain</span> ⟨n, hn⟩ := exists_nat_gt |ν|</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">have</span> h := key n |ν| (abs_nonneg ν) (<span class="lk">by</span> linarith) w hw</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  rcases abs_choice ν <span class="lk">with</span> h1 | h1</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  · rwa [h1] at h</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  · <span class="lk">rw</span> [h1, besselK_neg] at h</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    push_cast at h</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">rw</span> [neg_neg, mul_neg, sin_neg] at h</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    linear_combination -h</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-! ### Continuity of `K_ν(w)` in the order -/</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a></span>
+<span class="ln" id="L222"><a id="rpow_le_add"></a><a class="no" href="#L222">222</a><span class="lk">private</span> <span class="lk">theorem</span> rpow_le_add {x b₀ b b₁ : ℝ} (hx : 0 &lt; x) (h0 : b₀ ≤ b) (h1 : b ≤ b₁) :</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    x ^ b ≤ x ^ b₀ + x ^ b₁ := <span class="lk">by</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> p0 := (Real.rpow_pos_of_pos hx b₀).le</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> p1 := (Real.rpow_pos_of_pos hx b₁).le</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  rcases le_total 1 x <span class="lk">with</span> h | h</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  · linarith [Real.rpow_le_rpow_of_exponent_le h h1]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  · linarith [Real.rpow_le_rpow_of_exponent_ge hx h h0]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a></span>
+<span class="ln" id="L230"><a id="continuousAt_besselLaplace_order"></a><a class="no" href="#L230">230</a><span class="lk">private</span> <span class="lk">theorem</span> continuousAt_besselLaplace_order {a : ℝ} (ha : -1 / 2 ≤ a) {w : ℂ}</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    (hw : w ∈ besselSector) : ContinuousAt (<span class="lk">fun</span> s : ℝ ↦ besselLaplace s s w) a := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> i := <span class="lk">fun</span> s (hs : -1 &lt; s) b ↦ (integrableOn_besselLaplace (a := s) hs b hw).norm</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">refine</span> continuousAt_of_dominated</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    (.of_forall <span class="lk">fun</span> s ↦ aestronglyMeasurable_besselLaplace s s hw) ?_</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    (((i (a - 1 / 4) (<span class="lk">by</span> linarith) (a - 1 / 4)).add (i (a - 1 / 4) (<span class="lk">by</span> linarith) (a + 1 / 4))).add</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      ((i (a + 1 / 4) (<span class="lk">by</span> linarith) (a - 1 / 4)).add (i (a + 1 / 4) (<span class="lk">by</span> linarith) (a + 1 / 4)))) ?_</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  · filter_upwards [Icc_mem_nhds (<span class="lk">show</span> a - 1 / 4 &lt; a <span class="lk">by</span> linarith) (<span class="lk">show</span> a &lt; a + 1 / 4 <span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      <span class="lk">with</span> s hs</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">refine</span> (ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> p hp ↦ ?_)</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">have</span> hx : 0 &lt; ‖2 * w + p‖ :=</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>      norm_pos_iff.2 (slitPlane_ne_zero (two_mul_add_mem_slitPlane hw hp.le))</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">have</span> h1 := rpow_le_add hp hs.1 hs.2</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    <span class="lk">have</span> h2 := rpow_le_add hx hs.1 hs.2</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">have</span> he := (Real.exp_pos (-p)).le</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">have</span> n : ∀ s t : ℝ, ‖((Real.exp (-p) * p ^ s : ℝ) : ℂ) * (2 * w + p) ^ (t : ℂ)‖ =</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>        Real.exp (-p) * p ^ s * ‖2 * w + p‖ ^ t := <span class="lk">fun</span> s t ↦ <span class="lk">by</span></span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      <span class="lk">rw</span> [norm_mul, norm_real, Real.norm_of_nonneg (<span class="lk">by</span> positivity), norm_cpow_real]</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    <span class="lk">simp</span> only [Pi.add_apply, n]</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    <span class="lk">have</span> h3 := mul_le_mul h1 h2 (<span class="lk">by</span> positivity) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    <span class="lk">have</span> h4 := mul_le_mul_of_nonneg_left h3 he</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    linarith</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  · <span class="lk">refine</span> (ae_restrict_iff' measurableSet_Ioi).2 (.of_forall <span class="lk">fun</span> p hp ↦ ?_)</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">have</span> hp : 0 &lt; p := hp</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    <span class="lk">have</span> h0 := slitPlane_ne_zero (two_mul_add_mem_slitPlane hw hp.le)</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> s : ℝ ↦ Real.exp (-p) * p ^ s) a :=</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>      continuousAt_const.mul (Real.continuousAt_const_rpow hp.ne')</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">have</span> h2 : ContinuousAt (<span class="lk">fun</span> s : ℝ ↦ (2 * w + p) ^ (s : ℂ)) a :=</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>      (continuousAt_const_cpow h0).comp continuous_ofReal.continuousAt</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">exact</span> (continuous_ofReal.continuousAt.comp h1).mul h2</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a><span class="lc">/-- `K_ν(w)` is continuous in the real order `ν`. -/</span></span>
+<span class="ln" id="L263"><a id="continuous_besselK_order"></a><a class="no" href="#L263">263</a><span class="lk">theorem</span> continuous_besselK_order {w : ℂ} (hw : w ∈ besselSector) :</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    Continuous <span class="lk">fun</span> ν : ℝ ↦ besselK ν w := <span class="lk">by</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">refine</span> continuous_iff_continuousAt.2 <span class="lk">fun</span> ν ↦ ?_</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">have</span> hν := abs_nonneg ν</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">have</span> h0 := ne_zero_of_mem_besselSector hw</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> ha : ContinuousAt (<span class="lk">fun</span> ν : ℝ ↦ |ν|) ν := continuous_abs.continuousAt</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> ν : ℝ ↦ besselLaplace (|ν| - 1 / 2) (|ν| - 1 / 2) w) ν :=</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    ContinuousAt.comp (g := <span class="lk">fun</span> s : ℝ ↦ besselLaplace s s w) (f := <span class="lk">fun</span> ν : ℝ ↦ |ν| - 1 / 2)</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      (continuousAt_besselLaplace_order (<span class="lk">by</span> linarith) hw) (ha.sub continuousAt_const)</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">have</span> hG : 0 &lt; Real.Gamma (|ν| + 1 / 2) := Real.Gamma_pos_of_pos (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">have</span> h2 : ContinuousAt (<span class="lk">fun</span> ν : ℝ ↦ Real.Gamma (|ν| + 1 / 2)) ν :=</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    ContinuousAt.comp (g := Real.Gamma) (f := <span class="lk">fun</span> ν : ℝ ↦ |ν| + 1 / 2)</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>      (Real.differentiableAt_Gamma <span class="lk">fun</span> m ↦ <span class="lk">by</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>        <span class="lk">have</span> : (0 : ℝ) ≤ m := m.cast_nonneg</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>        linarith).continuousAt (ha.add continuousAt_const)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  <span class="lk">have</span> h3 : ContinuousAt (<span class="lk">fun</span> ν : ℝ ↦ (2 * w) ^ (-|ν| : ℂ)) ν :=</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    ContinuousAt.comp (g := <span class="lk">fun</span> a : ℂ ↦ (2 * w) ^ a) (f := <span class="lk">fun</span> ν : ℝ ↦ (-|ν| : ℂ))</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      (continuousAt_const_cpow (mul_ne_zero two_ne_zero h0))</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      (continuous_ofReal.continuousAt.comp ha).neg</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">exact</span> (((continuous_ofReal.continuousAt.comp</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    (continuousAt_const.div h2 hG.ne')).mul h3).mul continuousAt_const).mul h1</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a><span class="lc">/-! ### Hankel functions and `K` -/</span></span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a><span class="lc">/-- `I_a(iu) = exp (iπa/2) J_a(u)` [DLMF 10.27.6]. -/</span></span>
+<span class="ln" id="L288"><a id="besselI_I_mul"></a><a class="no" href="#L288">288</a><span class="lk">theorem</span> besselI_I_mul (a : ℂ) {u : ℂ} (hu : 0 &lt; u.re) :</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    besselI a (I * u) = exp (π / 2 * a * I) * besselJ a u := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> h0 : u ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hu</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_lt.1 (abs_arg_lt_pi_div_two_iff.2 (Or.inl hu))</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">have</span> h3 : arg (u / 2) = arg u := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    <span class="lk">rw</span> [← arg_ofReal_mul (r := 1 / 2) (<span class="lk">by</span> norm_num) u]; congr 1; push_cast; ring</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> h := exp_mul_cpow (half_ne_zero h0) (γ := π / 2) (<span class="lk">by</span> <span class="lk">rw</span> [h3]; constructor &lt;;&gt; linarith) a</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> e : exp ((π / 2 : ℝ) * I) = I := <span class="lk">by</span> push_cast; <span class="lk">exact</span> exp_pi_div_two_mul_I</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">rw</span> [e] at h</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">rw</span> [besselI, besselJ, <span class="lk">show</span> I * u / 2 = I * (u / 2) <span class="lk">by</span> ring, h, mul_pow, I_sq]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  push_cast</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">rw</span> [neg_one_mul, mul_assoc]</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a><span class="lc">/-- `I_a(-iu) = exp (-iπa/2) J_a(u)` [DLMF 10.27.6]. -/</span></span>
+<span class="ln" id="L303"><a id="besselI_neg_I_mul"></a><a class="no" href="#L303">303</a><span class="lk">theorem</span> besselI_neg_I_mul (a : ℂ) {u : ℂ} (hu : 0 &lt; u.re) :</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    besselI a (-(I * u)) = exp (-(π / 2 * a * I)) * besselJ a u := <span class="lk">by</span></span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">have</span> h0 : u ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hu</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_lt.1 (abs_arg_lt_pi_div_two_iff.2 (Or.inl hu))</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">have</span> h3 : arg (u / 2) = arg u := <span class="lk">by</span></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    <span class="lk">rw</span> [← arg_ofReal_mul (r := 1 / 2) (<span class="lk">by</span> norm_num) u]; congr 1; push_cast; ring</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> h := exp_mul_cpow (half_ne_zero h0) (γ := -(π / 2)) (<span class="lk">by</span> <span class="lk">rw</span> [h3]; constructor &lt;;&gt; linarith) a</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> e : exp ((-(π / 2) : ℝ) * I) = -I := <span class="lk">by</span></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    push_cast; <span class="lk">rw</span> [neg_mul, exp_neg, exp_pi_div_two_mul_I, inv_I]</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">rw</span> [e] at h</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">rw</span> [besselI, besselJ, <span class="lk">show</span> -(I * u) / 2 = -I * (u / 2) <span class="lk">by</span> ring, h, mul_pow, neg_sq, I_sq]</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  push_cast</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">rw</span> [neg_one_mul, mul_assoc]</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  congr 2; ring</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a></span>
+<span class="ln" id="L319"><a id="eventually_sin_ne_zero"></a><a class="no" href="#L319">319</a><span class="lk">private</span> <span class="lk">theorem</span> eventually_sin_ne_zero (ν : ℝ) :</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    ∀ᶠ μ : ℝ <span class="lk">in</span> 𝓝[≠] ν, sin (π * (μ : ℂ)) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> μ : ℝ ↦ (μ : ℂ)) (𝓝[≠] ν) (𝓝[≠] (ν : ℂ)) :=</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    tendsto_nhdsWithin_iff.2 ⟨(continuous_ofReal.tendsto ν).mono_left nhdsWithin_le_nhds, <span class="lk">by</span></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> μ hμ using <span class="lk">fun</span> h ↦ hμ (ofReal_injective h)⟩</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">refine</span> ht.eventually (p := <span class="lk">fun</span> μ : ℂ ↦ sin (π * μ) ≠ 0) ?_</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  by_cases h : cos (π * (ν : ℂ)) = 0</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  · <span class="lk">have</span> h1 : sin (π * (ν : ℂ)) ≠ 0 := <span class="lk">fun</span> h2 ↦ <span class="lk">by</span></span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">have</span> := sin_sq_add_cos_sq (π * (ν : ℂ))</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      <span class="lk">simp</span> [h, h2] at this</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    <span class="lk">exact</span> ((hasDerivAt_sin_pi ν).continuousAt.eventually_ne h1).filter_mono nhdsWithin_le_nhds</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  · <span class="lk">exact</span> (hasDerivAt_sin_pi ν).eventually_ne</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      (mul_ne_zero h (ofReal_ne_zero.2 Real.pi_ne_zero))</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a></span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a><span class="lc">/-- The common argument: an identity `K_μ(w) = c(μ) (J_μ(u) + s Y_μ(u))` with continuous `c`</span></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a><span class="lc">passes from non-integer orders to all real orders. -/</span></span>
+<span class="ln" id="L335"><a id="besselK_eq_of_quot"></a><a class="no" href="#L335">335</a><span class="lk">private</span> <span class="lk">theorem</span> besselK_eq_of_quot {u w s : ℂ} (hu : u ≠ 0) (hw : w ∈ besselSector) {c : ℝ → ℂ}</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    (hc : Continuous c) (h : ∀ μ : ℝ, sin (π * (μ : ℂ)) ≠ 0 →</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      besselK μ w = c μ * (besselJ μ u + s * besselYQuot u μ)) (ν : ℝ) :</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    besselK ν w = c ν * (besselJ ν u + s * besselY ν u) := <span class="lk">by</span></span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> μ : ℝ ↦ (μ : ℂ)) (𝓝[≠] ν) (𝓝[≠] (ν : ℂ)) :=</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    tendsto_nhdsWithin_iff.2 ⟨(continuous_ofReal.tendsto ν).mono_left nhdsWithin_le_nhds, <span class="lk">by</span></span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> μ hμ using <span class="lk">fun</span> h ↦ hμ (ofReal_injective h)⟩</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">have</span> hJ : Continuous <span class="lk">fun</span> μ : ℝ ↦ besselJ μ u :=</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    (differentiable_besselJ_order hu).continuous.comp continuous_ofReal</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">have</span> h1 := ((hc.tendsto ν).mono_left nhdsWithin_le_nhds).mul</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    (((hJ.tendsto ν).mono_left nhdsWithin_le_nhds).add</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>      (((tendsto_besselY hu (ν : ℂ)).comp ht).const_mul s))</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">have</span> h2 := ((continuous_besselK_order hw).tendsto ν).mono_left (nhdsWithin_le_nhds (s := {ν}ᶜ))</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">refine</span> tendsto_nhds_unique h2 (h1.congr' ?_)</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  filter_upwards [eventually_sin_ne_zero ν] <span class="lk">with</span> μ hμ</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">exact</span> (h μ hμ).symm</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a></span>
+<span class="ln" id="L352"><a id="exp_facts"></a><a class="no" href="#L352">352</a><span class="lk">private</span> <span class="lk">theorem</span> exp_facts (μ : ℝ) : ∃ X : ℂ, X ≠ 0 ∧ exp (π / 2 * μ * I) = X ∧</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    exp (-(π / 2 * μ * I)) = X⁻¹ ∧ 2 * cos (π * μ) = X ^ 2 + (X⁻¹) ^ 2 ∧</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    2 * I * sin (π * μ) = X ^ 2 - (X⁻¹) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  <span class="lk">refine</span> ⟨_, exp_ne_zero _, rfl, exp_neg _, ?_, ?_⟩</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  · <span class="lk">rw</span> [← exp_neg, ← exp_natCast_mul, ← exp_natCast_mul, two_cos]</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    congr 2 &lt;;&gt; push_cast &lt;;&gt; ring</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  · <span class="lk">have</span> h := two_sin (π * μ : ℂ)</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    <span class="lk">rw</span> [← exp_neg, ← exp_natCast_mul, ← exp_natCast_mul,</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>      <span class="lk">show</span> ((2 : ℕ) : ℂ) * (π / 2 * μ * I) = π * μ * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>      <span class="lk">show</span> ((2 : ℕ) : ℂ) * -(π / 2 * μ * I) = -(π * μ) * I <span class="lk">by</span> push_cast; ring]</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    linear_combination I * h + (exp (-(π * μ) * I) - exp (π * μ * I)) * I_sq</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a><span class="lc">/-- `K_ν(iu) = -(πi/2) exp (-iπν/2) H⁽²⁾_ν(u)` for every real order [DLMF 10.27.8]. -/</span></span>
+<span class="ln" id="L365"><a id="besselK_I_mul"></a><a class="no" href="#L365">365</a><span class="lk">theorem</span> besselK_I_mul (ν : ℝ) {u : ℂ} (hu : 0 &lt; u.re) (hw : I * u ∈ besselSector) :</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    besselK ν (I * u) = -(π * I / 2) * exp (-(π / 2 * ν * I)) * hankelH2 ν u := <span class="lk">by</span></span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">have</span> h0 : u ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hu</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">have</span> h := besselK_eq_of_quot (s := -I) h0 hw</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    (c := <span class="lk">fun</span> ν ↦ -(π * I / 2) * exp (-(π / 2 * ν * I))) (<span class="lk">by</span> fun_prop) (<span class="lk">fun</span> μ hμ ↦ ?_) ν</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  · <span class="lk">rw</span> [h, hankelH2]; ring</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> hpi : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> h1 := besselI_neg_order_real μ hw</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">rw</span> [besselI_I_mul _ hu, besselI_I_mul _ hu,</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">show</span> (π : ℂ) / 2 * -μ * I = -(π / 2 * μ * I) <span class="lk">by</span> ring] at h1</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">obtain</span> ⟨X, hX, e1, e2, e3, e4⟩ := exp_facts μ</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">simp</span> only [besselYQuot]</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">rw</span> [e1, e2] at h1</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">rw</span> [e2]</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  generalize sin (π * (μ : ℂ)) = S at *</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  generalize cos (π * (μ : ℂ)) = D at *</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  generalize besselK μ (I * u) = K at *</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  generalize besselJ μ u = A at *</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  generalize besselJ (-μ) u = B at *</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  <span class="lk">have</span> hY : X * X⁻¹ = 1 := mul_inv_cancel₀ hX</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  generalize X⁻¹ = Y at *</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">have</span> h2 : 2 * S * K = π * (Y * B - X * A) := <span class="lk">by</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    field_simp at h1</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    linear_combination -h1</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">have</span> e5 : S = -I * (X ^ 2 - Y ^ 2) / 2 := <span class="lk">by</span> linear_combination (-I / 2) * e4 + S * I_sq</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  <span class="lk">have</span> e6 : D = (X ^ 2 + Y ^ 2) / 2 := <span class="lk">by</span> linear_combination e3 / 2</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>  <span class="lk">refine</span> mul_right_cancel₀ hμ ?_</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">rw</span> [mul_assoc _ _ S, <span class="lk">show</span> (A + -I * ((A * D - B) / S)) * S = A * S - I * (A * D - B) <span class="lk">by</span></span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>    field_simp; ring]</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  linear_combination h2 / 2 + (π * I / 2) * Y * A * e5 -</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    (π * I ^ 2 / 2) * Y * A * e6 + ((π / 2) * Y * B - (π / 2) * Y * A * X ^ 2) * I_sq +</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    (π / 2) * X * A * hY</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a><span class="lc">/-- `K_ν(-iu) = (πi/2) exp (iπν/2) H⁽¹⁾_ν(u)` for every real order [DLMF 10.27.8]. -/</span></span>
+<span class="ln" id="L399"><a id="besselK_neg_I_mul"></a><a class="no" href="#L399">399</a><span class="lk">theorem</span> besselK_neg_I_mul (ν : ℝ) {u : ℂ} (hu : 0 &lt; u.re) (hw : -(I * u) ∈ besselSector) :</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    besselK ν (-(I * u)) = π * I / 2 * exp (π / 2 * ν * I) * hankelH1 ν u := <span class="lk">by</span></span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>  <span class="lk">have</span> h0 : u ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hu</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  <span class="lk">have</span> h := besselK_eq_of_quot (s := I) h0 hw</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    (c := <span class="lk">fun</span> ν ↦ π * I / 2 * exp (π / 2 * ν * I)) (<span class="lk">by</span> fun_prop) (<span class="lk">fun</span> μ hμ ↦ ?_) ν</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>  · <span class="lk">rw</span> [h, hankelH1]</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">have</span> hpi : (π : ℂ) ≠ 0 := ofReal_ne_zero.2 Real.pi_ne_zero</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">have</span> h1 := besselI_neg_order_real μ hw</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">rw</span> [besselI_neg_I_mul _ hu, besselI_neg_I_mul _ hu,</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    <span class="lk">show</span> -((π : ℂ) / 2 * -μ * I) = π / 2 * μ * I <span class="lk">by</span> ring] at h1</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">obtain</span> ⟨X, hX, e1, e2, e3, e4⟩ := exp_facts μ</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">simp</span> only [besselYQuot]</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>  <span class="lk">rw</span> [e1, e2] at h1</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">rw</span> [e1]</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  generalize sin (π * (μ : ℂ)) = S at *</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  generalize cos (π * (μ : ℂ)) = D at *</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  generalize besselK μ (-(I * u)) = K at *</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  generalize besselJ μ u = A at *</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  generalize besselJ (-μ) u = B at *</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  <span class="lk">have</span> hY : X * X⁻¹ = 1 := mul_inv_cancel₀ hX</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  generalize X⁻¹ = Y at *</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  <span class="lk">have</span> h2 : 2 * S * K = π * (X * B - Y * A) := <span class="lk">by</span></span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    field_simp at h1</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    linear_combination -h1</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>  <span class="lk">have</span> e5 : S = -I * (X ^ 2 - Y ^ 2) / 2 := <span class="lk">by</span> linear_combination (-I / 2) * e4 + S * I_sq</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  <span class="lk">have</span> e6 : D = (X ^ 2 + Y ^ 2) / 2 := <span class="lk">by</span> linear_combination e3 / 2</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>  <span class="lk">refine</span> mul_right_cancel₀ hμ ?_</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>  <span class="lk">rw</span> [mul_assoc _ _ S, <span class="lk">show</span> (A + I * ((A * D - B) / S)) * S = A * S + I * (A * D - B) <span class="lk">by</span> field_simp]</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  linear_combination h2 / 2 - (π * I / 2) * X * A * e5 -</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    (π * I ^ 2 / 2) * X * A * e6 + ((π / 2) * X * B - (π / 2) * X * A * Y ^ 2) * I_sq +</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    (π / 2) * Y * A * hY</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a><span class="lc">/-! ### Derivatives -/</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a></span>
+<span class="ln" id="L433"><a id="theta_of_eq"></a><a class="no" href="#L433">433</a><span class="lk">private</span> <span class="lk">theorem</span> theta_of_eq {f : ℂ → ℂ} {ν : ℝ} {k C : ℂ} {u : ℂ} (hw : k * u ∈ besselSector)</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    (h : ∀ᶠ z <span class="lk">in</span> 𝓝 u, besselK ν (k * z) = C * f z) :</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    besselKTheta ν (k * u) = C * (u * deriv f u) := <span class="lk">by</span></span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ k * z) k u := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id u).const_mul k</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  <span class="lk">have</span> h2 := HasDerivAt.comp (h₂ := besselK ν) (h := <span class="lk">fun</span> z : ℂ ↦ k * z) u</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    (hasDerivAt_besselK ν hw).differentiableAt.hasDerivAt h1</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>  <span class="lk">have</span> h3 := h2.deriv</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  <span class="lk">have</span> h4 : besselK ν ∘ (<span class="lk">fun</span> z : ℂ ↦ k * z) =ᶠ[𝓝 u] <span class="lk">fun</span> z ↦ C * f z := h</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  <span class="lk">rw</span> [h4.deriv_eq, deriv_const_mul_field] at h3</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">rw</span> [besselKTheta]</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  linear_combination -u * h3</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a></span>
+<span class="ln" id="L445"><a id="eventually_mem"></a><a class="no" href="#L445">445</a><span class="lk">private</span> <span class="lk">theorem</span> eventually_mem {k u : ℂ} (hu : 0 &lt; u.re) (hw : k * u ∈ besselSector) :</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    ∀ᶠ z <span class="lk">in</span> 𝓝 u, 0 &lt; z.re ∧ k * z ∈ besselSector :=</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>  Filter.inter_mem ((isOpen_lt continuous_const continuous_re).mem_nhds hu)</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    ((isOpen_besselSector.preimage (continuous_const_mul k)).mem_nhds hw)</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a><span class="lc">/-- Derivative version of `besselK_I_mul`. -/</span></span>
+<span class="ln" id="L451"><a id="besselKTheta_I_mul"></a><a class="no" href="#L451">451</a><span class="lk">theorem</span> besselKTheta_I_mul (ν : ℝ) {u : ℂ} (hu : 0 &lt; u.re) (hw : I * u ∈ besselSector) :</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>    besselKTheta ν (I * u) =</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      -(π * I / 2) * exp (-(π / 2 * ν * I)) * (u * deriv (hankelH2 ν) u) :=</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  theta_of_eq hw ((eventually_mem hu hw).mono <span class="lk">fun</span> _ hz ↦ besselK_I_mul ν hz.1 hz.2)</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a></span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a><span class="lc">/-- Derivative version of `besselK_neg_I_mul`. -/</span></span>
+<span class="ln" id="L457"><a id="besselKTheta_neg_I_mul"></a><a class="no" href="#L457">457</a><span class="lk">theorem</span> besselKTheta_neg_I_mul (ν : ℝ) {u : ℂ} (hu : 0 &lt; u.re) (hw : -(I * u) ∈ besselSector) :</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    besselKTheta ν (-(I * u)) =</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      π * I / 2 * exp (π / 2 * ν * I) * (u * deriv (hankelH1 ν) u) := <span class="lk">by</span></span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>  <span class="lk">rw</span> [← neg_mul] at hw ⊢</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  <span class="lk">refine</span> theta_of_eq hw ((eventually_mem hu hw).mono <span class="lk">fun</span> z hz ↦ ?_)</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  <span class="lk">have</span> h := hz.2</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  <span class="lk">rw</span> [neg_mul] at h ⊢</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">exact</span> besselK_neg_I_mul ν hz.1 h</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a></span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

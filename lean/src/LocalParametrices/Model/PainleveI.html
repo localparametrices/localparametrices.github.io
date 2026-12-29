@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveI.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveI.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveI.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.SqrtProblem</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The Painlevé I model problem</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">The contour consists of the six rays `arg ζ = 0, ±2π/5, ±4π/5, π`, oriented outward. The jumps are</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">the constant matrices `S₀, S₂, S₋₂` (upper triangular), `S₁, S₋₁` (lower triangular) and</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`[[0, -1], [1, 0]]` on the negative axis. Solutions are bounded at the origin and normalized by</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">`ζ ^ (-σ₃/4) M exp (-θ σ₃)` with `θ = 4/5 ζ ^ (5/2) + s ζ ^ (1/2)`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `PIStokes`, `PIStokes.IsCyclic`: the Stokes multipliers and the cyclic relation.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `PIStokes.isCyclic_iff`: the relation in terms of the multipliers.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsKapaev`, `isCyclic_ofKapaev`: the symmetric coordinates `c k = i (1 + c (k + 2) c (k + 3))`.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsKapaev.exists_chart`, `isKapaev_chart_iff`: the five charts, each with two free parameters.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `isKapaev_tronquee_iff`, `isKapaev_tritronquee_iff`: one vanishing multiplier leaves one free</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">  parameter, two consecutive ones leave none.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `piRHP`: the model problem. `pi_isSqrtData`, `pi_det_eq_one`, `pi_unique`: determinant one and</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">  uniqueness for all multipliers on the Stokes manifold.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">-/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### Stokes multipliers -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- The Stokes multipliers. The chapter writes `s₋₂` for `t₂` and `s₋₁` for `t₁`. -/</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>@[ext]</span>
+<span class="ln" id="L34"><a id="PIStokes"></a><a class="no" href="#L34">34</a><span class="lk">structure</span> PIStokes <span class="lk">where</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lc">/-- The multiplier on `arg ζ = 0`. -/</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  s₀ : ℂ</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lc">/-- The multiplier on `arg ζ = 2π/5`. -/</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  s₁ : ℂ</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lc">/-- The multiplier on `arg ζ = 4π/5`. -/</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  s₂ : ℂ</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lc">/-- The multiplier on `arg ζ = -4π/5`. -/</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  t₂ : ℂ</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lc">/-- The multiplier on `arg ζ = -2π/5`. -/</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  t₁ : ℂ</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a><span class="lc">/-- The angles of the six rays, in increasing order. -/</span></span>
+<span class="ln" id="L47"><a id="piAngle"></a><a class="no" href="#L47">47</a><span class="lk">noncomputable</span> <span class="lk">def</span> piAngle : Fin 6 → ℝ :=</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  ![-(4 * π / 5), -(2 * π / 5), 0, 2 * π / 5, 4 * π / 5, π]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lc">/-- The jump matrices, in the order `S₋₂, S₋₁, S₀, S₁, S₂, J₃`. -/</span></span>
+<span class="ln" id="L51"><a id="piJump"></a><a class="no" href="#L51">51</a><span class="lk">def</span> piJump (q : PIStokes) : Fin 6 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  ![!![1, q.t₂; 0, 1], !![1, 0; q.t₁, 1], !![1, q.s₀; 0, 1], !![1, 0; q.s₁, 1], !![1, q.s₂; 0, 1],</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    !![0, -1; 1, 0]]</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a><span class="lk">namespace</span> PIStokes</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a><span class="lk">variable</span> {q : PIStokes}</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- The cyclic relation `S₀ S₁ S₂ J₃ S₋₂ S₋₁ = 1`. -/</span></span>
+<span class="ln" id="L60"><a id="IsCyclic"></a><a class="no" href="#L60">60</a><span class="lk">def</span> IsCyclic (q : PIStokes) : Prop :=</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  !![1, q.s₀; 0, 1] * !![1, 0; q.s₁, 1] * !![1, q.s₂; 0, 1] * !![0, -1; 1, 0] * !![1, q.t₂; 0, 1] *</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    !![1, 0; q.t₁, 1] = (1 : Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a id="isCyclic_iff_mul"></a><a class="no" href="#L64">64</a><span class="lk">theorem</span> isCyclic_iff_mul : q.IsCyclic ↔</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    !![q.s₀ + q.s₂ + q.s₀ * q.s₁ * q.s₂, -(1 + q.s₀ * q.s₁); 1 + q.s₁ * q.s₂, -q.s₁] =</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>      !![1, -q.t₂; -q.t₁, 1 + q.t₁ * q.t₂] := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> e1 : !![1, q.s₀; 0, 1] * !![1, 0; q.s₁, 1] * !![1, q.s₂; 0, 1] * !![0, -1; 1, 0] =</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>      !![q.s₀ + q.s₂ + q.s₀ * q.s₁ * q.s₂, -(1 + q.s₀ * q.s₁); 1 + q.s₁ * q.s₂, -q.s₁] := <span class="lk">by</span></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    ext i j</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> e2 : (!![1, q.t₂; 0, 1] * !![1, 0; q.t₁, 1]) * !![1, -q.t₂; -q.t₁, 1 + q.t₁ * q.t₂] =</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>      (1 : Matrix (Fin 2) (Fin 2) ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    ext i j</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">have</span> e3 := mul_eq_one_comm.1 e2</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">rw</span> [IsCyclic, Matrix.mul_assoc _ !![1, q.t₂; 0, 1], e1]</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  constructor</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  · intro h</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">rw</span> [← Matrix.mul_one !![q.s₀ + q.s₂ + _, _; _, _], ← e2, ← Matrix.mul_assoc, h, Matrix.one_mul]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  · intro h</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    <span class="lk">rw</span> [h, e3]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lc">/-- **The Stokes manifold.** -/</span></span>
+<span class="ln" id="L84"><a id="isCyclic_iff"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> isCyclic_iff : q.IsCyclic ↔ q.t₂ = 1 + q.s₀ * q.s₁ ∧ q.t₁ = -(1 + q.s₁ * q.s₂) ∧</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    q.s₀ = 1 - q.s₂ * q.t₂ ∧ q.s₁ = -(1 + q.t₂ * q.t₁) ∧ q.s₂ = 1 + q.t₁ * q.s₀ := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">rw</span> [isCyclic_iff_mul, ← Matrix.ext_iff]</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero,</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  constructor</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  · rintro ⟨⟨h1, h2⟩, h3, h4⟩</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">refine</span> ⟨<span class="lk">by</span> linear_combination h2, <span class="lk">by</span> linear_combination h3, ?_, <span class="lk">by</span> linear_combination -h4, ?_⟩</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    · linear_combination h1 + q.s₂ * h2</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    · linear_combination h1 - q.s₀ * h3</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  · rintro ⟨h1, h2, h3, h4, h5⟩</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">refine</span> ⟨⟨?_, <span class="lk">by</span> linear_combination h1⟩, <span class="lk">by</span> linear_combination h2, <span class="lk">by</span> linear_combination -h4⟩</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    linear_combination h3 - q.s₂ * h1</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a id="det_piJump"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> det_piJump (q : PIStokes) (k : Fin 6) : (piJump q k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [piJump, Matrix.det_fin_two]</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a><span class="lc">/-- The product of the jumps, once around the origin. -/</span></span>
+<span class="ln" id="L102"><a id="IsCyclic.partialProd"></a><a class="no" href="#L102">102</a><span class="lk">theorem</span> IsCyclic.partialProd (h : q.IsCyclic) :</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>    partialProd (piJump q) (Fin.last 5) * piJump q (Fin.last 5) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> h1 : (!![1, q.s₀; 0, 1] * !![1, 0; q.s₁, 1] * !![1, q.s₂; 0, 1] * !![0, -1; 1, 0]) *</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>      (!![1, q.t₂; 0, 1] * !![1, 0; q.t₁, 1]) = (1 : Matrix (Fin 2) (Fin 2) ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    <span class="lk">rw</span> [← Matrix.mul_assoc]; <span class="lk">exact</span> h</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">have</span> h2 := mul_eq_one_comm.1 h1</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  change 1 * !![1, q.t₂; 0, 1] * !![1, 0; q.t₁, 1] * !![1, q.s₀; 0, 1] * !![1, 0; q.s₁, 1] *</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    !![1, q.s₂; 0, 1] * !![0, -1; 1, 0] = _</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">rw</span> [Matrix.one_mul, ← h2]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lc">/-- The multipliers in terms of the symmetric coordinates. -/</span></span>
+<span class="ln" id="L114"><a id="ofKapaev"></a><a class="no" href="#L114">114</a><span class="lk">noncomputable</span> <span class="lk">def</span> ofKapaev (c : Fin 5 → ℂ) : PIStokes :=</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  ⟨-I * c 0, I * c 1, -I * c 2, -I * c 3, I * c 4⟩</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a><span class="lk">end</span> PIStokes</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a><span class="lc">/-- The symmetric form of the Stokes manifold, with indices modulo five. -/</span></span>
+<span class="ln" id="L120"><a id="IsKapaev"></a><a class="no" href="#L120">120</a><span class="lk">def</span> IsKapaev (c : Fin 5 → ℂ) : Prop := ∀ k, c k = I * (1 + c (k + 2) * c (k + 3))</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a><span class="lk">variable</span> {c : Fin 5 → ℂ}</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a id="isKapaev_iff"></a><a class="no" href="#L124">124</a><span class="lk">theorem</span> isKapaev_iff : IsKapaev c ↔ c 0 = I * (1 + c 2 * c 3) ∧ c 1 = I * (1 + c 3 * c 4) ∧</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    c 2 = I * (1 + c 4 * c 0) ∧ c 3 = I * (1 + c 0 * c 1) ∧ c 4 = I * (1 + c 1 * c 2) := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  constructor</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  · intro h; <span class="lk">exact</span> ⟨h 0, h 1, h 2, h 3, h 4⟩</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  · rintro ⟨h0, h1, h2, h3, h4⟩ k</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    fin_cases k</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    exacts [h0, h1, h2, h3, h4]</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a><span class="lc">/-- **The symmetric coordinates.** -/</span></span>
+<span class="ln" id="L133"><a id="isCyclic_ofKapaev"></a><a class="no" href="#L133">133</a><span class="lk">theorem</span> isCyclic_ofKapaev : (PIStokes.ofKapaev c).IsCyclic ↔ IsKapaev c := <span class="lk">by</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">rw</span> [PIStokes.isCyclic_iff, isKapaev_iff]</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">simp</span> only [PIStokes.ofKapaev]</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  constructor</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  · rintro ⟨h1, h2, h3, h4, h5⟩</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    · linear_combination I * h3 + (c 0 - c 2 * c 3 * I) * I_sq</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    · linear_combination -I * h4 + (c 1 - c 3 * c 4 * I) * I_sq</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    · linear_combination I * h5 + (c 2 - c 4 * c 0 * I) * I_sq</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    · linear_combination I * h1 + (c 3 - c 0 * c 1 * I) * I_sq</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    · linear_combination -I * h2 + (c 4 - c 1 * c 2 * I) * I_sq</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  · rintro ⟨h0, h1, h2, h3, h4⟩</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    · linear_combination -I * h3 - I_sq</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    · linear_combination I * h4 + I_sq</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    · linear_combination -I * h0 - I_sq</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    · linear_combination I * h1 + I_sq</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    · linear_combination -I * h2 - I_sq</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a><span class="lc">/-- The cyclic shift of the coordinates. -/</span></span>
+<span class="ln" id="L153"><a id="IsKapaev.shift"></a><a class="no" href="#L153">153</a><span class="lk">theorem</span> IsKapaev.shift (h : IsKapaev c) : IsKapaev <span class="lk">fun</span> k ↦ c (k + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">obtain</span> ⟨h0, h1, h2, h3, h4⟩ := isKapaev_iff.1 h</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">exact</span> isKapaev_iff.2 ⟨h1, h2, h3, h4, h0⟩</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a><span class="lc">/-- The five charts `1 + c k c (k + 1) ≠ 0` cover the Stokes manifold. -/</span></span>
+<span class="ln" id="L158"><a id="IsKapaev.exists_chart"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> IsKapaev.exists_chart (h : IsKapaev c) : ∃ k, 1 + c k * c (k + 1) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  by_contra! H</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">have</span> h1 : ∀ k, c k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    intro k</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">rw</span> [h k, <span class="lk">show</span> k + 3 = k + 2 + 1 <span class="lk">by</span> fin_cases k &lt;;&gt; rfl, H, mul_zero]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> := H 0</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">rw</span> [h1, zero_mul, add_zero] at this</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">exact</span> one_ne_zero this</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a><span class="lc">/-- On the chart `1 + c 0 c 1 ≠ 0`, the first two coordinates are free and determine the others. -/</span></span>
+<span class="ln" id="L168"><a id="isKapaev_chart_iff"></a><a class="no" href="#L168">168</a><span class="lk">theorem</span> isKapaev_chart_iff (h : 1 + c 0 * c 1 ≠ 0) : IsKapaev c ↔ c 3 = I * (1 + c 0 * c 1) ∧</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    c 4 = (I - c 1) / (1 + c 0 * c 1) ∧ c 2 = I * (1 + I * c 0) / (1 + c 0 * c 1) := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">rw</span> [isKapaev_iff, eq_div_iff h, eq_div_iff h]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  constructor</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  · rintro ⟨h0, h1, -, h3, -⟩</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    <span class="lk">refine</span> ⟨h3, ?_, ?_⟩</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    · linear_combination h1 + I * c 4 * h3 + c 4 * (1 + c 0 * c 1) * I_sq</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    · linear_combination h0 + I * c 2 * h3 + (c 2 * (1 + c 0 * c 1) - c 0) * I_sq</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  · rintro ⟨h3, h4, h2⟩</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_, h3, ?_⟩</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    · linear_combination h2 - I * c 2 * h3 + (-c 2 * (1 + c 0 * c 1) + c 0) * I_sq</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    · linear_combination h4 - I * c 4 * h3 - c 4 * (1 + c 0 * c 1) * I_sq</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    · <span class="lk">refine</span> mul_right_cancel₀ h ?_</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      linear_combination h2 - I * c 0 * h4</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    · <span class="lk">refine</span> mul_right_cancel₀ h ?_</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>      linear_combination h4 - I * c 1 * h2 - c 1 * (1 + c 0 * I) * I_sq</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a><span class="lc">/-- **Tronquée solutions**: one vanishing multiplier leaves one free parameter. -/</span></span>
+<span class="ln" id="L186"><a id="isKapaev_tronquee_iff"></a><a class="no" href="#L186">186</a><span class="lk">theorem</span> isKapaev_tronquee_iff (h0 : c 0 = 0) : IsKapaev c ↔ c 2 = I ∧ c 3 = I ∧ c 1 + c 4 = I := <span class="lk">by</span></span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">rw</span> [isKapaev_iff, h0]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  constructor</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  · rintro ⟨-, h1, h2, h3, -⟩</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    <span class="lk">have</span> e2 : c 2 = I := <span class="lk">by</span> linear_combination h2</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    <span class="lk">have</span> e3 : c 3 = I := <span class="lk">by</span> linear_combination h3</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">refine</span> ⟨e2, e3, ?_⟩</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    <span class="lk">rw</span> [e3] at h1</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    linear_combination h1 + c 4 * I_sq</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  · rintro ⟨h2, h3, h1⟩</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">rw</span> [h2, h3]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    · linear_combination (-I) * I_sq</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    · linear_combination h1 - c 4 * I_sq</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    · ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    · ring</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    · linear_combination h1 - c 1 * I_sq</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a><span class="lc">/-- **Tritronquée solutions**: two consecutive vanishing multipliers determine the others. -/</span></span>
+<span class="ln" id="L205"><a id="isKapaev_tritronquee_iff"></a><a class="no" href="#L205">205</a><span class="lk">theorem</span> isKapaev_tritronquee_iff (m : Fin 5) (h0 : c m = 0) (h1 : c (m + 1) = 0) :</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    IsKapaev c ↔ c (m + 2) = I ∧ c (m + 3) = I ∧ c (m + 4) = I := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>  <span class="lk">have</span> e : I * (1 + I * I) = 0 := <span class="lk">by</span> <span class="lk">rw</span> [I_mul_I]; ring</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  constructor</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  · intro h</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">have</span> h2 := h (m + 2)</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    <span class="lk">have</span> h3 := h (m + 3)</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    <span class="lk">have</span> h4 := h (m + 4)</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    <span class="lk">rw</span> [<span class="lk">show</span> m + 2 + 3 = m <span class="lk">by</span> fin_cases m &lt;;&gt; rfl, h0, mul_zero, add_zero, mul_one] at h2</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    <span class="lk">rw</span> [<span class="lk">show</span> m + 3 + 2 = m <span class="lk">by</span> fin_cases m &lt;;&gt; rfl, h0, zero_mul, add_zero, mul_one] at h3</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">rw</span> [<span class="lk">show</span> m + 4 + 2 = m + 1 <span class="lk">by</span> fin_cases m &lt;;&gt; rfl, h1, zero_mul, add_zero, mul_one] at h4</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">exact</span> ⟨h2, h3, h4⟩</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  · rintro ⟨e2, e3, e4⟩</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">rw</span> [isKapaev_iff]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    fin_cases m &lt;;&gt; <span class="lk">simp</span> only [Fin.isValue, Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk,</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>      Fin.reduceAdd, zero_add] at h0 h1 e2 e3 e4 &lt;;&gt; <span class="lk">simp</span> [h0, h1, e2, e3, e4]</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a></span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a><span class="lc">/-- The coordinates of the tritronquée solution number `r` in the chapter's table. -/</span></span>
+<span class="ln" id="L223"><a id="tritronquee"></a><a class="no" href="#L223">223</a><span class="lk">noncomputable</span> <span class="lk">def</span> tritronquee (r : Fin 5) (k : Fin 5) : ℂ :=</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">if</span> k + r = 2 ∨ k + r = 3 <span class="lk">then</span> 0 <span class="lk">else</span> I</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a></span>
+<span class="ln" id="L226"><a id="tritronquee_isKapaev"></a><a class="no" href="#L226">226</a><span class="lk">theorem</span> tritronquee_isKapaev (r : Fin 5) : IsKapaev (tritronquee r) := <span class="lk">by</span></span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">rw</span> [isKapaev_iff]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  fin_cases r &lt;;&gt; <span class="lk">simp</span> [tritronquee]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a><span class="lc">/-- The coordinates of the solution `r + 1` are the shifted ones of the solution `r`. -/</span></span>
+<span class="ln" id="L231"><a id="tritronquee_shift"></a><a class="no" href="#L231">231</a><span class="lk">theorem</span> tritronquee_shift (r : Fin 5) : (<span class="lk">fun</span> k ↦ tritronquee r (k + 1)) = tritronquee (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  funext k</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">simp</span> only [tritronquee]</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">rw</span> [<span class="lk">show</span> k + 1 + r = k + (r + 1) <span class="lk">by</span> <span class="lk">rw</span> [add_assoc, add_comm 1 r]]</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a><span class="lc">/-- The table of the five tritronquée points. -/</span></span>
+<span class="ln" id="L237"><a id="ofKapaev_tritronquee"></a><a class="no" href="#L237">237</a><span class="lk">theorem</span> ofKapaev_tritronquee : (<span class="lk">fun</span> r ↦ PIStokes.ofKapaev (tritronquee r)) =</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    ![⟨1, -1, 0, 0, -1⟩, ⟨1, 0, 0, 1, -1⟩, ⟨0, 0, 1, 1, -1⟩, ⟨0, -1, 1, 1, 0⟩,</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>      ⟨1, -1, 1, 0, 0⟩] := <span class="lk">by</span></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  funext r</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  fin_cases r &lt;;&gt; <span class="lk">simp</span> [PIStokes.ofKapaev, tritronquee]</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a><span class="lc">/-! ### The model problem -/</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lc">/-- The polynomial in `θ = ζ ^ (1/2) (4/5 ζ² + s)`. -/</span></span>
+<span class="ln" id="L246"><a id="piPoly"></a><a class="no" href="#L246">246</a><span class="lk">noncomputable</span> <span class="lk">def</span> piPoly (s ζ : ℂ) : ℂ := 4 / 5 * ζ ^ 2 + s</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a></span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a><span class="lc">/-- **The Painlevé I model problem.** -/</span></span>
+<span class="ln" id="L249"><a id="piRHP"></a><a class="no" href="#L249">249</a><span class="lk">noncomputable</span> <span class="lk">def</span> piRHP (q : PIStokes) (s : ℂ) : ModelRHP (Fin 2) (Fin 6) :=</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  sqrtRHP piAngle (piJump q) piPoly s</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a></span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a><span class="lk">variable</span> {q : PIStokes} {s : ℂ}</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a><span class="lc">/-- The phase is `4/5 ζ ^ (5/2) + s ζ ^ (1/2)`. -/</span></span>
+<span class="ln" id="L255"><a id="sqrtPhase_piPoly"></a><a class="no" href="#L255">255</a><span class="lk">theorem</span> sqrtPhase_piPoly {ζ : ℂ} (h : ζ ≠ 0) (s : ℂ) :</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>    sqrtPhase piPoly s ζ = 4 / 5 * ζ ^ (5 / 2 : ℂ) + s * ζ ^ (1 / 2 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  <span class="lk">have</span> e : ζ ^ (5 / 2 : ℂ) = ζ ^ (1 / 2 : ℂ) * ζ ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">rw</span> [← cpow_natCast, ← cpow_add _ _ h]; norm_num</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">rw</span> [sqrtPhase, piPoly, e]; ring</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a></span>
+<span class="ln" id="L261"><a id="piAngle_sector"></a><a class="no" href="#L261">261</a><span class="lk">theorem</span> piAngle_sector : IsSectorAngles piAngle <span class="lk">where</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  strictMono := <span class="lk">by</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    <span class="lk">refine</span> Fin.strictMono_iff_lt_succ.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    fin_cases j &lt;;&gt; <span class="lk">simp</span> [piAngle, Fin.succ, Fin.castSucc] &lt;;&gt; linarith [Real.pi_pos]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  neg_pi_lt := <span class="lk">by</span> <span class="lk">simp</span> [piAngle]; linarith [Real.pi_pos]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  last := rfl</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a></span>
+<span class="ln" id="L268"><a id="pi_decay"></a><a class="no" href="#L268">268</a><span class="lk">private</span> <span class="lk">theorem</span> pi_decay {φ : ℝ} (hφ : φ ∈ Ioo (-π) π) {a : ℂ}</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    (ha : (a * (4 / 5) * exp ((5 / 2 * φ : ℝ) * I)).re &lt; 0) :</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier),</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      (a * sqrtPhase piPoly s w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">refine</span> sqrtPhase_re_le hφ (m := 2) (<span class="lk">by</span> norm_num) (c := 4 / 5) ?_ (<span class="lk">by</span> convert ha using 5; norm_num)</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">simp</span> only [piPoly, add_sub_cancel_left]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">exact</span> isLittleO_const_left.2 (Or.inr (tendsto_norm_atTop_atTop.comp</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    ((tendsto_pow_atTop two_ne_zero).comp tendsto_norm_cobounded_atTop)))</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a><span class="lc">/-- The conditions on the data, for multipliers on the Stokes manifold. -/</span></span>
+<span class="ln" id="L278"><a id="pi_isSqrtData"></a><a class="no" href="#L278">278</a><span class="lk">theorem</span> pi_isSqrtData (h : q.IsCyclic) :</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    IsSqrtData piAngle (piJump q) piPoly <span class="lk">fun</span> _ ζ ↦ 8 / 5 * ζ <span class="lk">where</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  sector := piAngle_sector</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  det_jump := q.det_piJump</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  last := rfl</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  cyclic := h.partialProd</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  hasDerivAt s z := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">refine</span> (((hasDerivAt_pow 2 z).const_mul (4 / 5)).add_const s).congr_deriv ?_</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    push_cast; ring</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  hasDerivAt_param s z := (hasDerivAt_id s).const_add _</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  continuous := <span class="lk">by</span> unfold piPoly; fun_prop</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  decay s k i j hij := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    <span class="lk">have</span> e1 : exp ((5 / 2 * (4 * π / 5) : ℝ) * I) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>      <span class="lk">rw</span> [<span class="lk">show</span> (5 / 2 * (4 * π / 5) : ℝ) = 2 * π <span class="lk">by</span> ring]; push_cast; <span class="lk">exact</span> exp_two_pi_mul_I</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    <span class="lk">have</span> e2 : exp ((5 / 2 * -(4 * π / 5) : ℝ) * I) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      <span class="lk">rw</span> [mul_neg, ofReal_neg, neg_mul, exp_neg, e1, inv_one]</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    <span class="lk">have</span> e3 : exp ((5 / 2 * (2 * π / 5) : ℝ) * I) = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      <span class="lk">rw</span> [<span class="lk">show</span> (5 / 2 * (2 * π / 5) : ℝ) = π <span class="lk">by</span> ring, exp_pi_mul_I]</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    <span class="lk">have</span> e4 : exp ((5 / 2 * -(2 * π / 5) : ℝ) * I) = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      <span class="lk">rw</span> [mul_neg, ofReal_neg, neg_mul, exp_neg, e3]; norm_num</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    | 0 =&gt;</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>      <span class="lk">exact</span> damped_upper (pi_decay (φ := -(4 * π / 5)) ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>        (<span class="lk">by</span> <span class="lk">rw</span> [e2]; norm_num)) i j hij</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    | 1 =&gt;</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      <span class="lk">exact</span> damped_lower (pi_decay (φ := -(2 * π / 5)) ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>        (<span class="lk">by</span> <span class="lk">rw</span> [e4]; norm_num)) i j hij</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    | 2 =&gt;</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>      <span class="lk">exact</span> damped_upper (pi_decay (φ := 0) ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩ (<span class="lk">by</span> norm_num)) i j hij</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    | 3 =&gt;</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>      <span class="lk">exact</span> damped_lower (pi_decay (φ := 2 * π / 5) ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>        (<span class="lk">by</span> <span class="lk">rw</span> [e3]; norm_num)) i j hij</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    | 4 =&gt;</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      <span class="lk">exact</span> damped_upper (pi_decay (φ := 4 * π / 5) ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>        (<span class="lk">by</span> <span class="lk">rw</span> [e1]; norm_num)) i j hij</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a><span class="lc">/-- Every solution has determinant one. -/</span></span>
+<span class="ln" id="L316"><a id="pi_det_eq_one"></a><a class="no" href="#L316">316</a><span class="lk">theorem</span> pi_det_eq_one (h : q.IsCyclic) {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    (hΨ : (piRHP q s).IsSolution Ψ) : ∀ ζ ∈ (piRHP q s).contourᶜ, (Ψ ζ).det = 1 :=</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  ((pi_isSqrtData h).admissible s).det_eq_one hΨ</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a><span class="lc">/-- The problem has at most one solution. -/</span></span>
+<span class="ln" id="L321"><a id="pi_unique"></a><a class="no" href="#L321">321</a><span class="lk">theorem</span> pi_unique (h : q.IsCyclic) {Ψ Ψ' : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    (hΨ : (piRHP q s).IsSolution Ψ) (hΨ' : (piRHP q s).IsSolution Ψ') :</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    ∀ ζ ∈ (piRHP q s).contourᶜ, Ψ ζ = Ψ' ζ :=</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  ((pi_isSqrtData h).admissible s).unique hΨ hΨ'</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/BoundedForm.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/BoundedForm.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/BoundedForm.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.LogForm</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Solutions which are bounded at the origin</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">Let the rays leave the origin at increasing angles `θ 0 &lt; ⋯ &lt; θ (n + 1) = π`, with constant jumps</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">`J k` whose product, once around the origin, is one. The products `E k = J 0 * ⋯ * J (k - 1)` then</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">give a function with the same jumps which is constant in each sector. A function `Ψ` with these</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">jumps which is bounded at the origin is `F * E k`, with an entire function `F`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `exists_entire_of_bounded`: the entire function `F`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `entire_mul_sectorForm`: conversely, `F * E k` has these properties for every entire `F`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `isBigO_logDeriv_of_bounded`: `Ψ' Ψ⁻¹` is bounded at the origin.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">-/</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">variable</span> {n : ℕ} {m : Type*} [Fintype m] [DecidableEq m] {θ : Fin (n + 2) → ℝ}</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a>  {D : JumpData m (Fin (n + 2))} {J : Fin (n + 2) → Matrix m m ℂ} {Ψ : ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- The products `1, J 0, J 0 * J 1, …` of the jump matrices, without the last one. -/</span></span>
+<span class="ln" id="L29"><a id="partialProd"></a><a class="no" href="#L29">29</a><span class="lk">def</span> partialProd (J : Fin (n + 1) → Matrix m m ℂ) : Fin (n + 1) → Matrix m m ℂ :=</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  Fin.induction 1 <span class="lk">fun</span> j P ↦ P * J j.castSucc</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a id="det_partialProd"></a><a class="no" href="#L32">32</a><span class="lk">theorem</span> det_partialProd {J : Fin (n + 1) → Matrix m m ℂ} (hJ : ∀ k, (J k).det = 1) (k) :</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    (partialProd J k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  induction k using Fin.induction <span class="lk">with</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  | zero =&gt; <span class="lk">exact</span> Matrix.det_one</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  | succ j ih =&gt;</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    change (partialProd J j.castSucc * J j.castSucc).det = 1</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    <span class="lk">rw</span> [Matrix.det_mul, ih, hJ, one_mul]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a><span class="lc">/-- **The entire function behind a bounded solution.** -/</span></span>
+<span class="ln" id="L41"><a id="exists_entire_of_bounded"></a><a class="no" href="#L41">41</a><span class="lk">theorem</span> exists_entire_of_bounded (h : IsSectorAngles θ) (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    (hJ : ∀ k z, D.jump k z = J k) (hJ1 : ∀ k, (J k).det = 1)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    (hcyc : partialProd J (Fin.last _) * J (Fin.last _) = 1)</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    (hd : DifferentiableOn ℂ Ψ D.contourᶜ) (hj : D.HasJump Ψ)</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    (hb : Ψ =O[𝓝[D.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)) :</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    ∃ F : ℂ → Matrix m m ℂ, Differentiable ℂ F ∧</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>      ∀ z ∈ D.contourᶜ, Ψ z = F z * sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J) z := <span class="lk">by</span></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">have</span> hdisj : Pairwise <span class="lk">fun</span> j k ↦ Disjoint (D.ray j).carrier (D.ray k).carrier := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    <span class="lk">simpa</span> only [hD] using h.disjoint</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">have</span> hpl := D.isPiecewiseLinear hdisj</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">have</span> hG1 : ∀ z, (sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J) z).det = 1 :=</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    det_sectorForm (<span class="lk">fun</span> _ ↦ Matrix.det_one) (det_partialProd hJ1)</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">have</span> hd' : DifferentiableOn ℂ (sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J)) D.contourᶜ := <span class="lk">fun</span> z hz ↦</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    (hasDerivAt_sectorForm h hD (K := <span class="lk">fun</span> _ ↦ 0) (<span class="lk">fun</span> ℓ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>      <span class="lk">rw</span> [zero_mul]; <span class="lk">exact</span> hasDerivAt_const ℓ _) _ hz).differentiableAt.differentiableWithinAt</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">have</span> hw : ∀ c ∈ D.basePoints, HasWeakSingularity</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      (<span class="lk">fun</span> z ↦ Ψ z * (sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J) z).adjugate) D.contour c := <span class="lk">by</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    intro c hc</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">obtain</span> rfl : c = 0 := <span class="lk">by</span> rwa [basePoints_of_angles hD] at hc</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">have</span> : (𝓝[D.contourᶜ] (0 : ℂ)).NeBot := mem_closure_iff_nhdsWithin_neBot.1 (hpl.dense_compl 0)</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    <span class="lk">refine</span> .of_isBigO_one (hpl.subset hc) ?_</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">have</span> h1 : (<span class="lk">fun</span> z ↦ (sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J) z).adjugate) =O[𝓝[D.contourᶜ] 0]</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>        <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      <span class="lk">refine</span> IsBigO.of_bound (∑ k, ‖(partialProd J k).adjugate‖) ?_</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>      <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hz</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      <span class="lk">rw</span> [sectorForm_isSectorial h _ _ k z h0 hk]</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>      beta_reduce</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>      <span class="lk">rw</span> [Matrix.one_mul, norm_one, mul_one]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      <span class="lk">exact</span> Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖(partialProd J k).adjugate‖)</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>        (<span class="lk">fun</span> _ _ ↦ norm_nonneg _) (Finset.mem_univ k)</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    <span class="lk">simpa</span> using hb.mul h1</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">obtain</span> ⟨F, hF, hF'⟩ := exists_entire_mul_inv</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    (Ψ' := sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J)) hdisj (<span class="lk">fun</span> k z ↦ <span class="lk">by</span> <span class="lk">rw</span> [hJ, hJ1]) hd hj hd'</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    (sectorForm_hasJump h hD hJ continuous_const (<span class="lk">fun</span> _ ↦ rfl) <span class="lk">fun</span> _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>      <span class="lk">rw</span> [Matrix.one_mul, Matrix.one_mul, hcyc]; rfl) (<span class="lk">fun</span> z _ ↦ hG1 z) hw</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">refine</span> ⟨F, hF, <span class="lk">fun</span> z hz ↦ ?_⟩</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">rw</span> [hF' z hz, Matrix.mul_assoc, Matrix.nonsing_inv_mul _ (<span class="lk">by</span> <span class="lk">rw</span> [hG1]; <span class="lk">exact</span> isUnit_one),</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    Matrix.mul_one]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a><span class="lc">/-- **The converse**: for an entire function `F`, the function `F * E k` is holomorphic off the</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a><span class="lc">rays, has the jumps `J k`, and is bounded at the origin. -/</span></span>
+<span class="ln" id="L83"><a id="entire_mul_sectorForm"></a><a class="no" href="#L83">83</a><span class="lk">theorem</span> entire_mul_sectorForm (h : IsSectorAngles θ) (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    (hJ : ∀ k z, D.jump k z = J k)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    (hcyc : partialProd J (Fin.last _) * J (Fin.last _) = 1) {F : ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    (hF : Differentiable ℂ F) :</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">let</span> Φ := <span class="lk">fun</span> z ↦ F z * sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J) z</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    DifferentiableOn ℂ Φ D.contourᶜ ∧ D.HasJump Φ ∧</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>      Φ =O[𝓝[D.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">refine</span> ⟨hF.differentiableOn.mul <span class="lk">fun</span> z hz ↦ (hasDerivAt_sectorForm h hD (K := <span class="lk">fun</span> _ ↦ 0)</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    (<span class="lk">fun</span> ℓ ↦ <span class="lk">by</span> <span class="lk">rw</span> [zero_mul]; <span class="lk">exact</span> hasDerivAt_const ℓ _) _ hz).differentiableAt</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>      |&gt;.differentiableWithinAt, <span class="lk">fun</span> k z hz hzb ↦ ?_, ?_⟩</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  · <span class="lk">obtain</span> ⟨A, hA, hA'⟩ := sectorForm_hasJump h hD hJ (G := <span class="lk">fun</span> _ ↦ 1) (E := partialProd J)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      continuous_const (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> _ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>        <span class="lk">rw</span> [Matrix.one_mul, Matrix.one_mul, hcyc]; rfl) k z hz hzb</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">have</span> h1 : ∀ S : Set ℂ, Tendsto F (𝓝[S] z) (𝓝 (F z)) := <span class="lk">fun</span> S ↦</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      (hF z).continuousAt.tendsto.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">refine</span> ⟨F z * A, (h1 _).mul hA, ?_⟩</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">rw</span> [Matrix.mul_assoc]</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    <span class="lk">exact</span> (h1 _).mul hA'</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  · <span class="lk">have</span> h1 : (<span class="lk">fun</span> z ↦ sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J) z) =O[𝓝[D.contourᶜ] 0]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>        <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      <span class="lk">refine</span> IsBigO.of_bound (∑ k, ‖partialProd J k‖) ?_</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>      <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hz</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>      <span class="lk">rw</span> [sectorForm_isSectorial h _ _ k z h0 hk]</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      beta_reduce</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      <span class="lk">rw</span> [Matrix.one_mul, norm_one, mul_one]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      <span class="lk">exact</span> Finset.single_le_sum (f := <span class="lk">fun</span> k ↦ ‖partialProd J k‖)</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>        (<span class="lk">fun</span> _ _ ↦ norm_nonneg _) (Finset.mem_univ k)</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    <span class="lk">simpa</span> using (((hF 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ).mul h1</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lc">/-- A bound at infinity on a dense subset extends by continuity. -/</span></span>
+<span class="ln" id="L114"><a id="isBigO_of_dense"></a><a class="no" href="#L114">114</a><span class="lk">theorem</span> isBigO_of_dense {E : Type*} [NormedAddCommGroup E] {S S' : Set ℂ} {f : ℂ → E} {r : ℝ}</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    (hS : S' ⊆ S) (hd : S ⊆ closure S') (hf : ContinuousOn f S)</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    (h : f =O[cobounded ℂ ⊓ 𝓟 S'] <span class="lk">fun</span> z ↦ ‖z‖ ^ r) :</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    f =O[cobounded ℂ ⊓ 𝓟 S] <span class="lk">fun</span> z ↦ ‖z‖ ^ r := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">obtain</span> ⟨C, hC⟩ := h.bound</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">rw</span> [eventually_inf_principal] at hC</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">obtain</span> ⟨R, -, hR⟩ := (hasBasis_cobounded_norm.eventually_iff).1 hC</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">refine</span> IsBigO.of_bound C ?_</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">rw</span> [eventually_inf_principal]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  filter_upwards [(tendsto_norm_cobounded_atTop (E := ℂ)).eventually_gt_atTop (max R 0)]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">with</span> z hz hzS</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> hz0 : 0 &lt; ‖z‖ := (le_max_right _ _).trans_lt hz</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> h1 : ∀ᶠ w <span class="lk">in</span> 𝓝 z, R &lt; ‖w‖ :=</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    continuous_norm.continuousAt.eventually_const_lt ((le_max_left _ _).trans_lt hz)</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> : (𝓝[S'] z).NeBot := mem_closure_iff_nhdsWithin_neBot.1 (hd hzS)</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> w ↦ ‖f w‖) (𝓝[S'] z) (𝓝 ‖f z‖) :=</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    (((hf z hzS).mono_left (nhdsWithin_mono _ hS))).norm</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> h3 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ C * ‖‖w‖ ^ r‖) (𝓝[S'] z) (𝓝 (C * ‖‖z‖ ^ r‖)) :=</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    (((continuous_norm.continuousAt (x := z)).rpow_const (Or.inl hz0.ne')).norm.const_mul</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      C).tendsto.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">refine</span> le_of_tendsto_of_tendsto h2 h3 ?_</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  filter_upwards [self_mem_nhdsWithin, h1.filter_mono nhdsWithin_le_nhds] <span class="lk">with</span> w hw hw1</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">exact</span> hR hw1.le hw</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a><span class="lc">/-- The logarithmic derivative of a bounded solution is bounded at the origin. -/</span></span>
+<span class="ln" id="L139"><a id="isBigO_logDeriv_of_bounded"></a><a class="no" href="#L139">139</a><span class="lk">theorem</span> isBigO_logDeriv_of_bounded (h : IsSectorAngles θ) (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    (hJ : ∀ k z, D.jump k z = J k) (hJ1 : ∀ k, (J k).det = 1)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    (hcyc : partialProd J (Fin.last _) * J (Fin.last _) = 1)</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    (hd : DifferentiableOn ℂ Ψ D.contourᶜ) (hj : D.HasJump Ψ)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    (hb : Ψ =O[𝓝[D.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ))</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    (hdet : ∀ z ∈ D.contourᶜ, (Ψ z).det = 1) :</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    (<span class="lk">fun</span> z ↦ deriv Ψ z * (Ψ z)⁻¹) =O[𝓝[D.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">obtain</span> ⟨F, hF, hF'⟩ := exists_entire_of_bounded h hD hJ hJ1 hcyc hd hj hb</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> hpl := D.isPiecewiseLinear (<span class="lk">by</span> <span class="lk">simpa</span> only [hD] using h.disjoint)</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> h1 : HasLocalForm (sectorForm θ (<span class="lk">fun</span> _ ↦ 1) (partialProd J)) Ψ D.contour 0 :=</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    ⟨F, .of_forall <span class="lk">fun</span> z ↦ hF z, <span class="lk">by</span> filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using hF' z hz⟩</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">obtain</span> ⟨T, -, hT⟩ := h1.exists_residue (K := 0) (Λ := 0) hpl.isClosed.isOpen_compl</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    (hpl.subset (<span class="lk">by</span> <span class="lk">rw</span> [basePoints_of_angles hD]; rfl)) hpl.dense_compl</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    (.of_forall (det_sectorForm (<span class="lk">fun</span> _ ↦ Matrix.det_one) (det_partialProd hJ1)))</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    (<span class="lk">by</span> filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using hdet z hz)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (<span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      <span class="lk">refine</span> (hasDerivAt_sectorForm h hD (K := <span class="lk">fun</span> _ ↦ 0) (<span class="lk">fun</span> ℓ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>        <span class="lk">rw</span> [zero_mul]; <span class="lk">exact</span> hasDerivAt_const ℓ _) _ hz).congr_deriv ?_</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      <span class="lk">simp</span>) (isBigO_zero _ _)</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  <span class="lk">simpa</span> using hT</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

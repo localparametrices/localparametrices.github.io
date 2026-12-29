@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIIISymmetry.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIIISymmetry.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIIISymmetry.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIIIEquation</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.SqrtSymmetry</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Uniqueness and Schwarz symmetry for the hard-edge Painlevé III parametrix</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `piii_unique`, `piii_det_eq_one`: uniqueness and `det Ψ = 1`, for every `s` and all matrices `E k`</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">  with determinant one.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `IsPIIIReflection`: the condition `σ₃ conj (E k') σ₃ = -E k` on the matrices in reflected sectors.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  Both choices of `Model/PainleveIII.lean` satisfy it.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `piii_schwarz`: `σ₃ conj (Ψ (conj ζ)) σ₃ = Ψ ζ` for real `α`, `β` and `s`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `piii_real`: `y` is real.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">-/</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">variable</span> {α β s : ℂ} {E : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-- **Uniqueness.** -/</span></span>
+<span class="ln" id="L27"><a id="piii_unique"></a><a class="no" href="#L27">27</a><span class="lk">theorem</span> piii_unique (hE : ∀ k, (E k).det = 1) {Ψ Ψ' : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>    (h : (piiiRHP α β E s).IsSolution Ψ) (h' : (piiiRHP α β E s).IsSolution Ψ') :</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>    ∀ ζ ∈ (piiiJumpData α).contourᶜ, Ψ ζ = Ψ' ζ :=</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  (piii_admissible hE s).unique h h'</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- **Determinant one.** -/</span></span>
+<span class="ln" id="L33"><a id="piii_det_eq_one"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> piii_det_eq_one (hE : ∀ k, (E k).det = 1) {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    (h : (piiiRHP α β E s).IsSolution Ψ) : ∀ ζ ∈ (piiiJumpData α).contourᶜ, (Ψ ζ).det = 1 :=</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  (piii_admissible hE s).det_eq_one h</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- The symmetry of the matrices `E k`. -/</span></span>
+<span class="ln" id="L38"><a id="IsPIIIReflection"></a><a class="no" href="#L38">38</a><span class="lk">def</span> IsPIIIReflection (E : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ) : Prop :=</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  ∀ k, pauli₃ * (E (![2, 1, 0] k)).map conj * pauli₃ = -E k</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a id="conj_exp_real"></a><a class="no" href="#L41">41</a><span class="lk">theorem</span> conj_exp_real (hα : conj α = α) : conj (exp (I * π * α)) = exp (-(I * π * α)) := <span class="lk">by</span></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">rw</span> [← exp_conj, map_mul, map_mul, conj_I, conj_ofReal, hα]; congr 1; ring</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a id="conj_exp_real&#x27;"></a><a class="no" href="#L44">44</a><span class="lk">theorem</span> conj_exp_real' (hα : conj α = α) : conj (exp (-(I * π * α))) = exp (I * π * α) := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">rw</span> [← conj_exp_real hα, conj_conj]</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a id="piiiJump_reflection"></a><a class="no" href="#L47">47</a><span class="lk">theorem</span> piiiJump_reflection (hα : conj α = α) :</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    IsSqrtReflection (n := 1) piiiAngle (piiiJump α) ![1, 0, 2] := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  <span class="lk">have</span> h1 := conj_exp_real hα</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  <span class="lk">have</span> h2 := conj_exp_real' hα</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> j ↦ ?_, rfl, <span class="lk">fun</span> k ↦ ?_⟩</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  · fin_cases j</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    · <span class="lk">exact</span> (neg_neg _).symm</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    · rfl</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  · fin_cases k &lt;;&gt; ext i j &lt;;&gt; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>      <span class="lk">simp</span> [piiiJump, pauli₃_map_conj, h1, h2]</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a><span class="lc">/-- Both choices of the matrices `E k` are symmetric. -/</span></span>
+<span class="ln" id="L59"><a id="isPIIIReflection_conn"></a><a class="no" href="#L59">59</a><span class="lk">theorem</span> isPIIIReflection_conn (hα : conj α = α) {S : Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    (hS : pauli₃ * S.map conj * pauli₃ = -S) : IsPIIIReflection (piiiConn α S) := <span class="lk">by</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">have</span> key : ∀ X Y : Matrix (Fin 2) (Fin 2) ℂ, pauli₃ * X.map conj * pauli₃ = Y →</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>      pauli₃ * (S * X).map conj * pauli₃ = -(S * Y) := <span class="lk">fun</span> X Y hXY ↦ <span class="lk">by</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    <span class="lk">have</span> e : pauli₃ * (S * X).map conj * pauli₃ =</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>        (pauli₃ * S.map conj * pauli₃) * (pauli₃ * X.map conj * pauli₃) := <span class="lk">by</span></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>      <span class="lk">rw</span> [map_conj_mul]</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>      <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>      <span class="lk">rw</span> [← Matrix.mul_assoc pauli₃ pauli₃, pauli₃_mul_self, Matrix.one_mul]</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">rw</span> [e, hS, hXY, Matrix.neg_mul]</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> e0 : (piiiJump α 0)⁻¹ = !![1, 0; exp (-(I * π * α)), 1] := <span class="lk">by</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    change (!![1, 0; -exp (-(I * π * α)), 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ = _</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    <span class="lk">rw</span> [lower_inv, neg_neg]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  intro k</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  fin_cases k</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  · <span class="lk">refine</span> key _ _ ?_</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">rw</span> [e0]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    change pauli₃ * (!![1, 0; -exp (I * π * α), 1] : Matrix (Fin 2) (Fin 2) ℂ).map conj * _ = _</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    <span class="lk">rw</span> [pauli₃_map_conj]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    ext i j</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [conj_exp_real hα]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  · <span class="lk">exact</span> hS</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  · <span class="lk">refine</span> key _ _ ?_</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    <span class="lk">rw</span> [e0, pauli₃_map_conj]</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    ext i j</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [piiiJump, conj_exp_real' hα]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a id="isPIIIReflection_neg"></a><a class="no" href="#L86">86</a><span class="lk">theorem</span> isPIIIReflection_neg (hα : conj α = α) :</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    IsPIIIReflection (piiiConn α !![0, 1; -1, 0]) := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">refine</span> isPIIIReflection_conn hα ?_</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">rw</span> [pauli₃_map_conj]</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  ext i j</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a></span>
+<span class="ln" id="L93"><a id="isPIIIReflection_self"></a><a class="no" href="#L93">93</a><span class="lk">theorem</span> isPIIIReflection_self (hα : conj α = α) :</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    IsPIIIReflection (piiiConn α !![exp (I * π * α) - exp (-(I * π * α)), 1; -1, 0]) := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">refine</span> isPIIIReflection_conn hα ?_</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">rw</span> [pauli₃_map_conj]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  ext i j</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [conj_exp_real hα, conj_exp_real' hα]</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a></span>
+<span class="ln" id="L100"><a id="piii_conj_mem"></a><a class="no" href="#L100">100</a><span class="lk">theorem</span> piii_conj_mem (hα : conj α = α) {ζ : ℂ} (hζ : ζ ∈ (piiiJumpData α).contourᶜ) :</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    conj ζ ∈ (piiiJumpData α).contourᶜ :=</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  sqrt_conj_mem piiiAngle_sector (piiiJump_reflection hα) hζ</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">/-- The symmetry of the local form. -/</span></span>
+<span class="ln" id="L105"><a id="piiiForm_conj"></a><a class="no" href="#L105">105</a><span class="lk">theorem</span> piiiForm_conj (hβ : conj β = β) (hs : conj s = s) (hE : IsPIIIReflection E) {ζ : ℂ}</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    (hζ : ζ ∈ (piiiJumpData α).contourᶜ) :</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    pauli₃ * (piiiForm β E s (conj ζ)).map conj * pauli₃ = -piiiForm β E s ζ := <span class="lk">by</span></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">have</span> harg : arg ζ ≠ π := (mem_slitPlane_iff_arg.1 (piii_mem_slitPlane hζ)).1</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> h2 : arg (conj ζ) = -arg ζ := <span class="lk">by</span> <span class="lk">rw</span> [arg_conj, ite_eq_right harg]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">obtain</span> ⟨-, k, hk⟩ := piiiAngle_sector.exists_sector (<span class="lk">fun</span> _ ↦ rfl) hζ</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">have</span> hk' : arg (conj ζ) ∈ Ioo (sectorLo piiiAngle (![2, 1, 0] k)) (piiiAngle (![2, 1, 0] k)) := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    fin_cases k</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    · change arg ζ ∈ Ioo (-π) (-(2 * π / 3)) at hk</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>      change -arg ζ ∈ Ioo (2 * π / 3) π</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>      constructor &lt;;&gt; linarith [hk.1, hk.2]</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    · change arg ζ ∈ Ioo (-(2 * π / 3)) (2 * π / 3) at hk</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>      change -arg ζ ∈ Ioo (-(2 * π / 3)) (2 * π / 3)</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>      constructor &lt;;&gt; linarith [hk.1, hk.2]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    · change arg ζ ∈ Ioo (2 * π / 3) π at hk</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>      change -arg ζ ∈ Ioo (-π) (-(2 * π / 3))</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      constructor &lt;;&gt; linarith [hk.1, hk.2]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">rw</span> [piiiForm, essForm, essForm, sectorMat_eq piiiAngle_sector hk,</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    sectorMat_eq piiiAngle_sector hk']</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hG : pauli₃ * (essGauge ![β / 2, -(β / 2)] ![-(s / 2), s / 2] (conj ζ)).map conj * pauli₃ =</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      essGauge ![β / 2, -(β / 2)] ![-(s / 2), s / 2] ζ := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">have</span> hlog : conj (log (conj ζ)) = log ζ := <span class="lk">by</span> <span class="lk">rw</span> [log_conj _ harg, conj_conj]</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> e : ∀ z, essGauge ![β / 2, -(β / 2)] ![-(s / 2), s / 2] z =</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>        !![exp (β / 2 * log z + -(s / 2) / z), 0; 0, exp (-(β / 2) * log z + s / 2 / z)] :=</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>        ext i j</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>        fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [essGauge]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">have</span> h3 : conj (2 : ℂ) = 2 := map_ofNat _ 2</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">rw</span> [e, e, pauli₃_map_conj]</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">simp</span> only [← exp_conj, map_add, map_mul, map_neg, map_div₀, hlog, hβ, hs, conj_conj, h3,</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      map_zero, neg_zero]</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> e : ∀ X Y : Matrix (Fin 2) (Fin 2) ℂ, pauli₃ * (X * Y).map conj * pauli₃ =</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      (pauli₃ * X.map conj * pauli₃) * (pauli₃ * Y.map conj * pauli₃) := <span class="lk">fun</span> X Y ↦ <span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">rw</span> [map_conj_mul]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">rw</span> [← Matrix.mul_assoc pauli₃ pauli₃, pauli₃_mul_self, Matrix.one_mul]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">rw</span> [e, hG, hE k, Matrix.mul_neg]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a><span class="lc">/-- **Schwarz symmetry.** -/</span></span>
+<span class="ln" id="L146"><a id="piii_schwarz"></a><a class="no" href="#L146">146</a><span class="lk">theorem</span> piii_schwarz (hdet : ∀ k, (E k).det = 1) (hα : conj α = α) (hβ : conj β = β)</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    (hs : conj s = s) (hE : IsPIIIReflection E) {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    (hΨ : (piiiRHP α β E s).IsSolution Ψ) {ζ : ℂ} (hζ : ζ ∈ (piiiJumpData α).contourᶜ) :</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    pauli₃ * (Ψ (conj ζ)).map conj * pauli₃ = Ψ ζ := <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> hp : ∀ z : ℂ, conj ((<span class="lk">fun</span> _ _ ↦ (-2 : ℂ)) (0 : ℂ) (conj z)) = -2 := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">rw</span> [map_neg, map_ofNat]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> hpl := (piiiJumpData α).isPiecewiseLinear piii_disjoint</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">have</span> h1 : (piiiRHP α β E s).IsSolution <span class="lk">fun</span> ζ ↦ pauli₃ * (Ψ (conj ζ)).map conj * pauli₃ := <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">let</span> R' : ModelRHP (Fin 2) (Fin 3) := { piiiRHP α β E s <span class="lk">with</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      rightFactor := <span class="lk">fun</span> z ↦ pauli₃ * (sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 (conj z)).map conj * pauli₃ }</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    <span class="lk">have</span> key : R'.IsSolution <span class="lk">fun</span> ζ ↦ pauli₃ * (Ψ (conj ζ)).map conj * pauli₃ := <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      <span class="lk">have</span> h1 : 1 = pauli₃ * (1 : Matrix (Fin 2) (Fin 2) ℂ).map conj * pauli₃ := <span class="lk">by</span></span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>        <span class="lk">rw</span> [Matrix.map_one _ (map_zero _) (map_one _), Matrix.mul_one, pauli₃_mul_self]</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>      <span class="lk">refine</span> hΨ.comp_conj (R' := R') ![1, 0, 2] (<span class="lk">by</span> decide)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>        (<span class="lk">fun</span> k ↦ (map_zero _).symm)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>        (sqrt_ray_refl piiiAngle_sector (piiiJump_reflection hα)) (<span class="lk">fun</span> z ↦ piii_conj_mem hα)</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>        hpl.isClosed.isOpen_compl pauli₃_mul_self (<span class="lk">fun</span> k _ ↦ (piiiJump_reflection hα).jump k)</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>        (<span class="lk">fun</span> z ↦ h1) (<span class="lk">fun</span> z ↦ rfl) (<span class="lk">fun</span> z ↦ h1) rfl ?_</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>      <span class="lk">obtain</span> ⟨Q, hQ1, hQ⟩ := hΨ.localBehavior</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>      <span class="lk">have</span> ht0 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ conj z) (𝓝 0) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>        <span class="lk">simpa</span> using continuous_conj.tendsto (0 : ℂ)</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> z : ℂ ↦ conj z) (𝓝[(piiiJumpData α).contourᶜ] 0)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>          (𝓝[(piiiJumpData α).contourᶜ] 0) :=</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>        ht0.inf (tendsto_principal_principal.2 <span class="lk">fun</span> z hz ↦ piii_conj_mem hα hz)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      <span class="lk">refine</span> ⟨-(pauli₃ * Q.map conj * pauli₃), ?_, ?_⟩</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      · <span class="lk">have</span> h2 : (Q.map conj).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>          <span class="lk">have</span> h3 := ((starRingEnd ℂ).map_det Q).symm</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>          <span class="lk">rw</span> [RingHom.mapMatrix_apply] at h3</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>          <span class="lk">rw</span> [h3, hQ1, map_one]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>        <span class="lk">have</span> h3 : pauli₃.det * pauli₃.det = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← Matrix.det_mul, pauli₃_mul_self]; <span class="lk">simp</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>        <span class="lk">rw</span> [Matrix.det_neg, Matrix.det_mul, Matrix.det_mul, h2]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>        <span class="lk">simp</span> only [Fintype.card_fin, mul_one, h3]</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>        norm_num</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      · <span class="lk">have</span> h2 := isBigO_map_conj (hQ.comp_tendsto ht)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>        <span class="lk">have</span> h4 := (((isBigO_const_const pauli₃ (one_ne_zero (α := ℝ)) _).mul h2).mul</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>          (isBigO_const_const pauli₃ (one_ne_zero (α := ℝ)) _)).neg_left</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>        <span class="lk">refine</span> h4.congr' ?_ (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>        <span class="lk">have</span> h5 := piiiForm_conj (α := α) hβ hs hE hz</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>        <span class="lk">have</span> h6 : piiiForm β E s z = -(pauli₃ * (piiiForm β E s (conj z)).map conj * pauli₃) := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>          <span class="lk">rw</span> [h5, neg_neg]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>        <span class="lk">have</span> h7 : (piiiForm β E s z)⁻¹ =</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>            -(pauli₃ * (piiiForm β E s (conj z))⁻¹.map conj * pauli₃) := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>          <span class="lk">have</span> hu : IsUnit (piiiForm β E s (conj z)).det := <span class="lk">by</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>            <span class="lk">rw</span> [det_piiiForm hdet]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>          <span class="lk">refine</span> Matrix.inv_eq_right_inv ?_</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>          <span class="lk">rw</span> [h6, Matrix.neg_mul, Matrix.mul_neg, neg_neg]</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>          <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>          <span class="lk">rw</span> [← Matrix.mul_assoc pauli₃ pauli₃, pauli₃_mul_self, Matrix.one_mul,</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>            ← Matrix.mul_assoc (Matrix.map _ _), ← map_conj_mul, Matrix.mul_nonsing_inv _ hu,</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>            Matrix.map_one _ (map_zero _) (map_one _), Matrix.one_mul, pauli₃_mul_self]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>        <span class="lk">have</span> h8 : ∀ X Y : Matrix (Fin 2) (Fin 2) ℂ, (X - Y).map conj = X.map conj - Y.map conj :=</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>          <span class="lk">fun</span> X Y ↦ <span class="lk">by</span> ext; <span class="lk">simp</span></span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>        <span class="lk">rw</span> [h7, Function.comp_apply, h8, map_conj_mul, Matrix.mul_neg, Matrix.mul_sub,</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>          Matrix.sub_mul]</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>        <span class="lk">rw</span> [← Matrix.mul_assoc pauli₃ pauli₃, pauli₃_mul_self, Matrix.one_mul]</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>        abel</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">refine</span> ⟨key.differentiableOn, key.hasJump, key.localBehavior, key.isBigO.congr' ?_ .rfl⟩</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    <span class="lk">have</span> e : R'.rightFactor z = sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 z :=</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      sqrtGauge_conj hp (piii_mem_slitPlane hz)</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">rw</span> [e]; rfl</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">exact</span> ((piii_admissible hdet s).unique hΨ h1 ζ hζ).symm</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a><span class="lk">variable</span> {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ} {Q : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a><span class="lc">/-- The coefficients satisfy `σ₃ conj (Ψₖ) σ₃ = Ψₖ`. -/</span></span>
+<span class="ln" id="L215"><a id="piii_coeff_conj"></a><a class="no" href="#L215">215</a><span class="lk">theorem</span> piii_coeff_conj (h : IsPIIIFamily α β E U N Ψ C Q) (hα : conj α = α) (hβ : conj β = β)</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    (hE : IsPIIIReflection E) (hs : conj s = s) (hsU : s ∈ U) {k : ℕ} (hk : k &lt; N + 2) :</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    pauli₃ * (C k s).map conj * pauli₃ = C k s := <span class="lk">by</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> hR := h.isLaxProblem hsU</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">have</span> := hR.neBot hsU</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> hl : Tendsto (<span class="lk">fun</span> z : ℂ ↦ conj z) (cobounded ℂ ⊓ 𝓟 (piiiJumpData α).contourᶜ)</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      (cobounded ℂ ⊓ 𝓟 (piiiJumpData α).contourᶜ) :=</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    tendsto_conj_cobounded.inf</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      (tendsto_principal_principal.2 <span class="lk">fun</span> z hz ↦ piii_conj_mem hα hz)</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> h1 := (h.family.expansion s hsU).hasExpansion</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">refine</span> (((h1.comp_conj hl).const_mul pauli₃).mul_const pauli₃ |&gt;.congr ?_</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">fun</span> _ _ ↦ rfl).unique inf_le_left h1 k hk</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> e1 := piii_schwarz (h.isData s hsU).det_E hα hβ hs hE (h.family.isSolution s hsU) hz</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> e2 : pauli₃ * (sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 (conj z)).map conj * pauli₃ =</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>      sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 z :=</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    sqrtGauge_conj (<span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [map_neg, map_ofNat]) (piii_mem_slitPlane hz)</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  change pauli₃ * (Ψ s (conj z) * (sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 (conj z))⁻¹).map conj * pauli₃ =</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    Ψ s z * (sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0 z)⁻¹</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">rw</span> [← e1, ← e2, Matrix.mul_inv_rev, Matrix.mul_inv_rev,</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    Matrix.inv_eq_right_inv pauli₃_mul_self, map_conj_mul, ← map_conj_inv]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">rw</span> [← Matrix.mul_assoc pauli₃ pauli₃, pauli₃_mul_self, Matrix.one_mul]</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a><span class="lc">/-- **Reality.** For real `α` and `β`, `y` is real on the real axis. -/</span></span>
+<span class="ln" id="L240"><a id="piii_real"></a><a class="no" href="#L240">240</a><span class="lk">theorem</span> piii_real (h : IsPIIIFamily α β E U N Ψ C Q) (hα : conj α = α) (hβ : conj β = β)</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    (hE : IsPIIIReflection E) {x : ℝ} (hx : (x : ℂ) ∈ U) : conj (piiiY C x) = piiiY C x := <span class="lk">by</span></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> h1 : ∀ t : ℝ, (t : ℂ) ∈ U → conj (I * C 1 t 0 1) = I * C 1 t 0 1 := <span class="lk">fun</span> t ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">have</span> h2 := piii_coeff_conj h hα hβ hE (conj_ofReal t) ht (k := 1) (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    <span class="lk">rw</span> [Matrix.eta_fin_two (C 1 t), pauli₃_map_conj] at h2</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">have</span> h3 : conj (C 1 t 0 1) = -C 1 t 0 1 := neg_eq_iff_eq_neg.1 (congrFun (congrFun h2 0) 1)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">rw</span> [map_mul, h3, conj_I]; ring</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> s ↦ I * C 1 s 0 1) (piiiY C x) x :=</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    (hasDerivAt_entry (h.differentiableAt_coeff hx (k := 1) (<span class="lk">by</span> omega)).hasDerivAt 0 1).const_mul I</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> h3 := h2.comp_ofReal</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> h4 : HasDerivAt (<span class="lk">fun</span> t : ℝ ↦ conj (I * C 1 t 0 1)) (conj (piiiY C x)) x := h3.star</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">refine</span> h4.unique (h3.congr_of_eventuallyEq ?_)</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  filter_upwards [continuous_ofReal.continuousAt.eventually_mem (h.isOpen.mem_nhds hx)] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    using h1 t ht</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/ParabolicCylinderExt.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/ParabolicCylinderExt.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/ParabolicCylinderExt.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.ParabolicCylinder</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Gauge</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Extensions for Chapter 18: Parabolic Cylinder Parametrix</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">* `pcDefocusingPsi`, `pcDefocusingPsi_conj`: defocusing Schwarz symmetry</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">  `Ψ^d(ζ; r₀) = σ₁ conj(Ψ^d(conj ζ; r₀)) σ₁` (and `millerP_defocusing_conj`,</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">  `millerP_focusing_conj` for Remark 18.8(iii)).</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `pcZ`, `pcFourRayJumpData`, `pcZ_noJump_sigma3`, `pcZ_hasJump_fourRay`,</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  `pcZ_tendsto_one`, `pcZ_differentiableOn_fourRay`: the 4-ray collapsed Deift–Zhou form</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `Z(ζ) = Ψ(ζ) ζ^(-iν σ₃) exp(-i ζ² σ₃ / 4)` (Remark 18.5).</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `millerZ`, `millerFourRayJumpData`, `millerZ_noJump_sigma3`, `millerZ_hasJump_fourRay`,</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  `millerZ_tendsto_one`, `millerZ_differentiableOn_fourRay`: the 4-ray collapsed Miller form</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  `Z^{PC}(ξ) = P^{PC}(ξ) ξ^(i p σ₃)` (Remark 18.8(v)).</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real ComplexConjugate</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lc">/-! ### Defocusing Schwarz symmetry -/</span></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- The explicit solution of the defocusing parabolic cylinder problem. -/</span></span>
+<span class="ln" id="L30"><a id="pcDefocusingPsi"></a><a class="no" href="#L30">30</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcDefocusingPsi (r₀ : ℂ) : ℂ → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  pcPsi (pcNuDefocusing r₀) (pcBetaOneTwo (pcNuDefocusing r₀) r₀)</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    (pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀))</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- In the defocusing case, `β₁₂ = conj β₂₁`. -/</span></span>
+<span class="ln" id="L35"><a id="pcDefocusing_beta"></a><a class="no" href="#L35">35</a><span class="lk">theorem</span> pcDefocusing_beta (r₀ : ℂ) :</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    pcBetaOneTwo (pcNuDefocusing r₀) r₀ =</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>      conj (pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  <span class="lk">rw</span> [conj_pcBetaTwoOne, map_neg, conj_conj]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  <span class="lk">simp</span> [pcBetaOneTwo, neg_mul, div_neg]</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a><span class="lc">/-- In the defocusing case (`|r₀| &lt; 1`), `β₁₂ β₂₁ = -ν`. -/</span></span>
+<span class="ln" id="L42"><a id="pcDefocusing_beta_mul"></a><a class="no" href="#L42">42</a><span class="lk">theorem</span> pcDefocusing_beta_mul {r₀ : ℂ} (h : ‖r₀‖ &lt; 1) :</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    pcBetaOneTwo (pcNuDefocusing r₀) r₀ *</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>      pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀) = -pcNuDefocusing r₀ := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">have</span> hab : -conj r₀ * r₀ = exp (2 * π * pcNuDefocusing r₀) - 1 := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    <span class="lk">rw</span> [exp_pcNuDefocusing h, neg_mul, conj_mul']; ring</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  <span class="lk">obtain</span> ⟨r, s, hm⟩ := exists_millerCoeff hab (not_millerExceptional _ _ _)</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">exact</span> pcBeta_mul hm (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a></span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a><span class="lc">/-- In the defocusing case (`|r₀| &lt; 1`), `|β₂₁|² = -ν = ν_d`. -/</span></span>
+<span class="ln" id="L51"><a id="pcDefocusing_normSq_beta"></a><a class="no" href="#L51">51</a><span class="lk">theorem</span> pcDefocusing_normSq_beta {r₀ : ℂ} (h : ‖r₀‖ &lt; 1) :</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    ‖pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀)‖ ^ 2 = -pcNuDefocusing r₀ := <span class="lk">by</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  <span class="lk">have</span> hm := pcDefocusing_beta_mul h</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">rw</span> [pcDefocusing_beta, conj_mul'] at hm</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  exact_mod_cast hm</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a><span class="lc">/-- **Defocusing Schwarz symmetry**: `Ψ^d(ζ; r₀) = σ₁ conj(Ψ^d(conj ζ; r₀)) σ₁`. -/</span></span>
+<span class="ln" id="L58"><a id="pcDefocusingPsi_conj"></a><a class="no" href="#L58">58</a><span class="lk">theorem</span> pcDefocusingPsi_conj (r₀ : ℂ) {ζ : ℂ}</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    (hζ : ζ ∈ (pcDefocusingRHP r₀).contourᶜ) :</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    pcDefocusingPsi r₀ ζ =</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>      !![0, 1; 1, 0] * (pcDefocusingPsi r₀ (conj ζ)).map (starRingEnd ℂ) * !![0, 1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">have</span> h1 := pcDefocusing_beta r₀</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">have</span> h2 : conj (pcBetaOneTwo (pcNuDefocusing r₀) r₀) =</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      pcBetaTwoOne (pcNuDefocusing r₀) (-conj r₀) := <span class="lk">by</span></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    <span class="lk">rw</span> [h1, conj_conj]</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> hσ : (!![0, 1; 1, 0] : Matrix (Fin 2) (Fin 2) ℂ) * !![0, 1; 1, 0] = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">rw</span> [pcDefocusingPsi, pcPsi_conj (a := -conj r₀) (b := r₀) _ _ _ hζ, ← h1, h2]</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">rw</span> [hσ, Matrix.mul_one, ← Matrix.mul_assoc, hσ, Matrix.one_mul]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a><span class="lc">/-- **Defocusing Schwarz symmetry** for the unique solution of `pcDefocusingRHP r₀`</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a><span class="lc">(`|r₀| &lt; 1`). -/</span></span>
+<span class="ln" id="L74"><a id="pcDefocusing_schwarz"></a><a class="no" href="#L74">74</a><span class="lk">theorem</span> pcDefocusing_schwarz {r₀ : ℂ} (h : ‖r₀‖ &lt; 1)</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} (hΨ : (pcDefocusingRHP r₀).IsSolution Ψ)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    {ζ : ℂ} (hζ : ζ ∈ (pcDefocusingRHP r₀).contourᶜ) :</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    Ψ ζ = !![0, 1; 1, 0] * (Ψ (conj ζ)).map (starRingEnd ℂ) * !![0, 1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">obtain</span> ⟨-, huniq⟩ := pcDefocusing_existsUnique h</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">have</span> hζc : conj ζ ∈ (pcDefocusingRHP r₀).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">rw</span> [millerAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)] at hζ ⊢</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    <span class="lk">refine</span> ⟨<span class="lk">by</span> <span class="lk">simpa</span> using hζ.1, <span class="lk">fun</span> k ↦ ?_⟩</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    <span class="lk">have</span> h4 : ζ.arg ≠ π := hζ.2 4</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    <span class="lk">rw</span> [arg_conj, ite_eq_right h4]</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    | 0 =&gt; <span class="lk">exact</span> <span class="lk">fun</span> e ↦ hζ.2 3 (neg_injective e)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    | 1 =&gt; <span class="lk">exact</span> <span class="lk">fun</span> e ↦ hζ.2 2 (neg_injective e)</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    | 2 =&gt; <span class="lk">exact</span> <span class="lk">fun</span> e ↦ hζ.2 1 (neg_eq_iff_eq_neg.1 e)</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    | 3 =&gt; <span class="lk">exact</span> <span class="lk">fun</span> e ↦ hζ.2 0 (neg_eq_iff_eq_neg.1 e)</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    | 4 =&gt; intro e; linarith [neg_pi_lt_arg ζ, <span class="lk">show</span> -arg ζ = π <span class="lk">from</span> e]</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">rw</span> [huniq Ψ hΨ ζ hζ, huniq Ψ hΨ (conj ζ) hζc]</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  <span class="lk">exact</span> pcDefocusingPsi_conj r₀ hζ</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a><span class="lc">/-- **Miller defocusing Schwarz symmetry** (Remark 18.8(iii)): for `p ∈ ℝ` and</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a><span class="lc">`τ₊ = -conj τ₋`, `P^{PC}(ξ) = σ₁ conj(P^{PC}(conj ξ)) σ₁`. -/</span></span>
+<span class="ln" id="L95"><a id="millerP_defocusing_conj"></a><a class="no" href="#L95">95</a><span class="lk">theorem</span> millerP_defocusing_conj {p : ℝ} {τp τm r s ξ : ℂ} (h : MillerCoeff p τp τm r s)</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    (hτ : τp = -conj τm) (hm : τm ≠ 0) (hc : ξ ∈ (millerJumpData p τp τm).contourᶜ) :</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    millerP p r s ξ =</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      !![0, 1; 1, 0] * (millerP p r s (conj ξ)).map (starRingEnd ℂ) * !![0, 1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> hs : s = conj r := miller_defocusing h hτ hm</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> hr : conj s = r := <span class="lk">by</span> <span class="lk">rw</span> [hs, conj_conj]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> hσ : (!![0, 1; 1, 0] : Matrix (Fin 2) (Fin 2) ℂ) * !![0, 1; 1, 0] = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">rw</span> [millerP_conj p r s hc, conj_ofReal, hr, ← hs]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">rw</span> [hσ, Matrix.mul_one, ← Matrix.mul_assoc, hσ, Matrix.one_mul]</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a><span class="lc">/-- **Miller focusing Schwarz symmetry** (Remark 18.8(iii)): for `p ∈ ℝ` and</span></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a><span class="lc">`τ₊ = conj τ₋`, `P^{PC}(ξ) = σ₂ conj(P^{PC}(conj ξ)) σ₂`. -/</span></span>
+<span class="ln" id="L109"><a id="millerP_focusing_conj"></a><a class="no" href="#L109">109</a><span class="lk">theorem</span> millerP_focusing_conj {p : ℝ} {τp τm r s ξ : ℂ} (h : MillerCoeff p τp τm r s)</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    (hτ : τp = conj τm) (hm : τm ≠ 0) (hc : ξ ∈ (millerJumpData p τp τm).contourᶜ) :</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    millerP p r s ξ =</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>      !![0, -I; I, 0] * (millerP p r s (conj ξ)).map (starRingEnd ℂ) * !![0, -I; I, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">have</span> hs : s = -conj r := miller_focusing h hτ hm</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">have</span> hr : conj s = -r := <span class="lk">by</span> <span class="lk">rw</span> [hs, map_neg, conj_conj]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">have</span> hs' : conj r = -s := <span class="lk">by</span> <span class="lk">rw</span> [hs, neg_neg]</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">rw</span> [millerP_conj p r s hc, conj_ofReal, hr, hs']</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">have</span> key : ∀ (γ₁ γ₂ : ℝ), millerMat p r s γ₁ γ₂ ξ =</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      !![0, -I; I, 0] * (!![0, 1; 1, 0] * millerMat p (-r) (-s) γ₁ γ₂ ξ * !![0, 1; 1, 0]) *</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>        !![0, -I; I, 0] := <span class="lk">fun</span> γ₁ γ₂ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">simp</span> only [millerMat, millerU, millerV, Matrix.mul_fin_two]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">refine</span> fin_two_congr ?_ ?_ ?_ ?_ &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring_nf &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">simp</span> only [millerP, onSheets]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  split_ifs &lt;;&gt; <span class="lk">exact</span> key _ _</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a><span class="lc">/-! ### Boundary values of principal powers on the negative real axis -/</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a></span>
+<span class="ln" id="L127"><a id="hasBoundaryValue_log_pi_right"></a><a class="no" href="#L127">127</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_log_pi_right {z : ℂ} (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    HasBoundaryValue Complex.log (Ray.ofAngle π).right z (Complex.log z) := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">obtain</span> ⟨hre, him⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> harg : arg z = π := arg_eq_pi_iff.2 ⟨hre, him⟩</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (Real.log ‖w‖ : ℂ)) (𝓝[(Ray.ofAngle π).right] z)</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>      (𝓝 (Real.log ‖z‖ : ℂ)) :=</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    (continuous_ofReal.continuousAt.comp</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      ((Real.continuousAt_log (norm_ne_zero_iff.2 h0)).comp continuous_norm.continuousAt)).tendsto</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      |&gt;.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (arg w : ℂ) * I) (𝓝[(Ray.ofAngle π).right] z)</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      (𝓝 ((arg z : ℂ) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">have</span> ha : ContinuousWithinAt arg {w : ℂ | 0 &lt; w.im} z :=</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      (continuousWithinAt_arg_of_re_neg_of_im_zero hre him).mono <span class="lk">fun</span> _ (hw : 0 &lt; _) ↦ le_of_lt hw</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">have</span> he : (Ray.ofAngle π).right = {w : ℂ | 0 &lt; w.im} := <span class="lk">by</span> ext w; <span class="lk">exact</span> Ray.mem_right_pi</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">rw</span> [he]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">exact</span> (continuous_ofReal.continuousAt.tendsto.comp ha.tendsto).mul_const I</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  <span class="lk">refine</span> (h1.add h2).congr' (.of_forall <span class="lk">fun</span> w ↦ ?_)</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  conv_rhs =&gt; <span class="lk">rw</span> [← re_add_im (Complex.log w), log_re, log_im]</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a></span>
+<span class="ln" id="L147"><a id="hasBoundaryValue_log_pi_left"></a><a class="no" href="#L147">147</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_log_pi_left {z : ℂ} (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    HasBoundaryValue Complex.log (Ray.ofAngle π).left z (Complex.log z - 2 * π * I) := <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">obtain</span> ⟨hre, him⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  <span class="lk">have</span> harg : arg z = π := arg_eq_pi_iff.2 ⟨hre, him⟩</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (Real.log ‖w‖ : ℂ)) (𝓝[(Ray.ofAngle π).left] z)</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      (𝓝 (Real.log ‖z‖ : ℂ)) :=</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (continuous_ofReal.continuousAt.comp</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      ((Real.continuousAt_log (norm_ne_zero_iff.2 h0)).comp continuous_norm.continuousAt)).tendsto</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      |&gt;.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (arg w : ℂ) * I) (𝓝[(Ray.ofAngle π).left] z)</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      (𝓝 (((-π : ℝ) : ℂ) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">have</span> ha := tendsto_arg_nhdsWithin_im_neg_of_re_neg_of_im_zero hre him</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">have</span> he : (Ray.ofAngle π).left = {w : ℂ | w.im &lt; 0} := <span class="lk">by</span> ext w; <span class="lk">exact</span> Ray.mem_left_pi</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    <span class="lk">rw</span> [he]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">exact</span> (continuous_ofReal.continuousAt.tendsto.comp ha).mul_const I</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> heq : (Real.log ‖z‖ : ℂ) + ((-π : ℝ) : ℂ) * I = Complex.log z - 2 * π * I := <span class="lk">by</span></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    conv_rhs =&gt; <span class="lk">rw</span> [← re_add_im (Complex.log z), log_re, log_im, harg]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    push_cast; ring</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">rw</span> [← heq]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">refine</span> (h1.add h2).congr' (.of_forall <span class="lk">fun</span> w ↦ ?_)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  conv_rhs =&gt; <span class="lk">rw</span> [← re_add_im (Complex.log w), log_re, log_im]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a></span>
+<span class="ln" id="L170"><a id="hasBoundaryValue_cpow_pi_right"></a><a class="no" href="#L170">170</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_cpow_pi_right {z : ℂ}</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    (hz : z ∈ (Ray.ofAngle π).carrier) (c : ℂ) :</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ w ^ c) (Ray.ofAngle π).right z (z ^ c) := <span class="lk">by</span></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> h := (continuous_exp.tendsto _).comp ((hasBoundaryValue_log_pi_right hz).mul_const c)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">rw</span> [← cpow_def_of_ne_zero h0] at h</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  <span class="lk">refine</span> h.congr' ?_</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">exact</span> (cpow_def_of_ne_zero hw c).symm</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a></span>
+<span class="ln" id="L181"><a id="hasBoundaryValue_cpow_pi_left"></a><a class="no" href="#L181">181</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_cpow_pi_left {z : ℂ}</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    (hz : z ∈ (Ray.ofAngle π).carrier) (c : ℂ) :</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ w ^ c) (Ray.ofAngle π).left z</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      (exp (-(2 * π * I * c)) * z ^ c) := <span class="lk">by</span></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">have</span> h := (continuous_exp.tendsto _).comp ((hasBoundaryValue_log_pi_left hz).mul_const c)</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> heq : exp ((Complex.log z - 2 * π * I) * c) = exp (-(2 * π * I * c)) * z ^ c := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">rw</span> [cpow_def_of_ne_zero h0, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">rw</span> [heq] at h</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">refine</span> h.congr' ?_</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">exact</span> (cpow_def_of_ne_zero hw c).symm</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a></span>
+<span class="ln" id="L195"><a id="mem_slitPlane_millerAngle"></a><a class="no" href="#L195">195</a><span class="lk">private</span> <span class="lk">theorem</span> mem_slitPlane_millerAngle (k : Fin 4) {z : ℂ}</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    (hz : z ∈ (Ray.ofAngle (millerAngle k.castSucc)).carrier) : z ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> hθ := millerAngle_isSectorAngles</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">obtain</span> ⟨h0, harg⟩ := (Ray.mem_carrier_ofAngle (hθ.mem k.castSucc)).1 hz</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨harg.symm ▸ (hθ.lt_pi k).ne, h0⟩</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a></span>
+<span class="ln" id="L201"><a id="miller_mem_slitPlane"></a><a class="no" href="#L201">201</a><span class="lk">private</span> <span class="lk">theorem</span> miller_mem_slitPlane {D : JumpData (Fin 2) (Fin 5)}</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (millerAngle k)) {z : ℂ} (hz : z ∈ D.contourᶜ) :</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    z ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">obtain</span> ⟨h0, h1⟩ := (millerAngle_isSectorAngles.mem_contour_compl hD).1 hz</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨h1 4, h0⟩</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a></span>
+<span class="ln" id="L207"><a id="differentiableAt_cpow_slitPlane"></a><a class="no" href="#L207">207</a><span class="lk">private</span> <span class="lk">theorem</span> differentiableAt_cpow_slitPlane {z : ℂ} (hz : z ∈ slitPlane) (c : ℂ) :</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    DifferentiableAt ℂ (<span class="lk">fun</span> w : ℂ ↦ w ^ c) z := <span class="lk">by</span></span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hz</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">have</span> h1 : DifferentiableAt ℂ (<span class="lk">fun</span> w : ℂ ↦ exp (Complex.log w * c)) z :=</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    (((hasDerivAt_log hz).mul_const c).cexp).differentiableAt</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">refine</span> h1.congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  filter_upwards [isOpen_ne.mem_nhds h0] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">exact</span> cpow_def_of_ne_zero hw c</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a id="continuousAt_cpow_of_mem_slitPlane"></a><a class="no" href="#L216">216</a><span class="lk">private</span> <span class="lk">theorem</span> continuousAt_cpow_of_mem_slitPlane {z : ℂ} (hz : z ∈ slitPlane) (c : ℂ) :</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    ContinuousAt (<span class="lk">fun</span> w : ℂ ↦ w ^ c) z :=</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  (differentiableAt_cpow_slitPlane hz c).continuousAt</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a id="continuousAt_matrix_fin_two"></a><a class="no" href="#L220">220</a><span class="lk">private</span> <span class="lk">theorem</span> continuousAt_matrix_fin_two {F : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {z : ℂ}</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    (h : ∀ i j, ContinuousAt (<span class="lk">fun</span> w ↦ F w i j) z) : ContinuousAt F z :=</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  continuousAt_pi.2 <span class="lk">fun</span> i ↦ continuousAt_pi.2 <span class="lk">fun</span> j ↦ h i j</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a></span>
+<span class="ln" id="L224"><a id="hasBoundaryValue_matrix_fin_two"></a><a class="no" href="#L224">224</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_matrix_fin_two</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    {F : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {S : Set ℂ}</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    {z : ℂ} {A : Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    (h : ∀ i j, HasBoundaryValue (<span class="lk">fun</span> w ↦ F w i j) S z (A i j)) :</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    HasBoundaryValue F S z A :=</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  tendsto_pi_nhds.2 <span class="lk">fun</span> i ↦ tendsto_pi_nhds.2 <span class="lk">fun</span> j ↦ h i j</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a><span class="lc">/-! ### 4-ray collapsed Deift–Zhou form (Remark 18.5) -/</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a><span class="lc">/-- The 4-ray collapsed matrix `Z(ζ) := Ψ(ζ) ζ^(-iν σ₃) exp(-i ζ² σ₃ / 4)`. -/</span></span>
+<span class="ln" id="L234"><a id="pcZ"></a><a class="no" href="#L234">234</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcZ (ν : ℂ) (Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (ζ : ℂ) :</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  Ψ ζ * (pcRight ν ζ)⁻¹</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a><span class="lc">/-- The 4-ray Deift–Zhou jump data on `Σ₄, Σ₅, Σ₁, Σ₂` (no jump on `Σ₃`). -/</span></span>
+<span class="ln" id="L239"><a id="pcFourRayJumpData"></a><a class="no" href="#L239">239</a><span class="lk">noncomputable</span> <span class="lk">def</span> pcFourRayJumpData (ν a b : ℂ) : JumpData (Fin 2) (Fin 4) <span class="lk">where</span></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  ray k := Ray.ofAngle (millerAngle k.castSucc)</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  jump k ζ := pcRight ν ζ * (pcJumpData ν a b).jump k.castSucc ζ * (pcRight ν ζ)⁻¹</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a><span class="lc">/-- Explicit entries of the four Deift–Zhou jumps on `Σ₄, Σ₅, Σ₁, Σ₂`. -/</span></span>
+<span class="ln" id="L244"><a id="pcFourRayJumpData_jump"></a><a class="no" href="#L244">244</a><span class="lk">theorem</span> pcFourRayJumpData_jump (ν a b : ℂ) {ζ : ℂ} (h0 : ζ ≠ 0) :</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    (<span class="lk">fun</span> k ↦ (pcFourRayJumpData ν a b).jump k ζ) =</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      ![!![1, -a * exp (-(2 * π * ν)) * ζ ^ (2 * (I * ν)) * exp (I * ζ ^ 2 / 2); 0, 1],</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>        !![1, 0; b * ζ ^ (-(2 * (I * ν))) * exp (-(I * ζ ^ 2 / 2)), 1],</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>        !![1, a * ζ ^ (2 * (I * ν)) * exp (I * ζ ^ 2 / 2); 0, 1],</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>        !![1, 0; -b * exp (-(2 * π * ν)) * ζ ^ (-(2 * (I * ν))) *</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>            exp (-(I * ζ ^ 2 / 2)), 1]] := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> hp1 : ζ ^ (I * ν) * ζ ^ (I * ν) = ζ ^ (2 * (I * ν)) := <span class="lk">by</span></span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    <span class="lk">rw</span> [← cpow_add _ _ h0]; congr 1; ring</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">have</span> hp2 : ζ ^ (-(I * ν)) * ζ ^ (-(I * ν)) = ζ ^ (-(2 * (I * ν))) := <span class="lk">by</span></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>    <span class="lk">rw</span> [← cpow_add _ _ h0]; congr 1; ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">have</span> hp0 : ζ ^ (I * ν) * ζ ^ (-(I * ν)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_add _ _ h0]; <span class="lk">simp</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">have</span> he1 : exp (I * ζ ^ 2 / 4) * exp (I * ζ ^ 2 / 4) = exp (I * ζ ^ 2 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">have</span> he2 : exp (-(I * ζ ^ 2 / 4)) * exp (-(I * ζ ^ 2 / 4)) = exp (-(I * ζ ^ 2 / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">have</span> he0 : exp (I * ζ ^ 2 / 4) * exp (-(I * ζ ^ 2 / 4)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  funext k</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  fin_cases k &lt;;&gt;</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    (<span class="lk">simp</span> only [pcFourRayJumpData, pcRight_inv h0]</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>     ext i j</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>     fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pcJumpData, pcRight])</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  all_goals first</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    | linear_combination exp (I * ζ ^ 2 / 4) * exp (-(I * ζ ^ 2 / 4)) * hp0 + he0</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    | (<span class="lk">rw</span> [← hp1, ← he1]; ring)</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    | (<span class="lk">rw</span> [← hp2, ← he2]; ring)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a></span>
+<span class="ln" id="L271"><a id="hasBoundaryValue_pcRight_inv_pi_right"></a><a class="no" href="#L271">271</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_pcRight_inv_pi_right (ν : ℂ) {z : ℂ}</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    HasBoundaryValue (<span class="lk">fun</span> ζ ↦ (pcRight ν ζ)⁻¹) (Ray.ofAngle π).right z</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      (pcRight ν z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> he1 : HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ exp (-(I * w ^ 2 / 4))) (Ray.ofAngle π).right z</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>      (exp (-(I * z ^ 2 / 4))) :=</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> w : ℂ ↦ exp (-(I * w ^ 2 / 4))).tendsto z</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      |&gt;.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> he2 : HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ exp (I * w ^ 2 / 4)) (Ray.ofAngle π).right z</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      (exp (I * z ^ 2 / 4)) :=</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> w : ℂ ↦ exp (I * w ^ 2 / 4)).tendsto z</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>      |&gt;.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> h1 : HasBoundaryValue</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>      (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (-(I * ν)) * exp (-(I * w ^ 2 / 4)), 0;</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>        0, w ^ (I * ν) * exp (I * w ^ 2 / 4)])</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>      (Ray.ofAngle π).right z (pcRight ν z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">rw</span> [pcRight_inv h0]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    <span class="lk">refine</span> hasBoundaryValue_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    | 0, 0 =&gt; <span class="lk">exact</span> (hasBoundaryValue_cpow_pi_right hz _).mul he1</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    | 0, 1 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    | 1, 0 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    | 1, 1 =&gt; <span class="lk">exact</span> (hasBoundaryValue_cpow_pi_right hz _).mul he2</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">exact</span> (pcRight_inv hw).symm</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a></span>
+<span class="ln" id="L300"><a id="hasBoundaryValue_pcRight_inv_pi_left"></a><a class="no" href="#L300">300</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_pcRight_inv_pi_left (ν : ℂ) {z : ℂ}</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    HasBoundaryValue (<span class="lk">fun</span> ζ ↦ (pcRight ν ζ)⁻¹) (Ray.ofAngle π).left z</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      ((pcRight ν z)⁻¹ * !![exp (-(2 * π * ν)), 0; 0, exp (2 * π * ν)]) := <span class="lk">by</span></span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">have</span> he1 : HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ exp (-(I * w ^ 2 / 4))) (Ray.ofAngle π).left z</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>      (exp (-(I * z ^ 2 / 4))) :=</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> w : ℂ ↦ exp (-(I * w ^ 2 / 4))).tendsto z</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>      |&gt;.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> he2 : HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ exp (I * w ^ 2 / 4)) (Ray.ofAngle π).left z</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>      (exp (I * z ^ 2 / 4)) :=</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    (<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> w : ℂ ↦ exp (I * w ^ 2 / 4)).tendsto z</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      |&gt;.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> e1 : -(2 * π * I * -(I * ν)) = -(2 * π * ν) := <span class="lk">by</span> linear_combination 2 * π * ν * I_sq</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">have</span> e2 : -(2 * π * I * (I * ν)) = 2 * π * ν := <span class="lk">by</span> linear_combination -(2 * π * ν) * I_sq</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> h1 : HasBoundaryValue</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (-(I * ν)) * exp (-(I * w ^ 2 / 4)), 0;</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>        0, w ^ (I * ν) * exp (I * w ^ 2 / 4)])</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      (Ray.ofAngle π).left z</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      ((pcRight ν z)⁻¹ * !![exp (-(2 * π * ν)), 0; 0, exp (2 * π * ν)]) := <span class="lk">by</span></span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lk">rw</span> [pcRight_inv h0]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">refine</span> hasBoundaryValue_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    | 0, 0 =&gt;</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>      <span class="lk">have</span> := (hasBoundaryValue_cpow_pi_left hz (-(I * ν))).mul he1</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      <span class="lk">rw</span> [e1] at this</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply, mul_comm, mul_left_comm, mul_assoc] using this</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    | 0, 1 =&gt; <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply] using (tendsto_const_nhds (x := (0 : ℂ)))</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    | 1, 0 =&gt; <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply] using (tendsto_const_nhds (x := (0 : ℂ)))</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    | 1, 1 =&gt;</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      <span class="lk">have</span> := (hasBoundaryValue_cpow_pi_left hz (I * ν)).mul he2</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      <span class="lk">rw</span> [e2] at this</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply, mul_comm, mul_left_comm, mul_assoc] using this</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  <span class="lk">exact</span> (pcRight_inv hw).symm</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a></span>
+<span class="ln" id="L338"><a id="continuousAt_pcRight_inv"></a><a class="no" href="#L338">338</a><span class="lk">private</span> <span class="lk">theorem</span> continuousAt_pcRight_inv (ν : ℂ) {z : ℂ} (hz : z ∈ slitPlane) :</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    ContinuousAt (<span class="lk">fun</span> ζ ↦ (pcRight ν ζ)⁻¹) z := <span class="lk">by</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hz</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (-(I * ν)) * exp (-(I * w ^ 2 / 4)), 0;</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>      0, w ^ (I * ν) * exp (I * w ^ 2 / 4)]) z := <span class="lk">by</span></span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    <span class="lk">refine</span> continuousAt_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    | 0, 0 =&gt; <span class="lk">exact</span> (continuousAt_cpow_of_mem_slitPlane hz _).mul (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    | 0, 1 =&gt; <span class="lk">exact</span> continuousAt_const</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    | 1, 0 =&gt; <span class="lk">exact</span> continuousAt_const</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    | 1, 1 =&gt; <span class="lk">exact</span> (continuousAt_cpow_of_mem_slitPlane hz _).mul (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">refine</span> h1.congr ?_</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  filter_upwards [isOpen_ne.mem_nhds h0] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  <span class="lk">exact</span> (pcRight_inv hw).symm</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a><span class="lc">/-- **No jump across `Σ₃ = (-∞, 0)`** for the 4-ray collapsed form</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a><span class="lc">`Z(ζ) = Ψ(ζ) (pcRight ν ζ)⁻¹` of any solution `Ψ` of `pcRHP` (Remark 18.5). -/</span></span>
+<span class="ln" id="L355"><a id="pcZ_noJump_sigma3"></a><a class="no" href="#L355">355</a><span class="lk">theorem</span> pcZ_noJump_sigma3 {ν a b : ℂ} {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    (hJ : (pcJumpData ν a b).HasJump Ψ) {z : ℂ} (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    ∃ A : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      HasBoundaryValue (pcZ ν Ψ) (Ray.ofAngle π).right z A ∧</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>      HasBoundaryValue (pcZ ν Ψ) (Ray.ofAngle π).left z A := <span class="lk">by</span></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  <span class="lk">have</span> hz' : z ∈ ((pcJumpData ν a b).ray 4).carrier := hz</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  <span class="lk">have</span> hzb : z ∉ (pcJumpData ν a b).basePoints :=</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    (pcJumpData ν a b).notMem_basePoints (<span class="lk">fun</span> _ ↦ rfl) hz'</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  <span class="lk">obtain</span> ⟨A, hR, hL⟩ := hJ 4 z hz' hzb</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz; intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">refine</span> ⟨A * (pcRight ν z)⁻¹, hR.mul (hasBoundaryValue_pcRight_inv_pi_right ν hz), ?_⟩</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  <span class="lk">have</span> hprod : (pcJumpData ν a b).jump 4 z *</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>      ((pcRight ν z)⁻¹ * !![exp (-(2 * π * ν)), 0; 0, exp (2 * π * ν)]) =</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>        (pcRight ν z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">rw</span> [pcRight_inv h0]</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>    change !![exp (2 * π * ν), 0; 0, exp (-(2 * π * ν))] *</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>      (!![z ^ (-(I * ν)) * exp (-(I * z ^ 2 / 4)), 0; 0, z ^ (I * ν) * exp (I * z ^ 2 / 4)] *</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>        !![exp (-(2 * π * ν)), 0; 0, exp (2 * π * ν)]) = _</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    <span class="lk">have</span> e1 : exp (2 * π * ν) * exp (-(2 * π * ν)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    ext i j</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [Matrix.mul_apply]</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    · linear_combination (z ^ (-(I * ν)) * exp (-(I * z ^ 2 / 4))) * e1</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    · linear_combination (z ^ (I * ν) * exp (I * z ^ 2 / 4)) * e1</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">have</span> hL' := hL.mul (hasBoundaryValue_pcRight_inv_pi_left ν hz)</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  rwa [Matrix.mul_assoc, hprod] at hL'</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a></span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a><span class="lc">/-- **4-ray Deift–Zhou jumps on `Σ₄, Σ₅, Σ₁, Σ₂`** for</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a><span class="lc">`Z(ζ) = Ψ(ζ) (pcRight ν ζ)⁻¹` (Remark 18.5). -/</span></span>
+<span class="ln" id="L383"><a id="pcZ_hasJump_fourRay"></a><a class="no" href="#L383">383</a><span class="lk">theorem</span> pcZ_hasJump_fourRay {ν a b : ℂ} {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    (hJ : (pcJumpData ν a b).HasJump Ψ) :</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    (pcFourRayJumpData ν a b).HasJump (pcZ ν Ψ) := <span class="lk">by</span></span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  intro k z hz _</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">have</span> hslit : z ∈ slitPlane := mem_slitPlane_millerAngle k hz</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hslit</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">have</span> hz' : z ∈ ((pcJumpData ν a b).ray k.castSucc).carrier := hz</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  <span class="lk">have</span> hzb : z ∉ (pcJumpData ν a b).basePoints :=</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    (pcJumpData ν a b).notMem_basePoints (<span class="lk">fun</span> _ ↦ rfl) hz'</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">obtain</span> ⟨A, hR, hL⟩ := hJ k.castSucc z hz' hzb</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">have</span> hH := continuousAt_pcRight_inv ν hslit</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> hinv : (pcRight ν z)⁻¹ * pcRight ν z = 1 :=</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    Matrix.nonsing_inv_mul _ (<span class="lk">by</span> <span class="lk">rw</span> [det_pcRight h0]; <span class="lk">exact</span> isUnit_one)</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  <span class="lk">refine</span> ⟨A * (pcRight ν z)⁻¹, hR.mul (hH.tendsto.mono_left nhdsWithin_le_nhds), ?_⟩</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  <span class="lk">have</span> heq : A * (pcRight ν z)⁻¹ * (pcFourRayJumpData ν a b).jump k z =</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>      A * (pcJumpData ν a b).jump k.castSucc z * (pcRight ν z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    <span class="lk">simp</span> only [pcFourRayJumpData, Matrix.mul_assoc]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    <span class="lk">rw</span> [← Matrix.mul_assoc (pcRight ν z)⁻¹ (pcRight ν z), hinv, Matrix.one_mul]</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>  <span class="lk">rw</span> [heq]</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>  <span class="lk">exact</span> hL.mul (hH.tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a></span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a><span class="lc">/-- **Asymptotic normalization `Z(ζ) → I` as `ζ → ∞`** for any solution of `pcRHP`</span></span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a><span class="lc">(Remark 18.5). -/</span></span>
+<span class="ln" id="L406"><a id="pcZ_tendsto_one"></a><a class="no" href="#L406">406</a><span class="lk">theorem</span> pcZ_tendsto_one {ν a b β₁₂ β₂₁ : ℂ} {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    (hΨ : (pcRHP ν a b β₁₂ β₂₁).IsSolution Ψ) :</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    Tendsto (pcZ ν Ψ) (pcRHP ν a b β₁₂ β₂₁).atInfinity (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> hl : (pcRHP ν a b β₁₂ β₂₁).atInfinity ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ ‖z‖ ^ (-2 : ℝ))</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>      (pcRHP ν a b β₁₂ β₂₁).atInfinity (𝓝 0) :=</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>    ((tendsto_rpow_neg_atTop two_pos).comp tendsto_norm_cobounded_atTop).mono_left hl</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">have</span> h2 : Tendsto (<span class="lk">fun</span> z ↦ pcZ ν Ψ z - (1 + z⁻¹ • pcPsiOne β₁₂ β₂₁))</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>      (pcRHP ν a b β₁₂ β₂₁).atInfinity (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>    <span class="lk">refine</span> (hΨ.isBigO.trans_tendsto h1).congr' (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    <span class="lk">simp</span> [pcRHP, pcZ]</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">have</span> h3 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ 1 + z⁻¹ • pcPsiOne β₁₂ β₂₁)</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>      (pcRHP ν a b β₁₂ β₂₁).atInfinity (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    <span class="lk">have</span> := (tendsto_const_nhds (x := (1 : Matrix (Fin 2) (Fin 2) ℂ))).add</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>      ((tendsto_inv₀_cobounded.mono_left hl).smul_const (pcPsiOne β₁₂ β₂₁))</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>    <span class="lk">simpa</span> using this</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  <span class="lk">simpa</span> using h2.add h3</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a></span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a><span class="lc">/-- For the explicit solution `pcPsi`, the 4-ray collapsed matrix `Z` is analytic across `Σ₃`</span></span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a><span class="lc">(holomorphic on the complement of the 4 rays `Σ₁, Σ₂, Σ₄, Σ₅` and `0`). -/</span></span>
+<span class="ln" id="L426"><a id="pcZ_differentiableOn_fourRay"></a><a class="no" href="#L426">426</a><span class="lk">theorem</span> pcZ_differentiableOn_fourRay {ν a b r s : ℂ} (h : MillerCoeff ν a b r s) :</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    DifferentiableOn ℂ</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>      (pcZ ν (pcPsi ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)))</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>      (pcFourRayJumpData ν a b).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>  <span class="lk">set</span> Ψ := pcPsi ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>  <span class="lk">set</span> Z := pcZ ν Ψ</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  <span class="lk">set</span> U := (pcFourRayJumpData ν a b).contourᶜ</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  <span class="lk">have</span> hdisj : Pairwise <span class="lk">fun</span> j k : Fin 4 ↦</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>      Disjoint ((pcFourRayJumpData ν a b).ray j).carrier</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>        ((pcFourRayJumpData ν a b).ray k).carrier :=</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    <span class="lk">fun</span> j k hjk ↦ millerAngle_isSectorAngles.disjoint (Fin.castSucc_injective 4 |&gt;.ne hjk)</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  <span class="lk">have</span> hUopen : IsOpen U :=</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    ((pcFourRayJumpData ν a b).isPiecewiseLinear hdisj).isClosed.isOpen_compl</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>  <span class="lk">have</span> hΨsol := pcPsi_isSolution h</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>  <span class="lk">have</span> hRdiff : DifferentiableOn ℂ (<span class="lk">fun</span> ζ ↦ (pcRight ν ζ)⁻¹) slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    intro z hz</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>    <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hz</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    <span class="lk">have</span> h1 : DifferentiableAt ℂ (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (-(I * ν)) * exp (-(I * w ^ 2 / 4)), 0;</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>        0, w ^ (I * ν) * exp (I * w ^ 2 / 4)]) z := <span class="lk">by</span></span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>      <span class="lk">rw</span> [← differentiableWithinAt_univ]</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      <span class="lk">refine</span> ModelRHP.differentiableWithinAt_matrix <span class="lk">fun</span> i j ↦</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>        DifferentiableAt.differentiableWithinAt ?_</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>      <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>      | 0, 0 =&gt; <span class="lk">exact</span> (differentiableAt_cpow_slitPlane hz _).mul (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      | 0, 1 =&gt; <span class="lk">exact</span> differentiableAt_const _</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      | 1, 0 =&gt; <span class="lk">exact</span> differentiableAt_const _</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>      | 1, 1 =&gt; <span class="lk">exact</span> (differentiableAt_cpow_slitPlane hz _).mul (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    <span class="lk">refine</span> (h1.congr_of_eventuallyEq ?_).differentiableWithinAt</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>    filter_upwards [isOpen_ne.mem_nhds h0] <span class="lk">with</span> w hw using pcRight_inv hw</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">have</span> hU5 : ∀ z ∈ U, z.im ≠ 0 → z ∈ (pcJumpData ν a b).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    intro z hz him hc</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    <span class="lk">obtain</span> ⟨k, hk⟩ := mem_iUnion.1 hc</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    fin_cases k</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨0, hk⟩)</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨1, hk⟩)</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨2, hk⟩)</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨3, hk⟩)</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    · change z ∈ (Ray.ofAngle π).closedCarrier at hk</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>      <span class="lk">rw</span> [Ray.closedCarrier_eq, mem_insert_iff] at hk</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      rcases hk <span class="lk">with</span> rfl | hk</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>      · <span class="lk">simp</span> at him</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      · <span class="lk">exact</span> him (Ray.re_neg_of_mem_pi hk).2</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>  <span class="lk">have</span> hdiff_off : ∀ z ∈ U, z.im ≠ 0 → DifferentiableAt ℂ Z z := <span class="lk">by</span></span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>    intro z hz him</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    <span class="lk">have</span> hz5 := hU5 z hz him</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    <span class="lk">have</span> hΓ5o : IsOpen (pcJumpData ν a b).contourᶜ :=</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>      ((pcJumpData ν a b).isPiecewiseLinear</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>        millerAngle_isSectorAngles.disjoint).isClosed.isOpen_compl</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    <span class="lk">have</span> hslit : z ∈ slitPlane := miller_mem_slitPlane (<span class="lk">fun</span> _ ↦ rfl) hz5</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>    <span class="lk">exact</span> (hΨsol.differentiableOn.differentiableAt (hΓ5o.mem_nhds hz5)).mul</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>      (hRdiff.differentiableAt (isOpen_slitPlane.mem_nhds hslit))</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>  <span class="lk">refine</span> differentiableOn_of_continuousOn_of_im_ne (c := 0) hUopen ?_ hdiff_off</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>  intro z hz</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>  by_cases him : z.im = 0</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  · <span class="lk">have</span> h0 : z ≠ 0 :=</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>      <span class="lk">fun</span> e ↦ hz (mem_iUnion.2 ⟨0, <span class="lk">by</span> <span class="lk">rw</span> [e, Ray.closedCarrier_eq]; left; rfl⟩)</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    rcases lt_or_gt_of_ne (<span class="lk">show</span> z.re ≠ 0 <span class="lk">from</span> <span class="lk">fun</span> hr ↦ h0 (Complex.ext hr him)) <span class="lk">with</span> hre | hre</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>    · <span class="lc">-- `z ∈ Σ₃ = (-∞, 0)`: `Z` equals its `-` (UHP) limit, which equals its `+` limit</span></span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>      <span class="lk">have</span> hzpi : z ∈ (Ray.ofAngle π).carrier :=</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>        (Ray.mem_carrier_ofAngle ⟨<span class="lk">by</span> linarith [Real.pi_pos], le_rfl⟩).2</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>          ⟨h0, arg_eq_pi_iff.2 ⟨hre, him⟩⟩</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>      <span class="lk">have</span> harg : arg z = π := arg_eq_pi_iff.2 ⟨hre, him⟩</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>      <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>      <span class="lk">have</span> hΨz : Ψ z = pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>          (-(3 * π / 4)) (-(5 * π / 4)) z := <span class="lk">by</span></span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>        <span class="lk">simp</span> only [Ψ, pcPsi, onSheets, harg]</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>        <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>          ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>      <span class="lk">have</span> hR_mat : HasBoundaryValue Ψ (Ray.ofAngle π).right z (Ψ z) := <span class="lk">by</span></span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>        <span class="lk">have</span> hd : ContinuousAt (pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>            (-(3 * π / 4)) (-(5 * π / 4))) z :=</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>          (hasDerivAt_pcMat (millerSheet_sq 4).1 (millerSheet_sq 4).2 h.mul_eq z).continuousAt</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>        <span class="lk">rw</span> [hΨz]</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>        <span class="lk">refine</span> (hd.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>        filter_upwards [Ray.eventually_right_pi (ε := π / 4) (<span class="lk">by</span> positivity) hzpi] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>        <span class="lk">have</span> hw1 : 3 * π / 4 &lt; arg w := <span class="lk">by</span> linarith [hw.2.1]</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>        <span class="lk">simp</span> only [Ψ, pcPsi, onSheets]</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>        <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>          ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>      <span class="lk">obtain</span> ⟨A, hZR, hZL⟩ := pcZ_noJump_sigma3 hΨsol.hasJump hzpi</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>      <span class="lk">have</span> hZR' : HasBoundaryValue Z (Ray.ofAngle π).right z (Z z) :=</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>        hR_mat.mul (hasBoundaryValue_pcRight_inv_pi_right ν hzpi)</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>      <span class="lk">have</span> hne : (𝓝[(Ray.ofAngle π).right] z).NeBot := <span class="lk">by</span></span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>        <span class="lk">rw</span> [<span class="lk">show</span> (Ray.ofAngle π).right = {w : ℂ | 0 &lt; w.im} <span class="lk">by</span> ext w; <span class="lk">exact</span> Ray.mem_right_pi]</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>        <span class="lk">refine</span> mem_closure_iff_nhdsWithin_neBot.1 (mem_closure_iff_seq_limit.2 ?_)</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>        <span class="lk">refine</span> ⟨<span class="lk">fun</span> n : ℕ ↦ z + ((((n : ℝ) + 1)⁻¹ : ℝ) : ℂ) * I, <span class="lk">fun</span> n ↦ ?_, ?_⟩</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>        · change 0 &lt; (z + ((((n : ℝ) + 1)⁻¹ : ℝ) : ℂ) * I).im</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>          <span class="lk">rw</span> [add_im, him, zero_add, mul_I_im, ofReal_re]</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>          <span class="lk">exact</span> inv_pos.2 (Nat.cast_add_one_pos n)</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>        <span class="lk">have</span> hinv : Tendsto (<span class="lk">fun</span> n : ℕ ↦ ((((n : ℝ) + 1)⁻¹ : ℝ) : ℂ) * I)</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>            atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>          <span class="lk">simpa</span> [one_div] using (continuous_ofReal.tendsto 0 |&gt;.comp</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>            tendsto_one_div_add_atTop_nhds_zero_nat).mul_const I</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>        <span class="lk">simpa</span> using tendsto_const_nhds.add hinv</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>      <span class="lk">have</span> hAZ : A = Z z := tendsto_nhds_unique hZR hZR'</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>      <span class="lk">rw</span> [hAZ] at hZL</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>      <span class="lk">have</span> h5 : Tendsto Z (𝓝[(pcJumpData ν a b).contourᶜ] z) (𝓝 (Z z)) :=</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>        (pcJumpData ν a b).tendsto_of_left_right (k := 4) hzpi hZR' hZL</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>      <span class="lc">-- Extend across `Σ₃` itself using continuity of `Z` on `Σ₃`</span></span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>      <span class="lk">have</span> hline : Tendsto Z (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (Z z)) := <span class="lk">by</span></span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>        <span class="lk">have</span> hmat : ContinuousAt (pcMat ν (2 ^ (I * ν) * s / √2) (2 ^ (-(I * ν)) * r / √2)</span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a>            (-(3 * π / 4)) (-(5 * π / 4))) z :=</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>          (hasDerivAt_pcMat (millerSheet_sq 4).1 (millerSheet_sq 4).2 h.mul_eq z).continuousAt</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>        <span class="lk">have</span> hlog_pi : Tendsto Complex.log</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>            (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (Complex.log z)) := <span class="lk">by</span></span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>          <span class="lk">have</span> hl1 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (Real.log ‖w‖ : ℂ))</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>              (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>              (𝓝 (Real.log ‖z‖ : ℂ)) :=</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>            (continuous_ofReal.continuousAt.comp</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>              ((Real.continuousAt_log (norm_ne_zero_iff.2 h0)).comp</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>                continuous_norm.continuousAt)).tendsto.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>          <span class="lk">have</span> hl2 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (arg w : ℂ) * I) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>              (𝓝 ((arg z : ℂ) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>            <span class="lk">rw</span> [harg]</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>            <span class="lk">refine</span> tendsto_const_nhds.congr' ?_</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>            filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>            <span class="lk">rw</span> [arg_eq_pi_iff.2 (Ray.re_neg_of_mem_pi hw)]</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>          <span class="lk">refine</span> (hl1.add hl2).congr' (.of_forall <span class="lk">fun</span> w ↦ ?_)</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>          conv_rhs =&gt; <span class="lk">rw</span> [← re_add_im (Complex.log w), log_re, log_im]</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>        <span class="lk">have</span> hcpow : ∀ c : ℂ, Tendsto (<span class="lk">fun</span> w : ℂ ↦ w ^ c) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>            (𝓝 (z ^ c)) := <span class="lk">fun</span> c ↦ <span class="lk">by</span></span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>          <span class="lk">have</span> hc := (continuous_exp.tendsto _).comp (hlog_pi.mul_const c)</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>          <span class="lk">rw</span> [← cpow_def_of_ne_zero h0] at hc</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>          <span class="lk">refine</span> hc.congr' ?_</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>          filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>          <span class="lk">exact</span> (cpow_def_of_ne_zero hw c).symm</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>        <span class="lk">have</span> hR_line : Tendsto (<span class="lk">fun</span> w ↦ (pcRight ν w)⁻¹) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>            (𝓝 (pcRight ν z)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>          <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (-(I * ν)) * exp (-(I * w ^ 2 / 4)), 0;</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>              0, w ^ (I * ν) * exp (I * w ^ 2 / 4)]) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>              (𝓝 (pcRight ν z)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>            <span class="lk">rw</span> [pcRight_inv h0]</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>            <span class="lk">refine</span> hasBoundaryValue_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>            <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>            | 0, 0 =&gt;</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>              <span class="lk">exact</span> (hcpow _).mul ((<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> w : ℂ ↦ exp (-(I * w ^ 2 / 4)))</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>                |&gt;.tendsto z |&gt;.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>            | 0, 1 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>            | 1, 0 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>            | 1, 1 =&gt;</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>              <span class="lk">exact</span> (hcpow _).mul ((<span class="lk">by</span> fun_prop : Continuous <span class="lk">fun</span> w : ℂ ↦ exp (I * w ^ 2 / 4))</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>                |&gt;.tendsto z |&gt;.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>          <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>          filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>          <span class="lk">exact</span> (pcRight_inv hw).symm</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>        <span class="lk">have</span> hΨ_line : Tendsto Ψ (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (Ψ z)) := <span class="lk">by</span></span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>          <span class="lk">rw</span> [hΨz]</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>          <span class="lk">refine</span> (hmat.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>          filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>          <span class="lk">have</span> hwa : arg w = π := arg_eq_pi_iff.2 (Ray.re_neg_of_mem_pi hw)</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>          <span class="lk">simp</span> only [Ψ, pcPsi, onSheets, hwa]</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>          <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>            ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>        <span class="lk">exact</span> hΨ_line.mul hR_line</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>      <span class="lk">have</span> hcov :</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>          𝓝[U] z ≤ 𝓝[(pcJumpData ν a b).contourᶜ ∪ (Ray.ofAngle π).carrier] z := <span class="lk">by</span></span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>        <span class="lk">refine</span> nhdsWithin_le_iff.2 ?_</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>        <span class="lk">have</span> hev := (pcJumpData ν a b).eventually_mem_carrier millerAngle_isSectorAngles.disjoint</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>          (k := 4) hzpi ((pcJumpData ν a b).notMem_basePoints (k := 4) (<span class="lk">fun</span> _ ↦ rfl) hzpi)</span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a>        filter_upwards [nhdsWithin_le_nhds hev] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a>        by_cases hc : w ∈ (pcJumpData ν a b).contour</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>        · <span class="lk">exact</span> Or.inr (hw hc)</span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>        · <span class="lk">exact</span> Or.inl hc</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>      <span class="lk">have</span> htot : Tendsto Z (𝓝[(pcJumpData ν a b).contourᶜ ∪ (Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>          (𝓝 (Z z)) := <span class="lk">by</span></span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>        <span class="lk">rw</span> [nhdsWithin_union]</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>        <span class="lk">exact</span> h5.sup hline</span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a>      <span class="lk">exact</span> htot.mono_left hcov</span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a>    · <span class="lc">-- `z ∈ (0, ∞)` is already in `(pcJumpData ν a b).contourᶜ`</span></span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a>      <span class="lk">have</span> hz5 : z ∈ (pcJumpData ν a b).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L596"><a class="no" href="#L596">596</a>        <span class="lk">rw</span> [millerAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)]</span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>        <span class="lk">refine</span> ⟨h0, <span class="lk">fun</span> k ↦ ?_⟩</span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>        <span class="lk">rw</span> [arg_eq_zero_iff.2 ⟨hre.le, him⟩]</span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>        fin_cases k &lt;;&gt; <span class="lk">simp</span> [millerAngle] &lt;;&gt; linarith [Real.pi_pos]</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>      <span class="lk">have</span> hΓ5o : IsOpen (pcJumpData ν a b).contourᶜ :=</span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>        ((pcJumpData ν a b).isPiecewiseLinear</span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>          millerAngle_isSectorAngles.disjoint).isClosed.isOpen_compl</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>      <span class="lk">have</span> hslit : z ∈ slitPlane := miller_mem_slitPlane (<span class="lk">fun</span> _ ↦ rfl) hz5</span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>      <span class="lk">exact</span> ((hΨsol.differentiableOn.differentiableAt (hΓ5o.mem_nhds hz5)).mul</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>        (hRdiff.differentiableAt (isOpen_slitPlane.mem_nhds hslit))).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>  · <span class="lk">exact</span> (hdiff_off z hz him).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a></span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a><span class="lc">/-! ### 4-ray collapsed Miller form (Remark 18.8(v)) -/</span></span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a></span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a><span class="lc">/-- The 4-ray collapsed Miller matrix `Z^{PC}(ξ) := P^{PC}(ξ) ξ^(i p σ₃)`. -/</span></span>
+<span class="ln" id="L611"><a id="millerZ"></a><a class="no" href="#L611">611</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerZ (p : ℂ) (P : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (ξ : ℂ) :</span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>  P ξ * (millerRight p ξ)⁻¹</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a></span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a><span class="lc">/-- The 4-ray collapsed Miller jump data on `Σ₄, Σ₅, Σ₁, Σ₂` (no jump on `Σ₃`). -/</span></span>
+<span class="ln" id="L616"><a id="millerFourRayJumpData"></a><a class="no" href="#L616">616</a><span class="lk">noncomputable</span> <span class="lk">def</span> millerFourRayJumpData (p τp τm : ℂ) : JumpData (Fin 2) (Fin 4) <span class="lk">where</span></span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>  ray k := Ray.ofAngle (millerAngle k.castSucc)</span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>  jump k ξ :=</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>    millerRight p ξ * (millerJumpData p τp τm).jump k.castSucc ξ * (millerRight p ξ)⁻¹</span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a></span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a><span class="lc">/-- Explicit entries of the four collapsed Miller jumps `ξ^(-ip σ₃) J_k^M ξ^(ip σ₃)`. -/</span></span>
+<span class="ln" id="L622"><a id="millerFourRayJumpData_jump"></a><a class="no" href="#L622">622</a><span class="lk">theorem</span> millerFourRayJumpData_jump (p τp τm : ℂ) {ξ : ℂ} (h0 : ξ ≠ 0) :</span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>    (<span class="lk">fun</span> k ↦ (millerFourRayJumpData p τp τm).jump k ξ) =</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>      ![!![1, 0; -τp * exp (-(2 * π * p)) * ξ ^ (2 * (I * p)) * exp (I * ξ ^ 2), 1],</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>        !![1, τm * ξ ^ (-(2 * (I * p))) * exp (-(I * ξ ^ 2)); 0, 1],</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>        !![1, 0; τp * ξ ^ (2 * (I * p)) * exp (I * ξ ^ 2), 1],</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>        !![1, -τm * exp (-(2 * π * p)) * ξ ^ (-(2 * (I * p))) * exp (-(I * ξ ^ 2)); 0, 1]] := <span class="lk">by</span></span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>  <span class="lk">have</span> hp1 : ξ ^ (I * p) * ξ ^ (I * p) = ξ ^ (2 * (I * p)) := <span class="lk">by</span></span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>    <span class="lk">rw</span> [← cpow_add _ _ h0]; congr 1; ring</span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>  <span class="lk">have</span> hp2 : ξ ^ (-(I * p)) * ξ ^ (-(I * p)) = ξ ^ (-(2 * (I * p))) := <span class="lk">by</span></span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>    <span class="lk">rw</span> [← cpow_add _ _ h0]; congr 1; ring</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>  <span class="lk">have</span> hp0 : ξ ^ (-(I * p)) * ξ ^ (I * p) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_add _ _ h0]; <span class="lk">simp</span></span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>  funext k</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>  fin_cases k &lt;;&gt;</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>    (<span class="lk">simp</span> only [millerFourRayJumpData, millerRight_inv h0]</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>     ext i j</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>     fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [millerJumpData, millerRight])</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>  all_goals first</span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>    | <span class="lk">exact</span> hp0</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>    | (<span class="lk">rw</span> [mul_comm]; <span class="lk">exact</span> hp0)</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>    | (<span class="lk">rw</span> [← hp1]; ring)</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>    | (<span class="lk">rw</span> [← hp2]; ring)</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a></span>
+<span class="ln" id="L644"><a id="hasBoundaryValue_millerRight_inv_pi_right"></a><a class="no" href="#L644">644</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_millerRight_inv_pi_right (p : ℂ) {z : ℂ}</span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a>    (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a>    HasBoundaryValue (<span class="lk">fun</span> ξ ↦ (millerRight p ξ)⁻¹) (Ray.ofAngle π).right z</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>      (millerRight p z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>  <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>  <span class="lk">have</span> h1 : HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (I * p), 0; 0, w ^ (-(I * p))])</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>      (Ray.ofAngle π).right z (millerRight p z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>    <span class="lk">rw</span> [millerRight_inv h0]</span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>    <span class="lk">refine</span> hasBoundaryValue_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>    <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>    | 0, 0 =&gt; <span class="lk">exact</span> hasBoundaryValue_cpow_pi_right hz _</span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>    | 0, 1 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>    | 1, 0 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>    | 1, 1 =&gt; <span class="lk">exact</span> hasBoundaryValue_cpow_pi_right hz _</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>  <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>  filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a>  <span class="lk">exact</span> (millerRight_inv hw).symm</span>
+<span class="ln" id="L662"><a class="no" href="#L662">662</a></span>
+<span class="ln" id="L663"><a id="hasBoundaryValue_millerRight_inv_pi_left"></a><a class="no" href="#L663">663</a><span class="lk">private</span> <span class="lk">theorem</span> hasBoundaryValue_millerRight_inv_pi_left (p : ℂ) {z : ℂ}</span>
+<span class="ln" id="L664"><a class="no" href="#L664">664</a>    (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a>    HasBoundaryValue (<span class="lk">fun</span> ξ ↦ (millerRight p ξ)⁻¹) (Ray.ofAngle π).left z</span>
+<span class="ln" id="L666"><a class="no" href="#L666">666</a>      ((millerRight p z)⁻¹ * !![exp (2 * π * p), 0; 0, exp (-(2 * π * p))]) := <span class="lk">by</span></span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a>  <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz</span>
+<span class="ln" id="L668"><a class="no" href="#L668">668</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L669"><a class="no" href="#L669">669</a>  <span class="lk">have</span> e1 : -(2 * π * I * (I * p)) = 2 * π * p := <span class="lk">by</span> linear_combination -(2 * π * p) * I_sq</span>
+<span class="ln" id="L670"><a class="no" href="#L670">670</a>  <span class="lk">have</span> e2 : -(2 * π * I * -(I * p)) = -(2 * π * p) := <span class="lk">by</span> linear_combination 2 * π * p * I_sq</span>
+<span class="ln" id="L671"><a class="no" href="#L671">671</a>  <span class="lk">have</span> h1 : HasBoundaryValue (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (I * p), 0; 0, w ^ (-(I * p))])</span>
+<span class="ln" id="L672"><a class="no" href="#L672">672</a>      (Ray.ofAngle π).left z</span>
+<span class="ln" id="L673"><a class="no" href="#L673">673</a>      ((millerRight p z)⁻¹ * !![exp (2 * π * p), 0; 0, exp (-(2 * π * p))]) := <span class="lk">by</span></span>
+<span class="ln" id="L674"><a class="no" href="#L674">674</a>    <span class="lk">rw</span> [millerRight_inv h0]</span>
+<span class="ln" id="L675"><a class="no" href="#L675">675</a>    <span class="lk">refine</span> hasBoundaryValue_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L676"><a class="no" href="#L676">676</a>    <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L677"><a class="no" href="#L677">677</a>    | 0, 0 =&gt;</span>
+<span class="ln" id="L678"><a class="no" href="#L678">678</a>      <span class="lk">have</span> := hasBoundaryValue_cpow_pi_left hz (I * p)</span>
+<span class="ln" id="L679"><a class="no" href="#L679">679</a>      <span class="lk">rw</span> [e1] at this</span>
+<span class="ln" id="L680"><a class="no" href="#L680">680</a>      <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply, mul_comm] using this</span>
+<span class="ln" id="L681"><a class="no" href="#L681">681</a>    | 0, 1 =&gt; <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply] using (tendsto_const_nhds (x := (0 : ℂ)))</span>
+<span class="ln" id="L682"><a class="no" href="#L682">682</a>    | 1, 0 =&gt; <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply] using (tendsto_const_nhds (x := (0 : ℂ)))</span>
+<span class="ln" id="L683"><a class="no" href="#L683">683</a>    | 1, 1 =&gt;</span>
+<span class="ln" id="L684"><a class="no" href="#L684">684</a>      <span class="lk">have</span> := hasBoundaryValue_cpow_pi_left hz (-(I * p))</span>
+<span class="ln" id="L685"><a class="no" href="#L685">685</a>      <span class="lk">rw</span> [e2] at this</span>
+<span class="ln" id="L686"><a class="no" href="#L686">686</a>      <span class="lk">simpa</span> [HasBoundaryValue, Matrix.mul_apply, mul_comm] using this</span>
+<span class="ln" id="L687"><a class="no" href="#L687">687</a>  <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L688"><a class="no" href="#L688">688</a>  filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L689"><a class="no" href="#L689">689</a>  <span class="lk">exact</span> (millerRight_inv hw).symm</span>
+<span class="ln" id="L690"><a class="no" href="#L690">690</a></span>
+<span class="ln" id="L691"><a id="continuousAt_millerRight_inv"></a><a class="no" href="#L691">691</a><span class="lk">private</span> <span class="lk">theorem</span> continuousAt_millerRight_inv (p : ℂ) {z : ℂ} (hz : z ∈ slitPlane) :</span>
+<span class="ln" id="L692"><a class="no" href="#L692">692</a>    ContinuousAt (<span class="lk">fun</span> ξ ↦ (millerRight p ξ)⁻¹) z := <span class="lk">by</span></span>
+<span class="ln" id="L693"><a class="no" href="#L693">693</a>  <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hz</span>
+<span class="ln" id="L694"><a class="no" href="#L694">694</a>  <span class="lk">have</span> h1 : ContinuousAt (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (I * p), 0; 0, w ^ (-(I * p))]) z := <span class="lk">by</span></span>
+<span class="ln" id="L695"><a class="no" href="#L695">695</a>    <span class="lk">refine</span> continuousAt_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L696"><a class="no" href="#L696">696</a>    <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L697"><a class="no" href="#L697">697</a>    | 0, 0 =&gt; <span class="lk">exact</span> continuousAt_cpow_of_mem_slitPlane hz _</span>
+<span class="ln" id="L698"><a class="no" href="#L698">698</a>    | 0, 1 =&gt; <span class="lk">exact</span> continuousAt_const</span>
+<span class="ln" id="L699"><a class="no" href="#L699">699</a>    | 1, 0 =&gt; <span class="lk">exact</span> continuousAt_const</span>
+<span class="ln" id="L700"><a class="no" href="#L700">700</a>    | 1, 1 =&gt; <span class="lk">exact</span> continuousAt_cpow_of_mem_slitPlane hz _</span>
+<span class="ln" id="L701"><a class="no" href="#L701">701</a>  <span class="lk">refine</span> h1.congr ?_</span>
+<span class="ln" id="L702"><a class="no" href="#L702">702</a>  filter_upwards [isOpen_ne.mem_nhds h0] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L703"><a class="no" href="#L703">703</a>  <span class="lk">exact</span> (millerRight_inv hw).symm</span>
+<span class="ln" id="L704"><a class="no" href="#L704">704</a></span>
+<span class="ln" id="L705"><a class="no" href="#L705">705</a><span class="lc">/-- **No jump across `Σ₃ = (-∞, 0)`** for the 4-ray collapsed Miller form</span></span>
+<span class="ln" id="L706"><a class="no" href="#L706">706</a><span class="lc">`Z^{PC}(ξ) = P^{PC}(ξ) ξ^(i p σ₃)` (Remark 18.8(v)). -/</span></span>
+<span class="ln" id="L707"><a id="millerZ_noJump_sigma3"></a><a class="no" href="#L707">707</a><span class="lk">theorem</span> millerZ_noJump_sigma3 {p τp τm : ℂ} {P : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L708"><a class="no" href="#L708">708</a>    (hJ : (millerJumpData p τp τm).HasJump P) {z : ℂ} (hz : z ∈ (Ray.ofAngle π).carrier) :</span>
+<span class="ln" id="L709"><a class="no" href="#L709">709</a>    ∃ A : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L710"><a class="no" href="#L710">710</a>      HasBoundaryValue (millerZ p P) (Ray.ofAngle π).right z A ∧</span>
+<span class="ln" id="L711"><a class="no" href="#L711">711</a>      HasBoundaryValue (millerZ p P) (Ray.ofAngle π).left z A := <span class="lk">by</span></span>
+<span class="ln" id="L712"><a class="no" href="#L712">712</a>  <span class="lk">have</span> hz' : z ∈ ((millerJumpData p τp τm).ray 4).carrier := hz</span>
+<span class="ln" id="L713"><a class="no" href="#L713">713</a>  <span class="lk">have</span> hzb : z ∉ (millerJumpData p τp τm).basePoints :=</span>
+<span class="ln" id="L714"><a class="no" href="#L714">714</a>    (millerJumpData p τp τm).notMem_basePoints (<span class="lk">fun</span> _ ↦ rfl) hz'</span>
+<span class="ln" id="L715"><a class="no" href="#L715">715</a>  <span class="lk">obtain</span> ⟨A, hR, hL⟩ := hJ 4 z hz' hzb</span>
+<span class="ln" id="L716"><a class="no" href="#L716">716</a>  <span class="lk">have</span> h0 : z ≠ 0 := <span class="lk">by</span> <span class="lk">obtain</span> ⟨hre, -⟩ := Ray.re_neg_of_mem_pi hz; intro h; <span class="lk">simp</span> [h] at hre</span>
+<span class="ln" id="L717"><a class="no" href="#L717">717</a>  <span class="lk">refine</span> ⟨A * (millerRight p z)⁻¹,</span>
+<span class="ln" id="L718"><a class="no" href="#L718">718</a>    hR.mul (hasBoundaryValue_millerRight_inv_pi_right p hz), ?_⟩</span>
+<span class="ln" id="L719"><a class="no" href="#L719">719</a>  <span class="lk">have</span> hprod : (millerJumpData p τp τm).jump 4 z *</span>
+<span class="ln" id="L720"><a class="no" href="#L720">720</a>      ((millerRight p z)⁻¹ * !![exp (2 * π * p), 0; 0, exp (-(2 * π * p))]) =</span>
+<span class="ln" id="L721"><a class="no" href="#L721">721</a>      (millerRight p z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L722"><a class="no" href="#L722">722</a>    <span class="lk">rw</span> [millerRight_inv h0]</span>
+<span class="ln" id="L723"><a class="no" href="#L723">723</a>    change !![exp (-(2 * π * p)), 0; 0, exp (2 * π * p)] *</span>
+<span class="ln" id="L724"><a class="no" href="#L724">724</a>      (!![z ^ (I * p), 0; 0, z ^ (-(I * p))] *</span>
+<span class="ln" id="L725"><a class="no" href="#L725">725</a>        !![exp (2 * π * p), 0; 0, exp (-(2 * π * p))]) = _</span>
+<span class="ln" id="L726"><a class="no" href="#L726">726</a>    <span class="lk">have</span> e1 : exp (-(2 * π * p)) * exp (2 * π * p) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L727"><a class="no" href="#L727">727</a>    ext i j</span>
+<span class="ln" id="L728"><a class="no" href="#L728">728</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [Matrix.mul_apply]</span>
+<span class="ln" id="L729"><a class="no" href="#L729">729</a>    · linear_combination z ^ (I * p) * e1</span>
+<span class="ln" id="L730"><a class="no" href="#L730">730</a>    · linear_combination z ^ (-(I * p)) * e1</span>
+<span class="ln" id="L731"><a class="no" href="#L731">731</a>  <span class="lk">have</span> hL' := hL.mul (hasBoundaryValue_millerRight_inv_pi_left p hz)</span>
+<span class="ln" id="L732"><a class="no" href="#L732">732</a>  rwa [Matrix.mul_assoc, hprod] at hL'</span>
+<span class="ln" id="L733"><a class="no" href="#L733">733</a></span>
+<span class="ln" id="L734"><a class="no" href="#L734">734</a><span class="lc">/-- **4-ray jumps on `Σ₄, Σ₅, Σ₁, Σ₂`** for `Z^{PC}(ξ) = P^{PC}(ξ) ξ^(i p σ₃)`</span></span>
+<span class="ln" id="L735"><a class="no" href="#L735">735</a><span class="lc">(Remark 18.8(v)). -/</span></span>
+<span class="ln" id="L736"><a id="millerZ_hasJump_fourRay"></a><a class="no" href="#L736">736</a><span class="lk">theorem</span> millerZ_hasJump_fourRay {p τp τm : ℂ} {P : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L737"><a class="no" href="#L737">737</a>    (hJ : (millerJumpData p τp τm).HasJump P) :</span>
+<span class="ln" id="L738"><a class="no" href="#L738">738</a>    (millerFourRayJumpData p τp τm).HasJump (millerZ p P) := <span class="lk">by</span></span>
+<span class="ln" id="L739"><a class="no" href="#L739">739</a>  intro k z hz _</span>
+<span class="ln" id="L740"><a class="no" href="#L740">740</a>  <span class="lk">have</span> hslit : z ∈ slitPlane := mem_slitPlane_millerAngle k hz</span>
+<span class="ln" id="L741"><a class="no" href="#L741">741</a>  <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hslit</span>
+<span class="ln" id="L742"><a class="no" href="#L742">742</a>  <span class="lk">have</span> hz' : z ∈ ((millerJumpData p τp τm).ray k.castSucc).carrier := hz</span>
+<span class="ln" id="L743"><a class="no" href="#L743">743</a>  <span class="lk">have</span> hzb : z ∉ (millerJumpData p τp τm).basePoints :=</span>
+<span class="ln" id="L744"><a class="no" href="#L744">744</a>    (millerJumpData p τp τm).notMem_basePoints (<span class="lk">fun</span> _ ↦ rfl) hz'</span>
+<span class="ln" id="L745"><a class="no" href="#L745">745</a>  <span class="lk">obtain</span> ⟨A, hR, hL⟩ := hJ k.castSucc z hz' hzb</span>
+<span class="ln" id="L746"><a class="no" href="#L746">746</a>  <span class="lk">have</span> hH := continuousAt_millerRight_inv p hslit</span>
+<span class="ln" id="L747"><a class="no" href="#L747">747</a>  <span class="lk">have</span> hinv : (millerRight p z)⁻¹ * millerRight p z = 1 :=</span>
+<span class="ln" id="L748"><a class="no" href="#L748">748</a>    Matrix.nonsing_inv_mul _ (<span class="lk">by</span> <span class="lk">rw</span> [det_millerRight h0]; <span class="lk">exact</span> isUnit_one)</span>
+<span class="ln" id="L749"><a class="no" href="#L749">749</a>  <span class="lk">refine</span> ⟨A * (millerRight p z)⁻¹, hR.mul (hH.tendsto.mono_left nhdsWithin_le_nhds), ?_⟩</span>
+<span class="ln" id="L750"><a class="no" href="#L750">750</a>  <span class="lk">have</span> heq : A * (millerRight p z)⁻¹ * (millerFourRayJumpData p τp τm).jump k z =</span>
+<span class="ln" id="L751"><a class="no" href="#L751">751</a>      A * (millerJumpData p τp τm).jump k.castSucc z * (millerRight p z)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L752"><a class="no" href="#L752">752</a>    <span class="lk">simp</span> only [millerFourRayJumpData, Matrix.mul_assoc]</span>
+<span class="ln" id="L753"><a class="no" href="#L753">753</a>    <span class="lk">rw</span> [← Matrix.mul_assoc (millerRight p z)⁻¹ (millerRight p z), hinv, Matrix.one_mul]</span>
+<span class="ln" id="L754"><a class="no" href="#L754">754</a>  <span class="lk">rw</span> [heq]</span>
+<span class="ln" id="L755"><a class="no" href="#L755">755</a>  <span class="lk">exact</span> hL.mul (hH.tendsto.mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L756"><a class="no" href="#L756">756</a></span>
+<span class="ln" id="L757"><a class="no" href="#L757">757</a><span class="lc">/-- **Asymptotic normalization `Z^{PC}(ξ) → I` as `ξ → ∞`** for any limit solution of</span></span>
+<span class="ln" id="L758"><a class="no" href="#L758">758</a><span class="lc">`millerRHP` (Remark 18.8(v)). -/</span></span>
+<span class="ln" id="L759"><a id="millerZ_tendsto_one"></a><a class="no" href="#L759">759</a><span class="lk">theorem</span> millerZ_tendsto_one {p τp τm : ℂ} {P : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L760"><a class="no" href="#L760">760</a>    (hP : (millerRHP p τp τm).IsLimitSolution P) :</span>
+<span class="ln" id="L761"><a class="no" href="#L761">761</a>    Tendsto (millerZ p P) (millerRHP p τp τm).atInfinity (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L762"><a class="no" href="#L762">762</a>  <span class="lk">refine</span> hP.tendsto.congr' (.of_forall <span class="lk">fun</span> ξ ↦ ?_)</span>
+<span class="ln" id="L763"><a class="no" href="#L763">763</a>  <span class="lk">simp</span> [millerRHP, millerZ]</span>
+<span class="ln" id="L764"><a class="no" href="#L764">764</a></span>
+<span class="ln" id="L765"><a class="no" href="#L765">765</a><span class="lc">/-- For the explicit Miller solution `millerP`, `Z^{PC}` is analytic across `Σ₃`</span></span>
+<span class="ln" id="L766"><a class="no" href="#L766">766</a><span class="lc">(holomorphic on the complement of the 4 rays `Σ₁, Σ₂, Σ₄, Σ₅` and `0`). -/</span></span>
+<span class="ln" id="L767"><a id="millerZ_differentiableOn_fourRay"></a><a class="no" href="#L767">767</a><span class="lk">theorem</span> millerZ_differentiableOn_fourRay {p τp τm r s : ℂ} (h : MillerCoeff p τp τm r s) :</span>
+<span class="ln" id="L768"><a class="no" href="#L768">768</a>    DifferentiableOn ℂ (millerZ p (millerP p r s))</span>
+<span class="ln" id="L769"><a class="no" href="#L769">769</a>      (millerFourRayJumpData p τp τm).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L770"><a class="no" href="#L770">770</a>  <span class="lk">set</span> P := millerP p r s</span>
+<span class="ln" id="L771"><a class="no" href="#L771">771</a>  <span class="lk">set</span> Z := millerZ p P</span>
+<span class="ln" id="L772"><a class="no" href="#L772">772</a>  <span class="lk">set</span> U := (millerFourRayJumpData p τp τm).contourᶜ</span>
+<span class="ln" id="L773"><a class="no" href="#L773">773</a>  <span class="lk">have</span> hdisj : Pairwise <span class="lk">fun</span> j k : Fin 4 ↦</span>
+<span class="ln" id="L774"><a class="no" href="#L774">774</a>      Disjoint ((millerFourRayJumpData p τp τm).ray j).carrier</span>
+<span class="ln" id="L775"><a class="no" href="#L775">775</a>        ((millerFourRayJumpData p τp τm).ray k).carrier :=</span>
+<span class="ln" id="L776"><a class="no" href="#L776">776</a>    <span class="lk">fun</span> j k hjk ↦ millerAngle_isSectorAngles.disjoint (Fin.castSucc_injective 4 |&gt;.ne hjk)</span>
+<span class="ln" id="L777"><a class="no" href="#L777">777</a>  <span class="lk">have</span> hUopen : IsOpen U :=</span>
+<span class="ln" id="L778"><a class="no" href="#L778">778</a>    ((millerFourRayJumpData p τp τm).isPiecewiseLinear hdisj).isClosed.isOpen_compl</span>
+<span class="ln" id="L779"><a class="no" href="#L779">779</a>  <span class="lk">have</span> hPsol := millerP_isSolution h</span>
+<span class="ln" id="L780"><a class="no" href="#L780">780</a>  <span class="lk">have</span> hRdiff : DifferentiableOn ℂ (<span class="lk">fun</span> ξ ↦ (millerRight p ξ)⁻¹) slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L781"><a class="no" href="#L781">781</a>    intro z hz</span>
+<span class="ln" id="L782"><a class="no" href="#L782">782</a>    <span class="lk">have</span> h0 : z ≠ 0 := slitPlane_ne_zero hz</span>
+<span class="ln" id="L783"><a class="no" href="#L783">783</a>    <span class="lk">have</span> h1 : DifferentiableAt ℂ (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (I * p), 0; 0, w ^ (-(I * p))]) z := <span class="lk">by</span></span>
+<span class="ln" id="L784"><a class="no" href="#L784">784</a>      <span class="lk">rw</span> [← differentiableWithinAt_univ]</span>
+<span class="ln" id="L785"><a class="no" href="#L785">785</a>      <span class="lk">refine</span> ModelRHP.differentiableWithinAt_matrix <span class="lk">fun</span> i j ↦</span>
+<span class="ln" id="L786"><a class="no" href="#L786">786</a>        DifferentiableAt.differentiableWithinAt ?_</span>
+<span class="ln" id="L787"><a class="no" href="#L787">787</a>      <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L788"><a class="no" href="#L788">788</a>      | 0, 0 =&gt; <span class="lk">exact</span> differentiableAt_cpow_slitPlane hz _</span>
+<span class="ln" id="L789"><a class="no" href="#L789">789</a>      | 0, 1 =&gt; <span class="lk">exact</span> differentiableAt_const _</span>
+<span class="ln" id="L790"><a class="no" href="#L790">790</a>      | 1, 0 =&gt; <span class="lk">exact</span> differentiableAt_const _</span>
+<span class="ln" id="L791"><a class="no" href="#L791">791</a>      | 1, 1 =&gt; <span class="lk">exact</span> differentiableAt_cpow_slitPlane hz _</span>
+<span class="ln" id="L792"><a class="no" href="#L792">792</a>    <span class="lk">refine</span> (h1.congr_of_eventuallyEq ?_).differentiableWithinAt</span>
+<span class="ln" id="L793"><a class="no" href="#L793">793</a>    filter_upwards [isOpen_ne.mem_nhds h0] <span class="lk">with</span> w hw using millerRight_inv hw</span>
+<span class="ln" id="L794"><a class="no" href="#L794">794</a>  <span class="lk">have</span> hU5 : ∀ z ∈ U, z.im ≠ 0 → z ∈ (millerJumpData p τp τm).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L795"><a class="no" href="#L795">795</a>    intro z hz him hc</span>
+<span class="ln" id="L796"><a class="no" href="#L796">796</a>    <span class="lk">obtain</span> ⟨k, hk⟩ := mem_iUnion.1 hc</span>
+<span class="ln" id="L797"><a class="no" href="#L797">797</a>    fin_cases k</span>
+<span class="ln" id="L798"><a class="no" href="#L798">798</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨0, hk⟩)</span>
+<span class="ln" id="L799"><a class="no" href="#L799">799</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨1, hk⟩)</span>
+<span class="ln" id="L800"><a class="no" href="#L800">800</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨2, hk⟩)</span>
+<span class="ln" id="L801"><a class="no" href="#L801">801</a>    · <span class="lk">exact</span> hz (mem_iUnion.2 ⟨3, hk⟩)</span>
+<span class="ln" id="L802"><a class="no" href="#L802">802</a>    · change z ∈ (Ray.ofAngle π).closedCarrier at hk</span>
+<span class="ln" id="L803"><a class="no" href="#L803">803</a>      <span class="lk">rw</span> [Ray.closedCarrier_eq, mem_insert_iff] at hk</span>
+<span class="ln" id="L804"><a class="no" href="#L804">804</a>      rcases hk <span class="lk">with</span> rfl | hk</span>
+<span class="ln" id="L805"><a class="no" href="#L805">805</a>      · <span class="lk">simp</span> at him</span>
+<span class="ln" id="L806"><a class="no" href="#L806">806</a>      · <span class="lk">exact</span> him (Ray.re_neg_of_mem_pi hk).2</span>
+<span class="ln" id="L807"><a class="no" href="#L807">807</a>  <span class="lk">have</span> hdiff_off : ∀ z ∈ U, z.im ≠ 0 → DifferentiableAt ℂ Z z := <span class="lk">by</span></span>
+<span class="ln" id="L808"><a class="no" href="#L808">808</a>    intro z hz him</span>
+<span class="ln" id="L809"><a class="no" href="#L809">809</a>    <span class="lk">have</span> hz5 := hU5 z hz him</span>
+<span class="ln" id="L810"><a class="no" href="#L810">810</a>    <span class="lk">have</span> hΓ5o : IsOpen (millerJumpData p τp τm).contourᶜ :=</span>
+<span class="ln" id="L811"><a class="no" href="#L811">811</a>      ((millerJumpData p τp τm).isPiecewiseLinear</span>
+<span class="ln" id="L812"><a class="no" href="#L812">812</a>        millerAngle_isSectorAngles.disjoint).isClosed.isOpen_compl</span>
+<span class="ln" id="L813"><a class="no" href="#L813">813</a>    <span class="lk">have</span> hslit : z ∈ slitPlane := miller_mem_slitPlane (<span class="lk">fun</span> _ ↦ rfl) hz5</span>
+<span class="ln" id="L814"><a class="no" href="#L814">814</a>    <span class="lk">exact</span> (hPsol.differentiableOn.differentiableAt (hΓ5o.mem_nhds hz5)).mul</span>
+<span class="ln" id="L815"><a class="no" href="#L815">815</a>      (hRdiff.differentiableAt (isOpen_slitPlane.mem_nhds hslit))</span>
+<span class="ln" id="L816"><a class="no" href="#L816">816</a>  <span class="lk">refine</span> differentiableOn_of_continuousOn_of_im_ne (c := 0) hUopen ?_ hdiff_off</span>
+<span class="ln" id="L817"><a class="no" href="#L817">817</a>  intro z hz</span>
+<span class="ln" id="L818"><a class="no" href="#L818">818</a>  by_cases him : z.im = 0</span>
+<span class="ln" id="L819"><a class="no" href="#L819">819</a>  · <span class="lk">have</span> h0 : z ≠ 0 :=</span>
+<span class="ln" id="L820"><a class="no" href="#L820">820</a>      <span class="lk">fun</span> e ↦ hz (mem_iUnion.2 ⟨0, <span class="lk">by</span> <span class="lk">rw</span> [e, Ray.closedCarrier_eq]; left; rfl⟩)</span>
+<span class="ln" id="L821"><a class="no" href="#L821">821</a>    rcases lt_or_gt_of_ne (<span class="lk">show</span> z.re ≠ 0 <span class="lk">from</span> <span class="lk">fun</span> hr ↦ h0 (Complex.ext hr him)) <span class="lk">with</span> hre | hre</span>
+<span class="ln" id="L822"><a class="no" href="#L822">822</a>    · <span class="lk">have</span> hzpi : z ∈ (Ray.ofAngle π).carrier :=</span>
+<span class="ln" id="L823"><a class="no" href="#L823">823</a>        (Ray.mem_carrier_ofAngle ⟨<span class="lk">by</span> linarith [Real.pi_pos], le_rfl⟩).2</span>
+<span class="ln" id="L824"><a class="no" href="#L824">824</a>          ⟨h0, arg_eq_pi_iff.2 ⟨hre, him⟩⟩</span>
+<span class="ln" id="L825"><a class="no" href="#L825">825</a>      <span class="lk">have</span> harg : arg z = π := arg_eq_pi_iff.2 ⟨hre, him⟩</span>
+<span class="ln" id="L826"><a class="no" href="#L826">826</a>      <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L827"><a class="no" href="#L827">827</a>      <span class="lk">have</span> hPz : P z = millerMat p r s (-(3 * π / 4)) (-(5 * π / 4)) z := <span class="lk">by</span></span>
+<span class="ln" id="L828"><a class="no" href="#L828">828</a>        <span class="lk">simp</span> only [P, millerP, onSheets, harg]</span>
+<span class="ln" id="L829"><a class="no" href="#L829">829</a>        <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L830"><a class="no" href="#L830">830</a>          ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L831"><a class="no" href="#L831">831</a>      <span class="lk">have</span> hR_mat : HasBoundaryValue P (Ray.ofAngle π).right z (P z) := <span class="lk">by</span></span>
+<span class="ln" id="L832"><a class="no" href="#L832">832</a>        <span class="lk">have</span> hd : ContinuousAt (millerMat p r s (-(3 * π / 4)) (-(5 * π / 4))) z :=</span>
+<span class="ln" id="L833"><a class="no" href="#L833">833</a>          (differentiable_millerMat p r s _ _ z).continuousAt</span>
+<span class="ln" id="L834"><a class="no" href="#L834">834</a>        <span class="lk">rw</span> [hPz]</span>
+<span class="ln" id="L835"><a class="no" href="#L835">835</a>        <span class="lk">refine</span> (hd.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_</span>
+<span class="ln" id="L836"><a class="no" href="#L836">836</a>        filter_upwards [Ray.eventually_right_pi (ε := π / 4) (<span class="lk">by</span> positivity) hzpi] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L837"><a class="no" href="#L837">837</a>        <span class="lk">have</span> hw1 : 3 * π / 4 &lt; arg w := <span class="lk">by</span> linarith [hw.2.1]</span>
+<span class="ln" id="L838"><a class="no" href="#L838">838</a>        <span class="lk">simp</span> only [P, millerP, onSheets]</span>
+<span class="ln" id="L839"><a class="no" href="#L839">839</a>        <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L840"><a class="no" href="#L840">840</a>          ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L841"><a class="no" href="#L841">841</a>      <span class="lk">obtain</span> ⟨A, hZR, hZL⟩ := millerZ_noJump_sigma3 hPsol.hasJump hzpi</span>
+<span class="ln" id="L842"><a class="no" href="#L842">842</a>      <span class="lk">have</span> hZR' : HasBoundaryValue Z (Ray.ofAngle π).right z (Z z) :=</span>
+<span class="ln" id="L843"><a class="no" href="#L843">843</a>        hR_mat.mul (hasBoundaryValue_millerRight_inv_pi_right p hzpi)</span>
+<span class="ln" id="L844"><a class="no" href="#L844">844</a>      <span class="lk">have</span> hne : (𝓝[(Ray.ofAngle π).right] z).NeBot := <span class="lk">by</span></span>
+<span class="ln" id="L845"><a class="no" href="#L845">845</a>        <span class="lk">rw</span> [<span class="lk">show</span> (Ray.ofAngle π).right = {w : ℂ | 0 &lt; w.im} <span class="lk">by</span> ext w; <span class="lk">exact</span> Ray.mem_right_pi]</span>
+<span class="ln" id="L846"><a class="no" href="#L846">846</a>        <span class="lk">refine</span> mem_closure_iff_nhdsWithin_neBot.1 (mem_closure_iff_seq_limit.2 ?_)</span>
+<span class="ln" id="L847"><a class="no" href="#L847">847</a>        <span class="lk">refine</span> ⟨<span class="lk">fun</span> n : ℕ ↦ z + ((((n : ℝ) + 1)⁻¹ : ℝ) : ℂ) * I, <span class="lk">fun</span> n ↦ ?_, ?_⟩</span>
+<span class="ln" id="L848"><a class="no" href="#L848">848</a>        · change 0 &lt; (z + ((((n : ℝ) + 1)⁻¹ : ℝ) : ℂ) * I).im</span>
+<span class="ln" id="L849"><a class="no" href="#L849">849</a>          <span class="lk">rw</span> [add_im, him, zero_add, mul_I_im, ofReal_re]</span>
+<span class="ln" id="L850"><a class="no" href="#L850">850</a>          <span class="lk">exact</span> inv_pos.2 (Nat.cast_add_one_pos n)</span>
+<span class="ln" id="L851"><a class="no" href="#L851">851</a>        <span class="lk">have</span> hinv : Tendsto (<span class="lk">fun</span> n : ℕ ↦ ((((n : ℝ) + 1)⁻¹ : ℝ) : ℂ) * I)</span>
+<span class="ln" id="L852"><a class="no" href="#L852">852</a>            atTop (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L853"><a class="no" href="#L853">853</a>          <span class="lk">simpa</span> [one_div] using (continuous_ofReal.tendsto 0 |&gt;.comp</span>
+<span class="ln" id="L854"><a class="no" href="#L854">854</a>            tendsto_one_div_add_atTop_nhds_zero_nat).mul_const I</span>
+<span class="ln" id="L855"><a class="no" href="#L855">855</a>        <span class="lk">simpa</span> using tendsto_const_nhds.add hinv</span>
+<span class="ln" id="L856"><a class="no" href="#L856">856</a>      <span class="lk">have</span> hAZ : A = Z z := tendsto_nhds_unique hZR hZR'</span>
+<span class="ln" id="L857"><a class="no" href="#L857">857</a>      <span class="lk">rw</span> [hAZ] at hZL</span>
+<span class="ln" id="L858"><a class="no" href="#L858">858</a>      <span class="lk">have</span> h5 : Tendsto Z (𝓝[(millerJumpData p τp τm).contourᶜ] z) (𝓝 (Z z)) :=</span>
+<span class="ln" id="L859"><a class="no" href="#L859">859</a>        (millerJumpData p τp τm).tendsto_of_left_right (k := 4) hzpi hZR' hZL</span>
+<span class="ln" id="L860"><a class="no" href="#L860">860</a>      <span class="lk">have</span> hline : Tendsto Z (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (Z z)) := <span class="lk">by</span></span>
+<span class="ln" id="L861"><a class="no" href="#L861">861</a>        <span class="lk">have</span> hmat : ContinuousAt (millerMat p r s (-(3 * π / 4)) (-(5 * π / 4))) z :=</span>
+<span class="ln" id="L862"><a class="no" href="#L862">862</a>          (differentiable_millerMat p r s _ _ z).continuousAt</span>
+<span class="ln" id="L863"><a class="no" href="#L863">863</a>        <span class="lk">have</span> hlog_pi : Tendsto Complex.log</span>
+<span class="ln" id="L864"><a class="no" href="#L864">864</a>            (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (Complex.log z)) := <span class="lk">by</span></span>
+<span class="ln" id="L865"><a class="no" href="#L865">865</a>          <span class="lk">have</span> hl1 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (Real.log ‖w‖ : ℂ))</span>
+<span class="ln" id="L866"><a class="no" href="#L866">866</a>              (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L867"><a class="no" href="#L867">867</a>              (𝓝 (Real.log ‖z‖ : ℂ)) :=</span>
+<span class="ln" id="L868"><a class="no" href="#L868">868</a>            (continuous_ofReal.continuousAt.comp</span>
+<span class="ln" id="L869"><a class="no" href="#L869">869</a>              ((Real.continuousAt_log (norm_ne_zero_iff.2 h0)).comp</span>
+<span class="ln" id="L870"><a class="no" href="#L870">870</a>                continuous_norm.continuousAt)).tendsto.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L871"><a class="no" href="#L871">871</a>          <span class="lk">have</span> hl2 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ (arg w : ℂ) * I) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L872"><a class="no" href="#L872">872</a>              (𝓝 ((arg z : ℂ) * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L873"><a class="no" href="#L873">873</a>            <span class="lk">rw</span> [harg]</span>
+<span class="ln" id="L874"><a class="no" href="#L874">874</a>            <span class="lk">refine</span> tendsto_const_nhds.congr' ?_</span>
+<span class="ln" id="L875"><a class="no" href="#L875">875</a>            filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L876"><a class="no" href="#L876">876</a>            <span class="lk">rw</span> [arg_eq_pi_iff.2 (Ray.re_neg_of_mem_pi hw)]</span>
+<span class="ln" id="L877"><a class="no" href="#L877">877</a>          <span class="lk">refine</span> (hl1.add hl2).congr' (.of_forall <span class="lk">fun</span> w ↦ ?_)</span>
+<span class="ln" id="L878"><a class="no" href="#L878">878</a>          conv_rhs =&gt; <span class="lk">rw</span> [← re_add_im (Complex.log w), log_re, log_im]</span>
+<span class="ln" id="L879"><a class="no" href="#L879">879</a>        <span class="lk">have</span> hcpow : ∀ c : ℂ, Tendsto (<span class="lk">fun</span> w : ℂ ↦ w ^ c) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L880"><a class="no" href="#L880">880</a>            (𝓝 (z ^ c)) := <span class="lk">fun</span> c ↦ <span class="lk">by</span></span>
+<span class="ln" id="L881"><a class="no" href="#L881">881</a>          <span class="lk">have</span> hc := (continuous_exp.tendsto _).comp (hlog_pi.mul_const c)</span>
+<span class="ln" id="L882"><a class="no" href="#L882">882</a>          <span class="lk">rw</span> [← cpow_def_of_ne_zero h0] at hc</span>
+<span class="ln" id="L883"><a class="no" href="#L883">883</a>          <span class="lk">refine</span> hc.congr' ?_</span>
+<span class="ln" id="L884"><a class="no" href="#L884">884</a>          filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L885"><a class="no" href="#L885">885</a>          <span class="lk">exact</span> (cpow_def_of_ne_zero hw c).symm</span>
+<span class="ln" id="L886"><a class="no" href="#L886">886</a>        <span class="lk">have</span> hR_line : Tendsto (<span class="lk">fun</span> w ↦ (millerRight p w)⁻¹) (𝓝[(Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L887"><a class="no" href="#L887">887</a>            (𝓝 (millerRight p z)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L888"><a class="no" href="#L888">888</a>          <span class="lk">have</span> h1 : Tendsto (<span class="lk">fun</span> w : ℂ ↦ !![w ^ (I * p), 0; 0, w ^ (-(I * p))])</span>
+<span class="ln" id="L889"><a class="no" href="#L889">889</a>              (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (millerRight p z)⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L890"><a class="no" href="#L890">890</a>            <span class="lk">rw</span> [millerRight_inv h0]</span>
+<span class="ln" id="L891"><a class="no" href="#L891">891</a>            <span class="lk">refine</span> hasBoundaryValue_matrix_fin_two <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L892"><a class="no" href="#L892">892</a>            <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L893"><a class="no" href="#L893">893</a>            | 0, 0 =&gt; <span class="lk">exact</span> hcpow _</span>
+<span class="ln" id="L894"><a class="no" href="#L894">894</a>            | 0, 1 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L895"><a class="no" href="#L895">895</a>            | 1, 0 =&gt; <span class="lk">exact</span> tendsto_const_nhds</span>
+<span class="ln" id="L896"><a class="no" href="#L896">896</a>            | 1, 1 =&gt; <span class="lk">exact</span> hcpow _</span>
+<span class="ln" id="L897"><a class="no" href="#L897">897</a>          <span class="lk">refine</span> h1.congr' ?_</span>
+<span class="ln" id="L898"><a class="no" href="#L898">898</a>          filter_upwards [nhdsWithin_le_nhds (isOpen_ne.mem_nhds h0)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L899"><a class="no" href="#L899">899</a>          <span class="lk">exact</span> (millerRight_inv hw).symm</span>
+<span class="ln" id="L900"><a class="no" href="#L900">900</a>        <span class="lk">have</span> hP_line : Tendsto P (𝓝[(Ray.ofAngle π).carrier] z) (𝓝 (P z)) := <span class="lk">by</span></span>
+<span class="ln" id="L901"><a class="no" href="#L901">901</a>          <span class="lk">rw</span> [hPz]</span>
+<span class="ln" id="L902"><a class="no" href="#L902">902</a>          <span class="lk">refine</span> (hmat.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_</span>
+<span class="ln" id="L903"><a class="no" href="#L903">903</a>          filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L904"><a class="no" href="#L904">904</a>          <span class="lk">have</span> hwa : arg w = π := arg_eq_pi_iff.2 (Ray.re_neg_of_mem_pi hw)</span>
+<span class="ln" id="L905"><a class="no" href="#L905">905</a>          <span class="lk">simp</span> only [P, millerP, onSheets, hwa]</span>
+<span class="ln" id="L906"><a class="no" href="#L906">906</a>          <span class="lk">rw</span> [ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L907"><a class="no" href="#L907">907</a>            ite_eq_right (<span class="lk">by</span> linarith), ite_eq_right (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L908"><a class="no" href="#L908">908</a>        <span class="lk">exact</span> hP_line.mul hR_line</span>
+<span class="ln" id="L909"><a class="no" href="#L909">909</a>      <span class="lk">have</span> hcov :</span>
+<span class="ln" id="L910"><a class="no" href="#L910">910</a>          𝓝[U] z ≤</span>
+<span class="ln" id="L911"><a class="no" href="#L911">911</a>            𝓝[(millerJumpData p τp τm).contourᶜ ∪ (Ray.ofAngle π).carrier] z := <span class="lk">by</span></span>
+<span class="ln" id="L912"><a class="no" href="#L912">912</a>        <span class="lk">refine</span> nhdsWithin_le_iff.2 ?_</span>
+<span class="ln" id="L913"><a class="no" href="#L913">913</a>        <span class="lk">have</span> hev := (millerJumpData p τp τm).eventually_mem_carrier</span>
+<span class="ln" id="L914"><a class="no" href="#L914">914</a>          millerAngle_isSectorAngles.disjoint (k := 4) hzpi</span>
+<span class="ln" id="L915"><a class="no" href="#L915">915</a>          ((millerJumpData p τp τm).notMem_basePoints (k := 4) (<span class="lk">fun</span> _ ↦ rfl) hzpi)</span>
+<span class="ln" id="L916"><a class="no" href="#L916">916</a>        filter_upwards [nhdsWithin_le_nhds hev] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L917"><a class="no" href="#L917">917</a>        by_cases hc : w ∈ (millerJumpData p τp τm).contour</span>
+<span class="ln" id="L918"><a class="no" href="#L918">918</a>        · <span class="lk">exact</span> Or.inr (hw hc)</span>
+<span class="ln" id="L919"><a class="no" href="#L919">919</a>        · <span class="lk">exact</span> Or.inl hc</span>
+<span class="ln" id="L920"><a class="no" href="#L920">920</a>      <span class="lk">have</span> htot :</span>
+<span class="ln" id="L921"><a class="no" href="#L921">921</a>          Tendsto Z (𝓝[(millerJumpData p τp τm).contourᶜ ∪ (Ray.ofAngle π).carrier] z)</span>
+<span class="ln" id="L922"><a class="no" href="#L922">922</a>            (𝓝 (Z z)) := <span class="lk">by</span></span>
+<span class="ln" id="L923"><a class="no" href="#L923">923</a>        <span class="lk">rw</span> [nhdsWithin_union]</span>
+<span class="ln" id="L924"><a class="no" href="#L924">924</a>        <span class="lk">exact</span> h5.sup hline</span>
+<span class="ln" id="L925"><a class="no" href="#L925">925</a>      <span class="lk">exact</span> htot.mono_left hcov</span>
+<span class="ln" id="L926"><a class="no" href="#L926">926</a>    · <span class="lk">have</span> hz5 : z ∈ (millerJumpData p τp τm).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L927"><a class="no" href="#L927">927</a>        <span class="lk">rw</span> [millerAngle_isSectorAngles.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)]</span>
+<span class="ln" id="L928"><a class="no" href="#L928">928</a>        <span class="lk">refine</span> ⟨h0, <span class="lk">fun</span> k ↦ ?_⟩</span>
+<span class="ln" id="L929"><a class="no" href="#L929">929</a>        <span class="lk">rw</span> [arg_eq_zero_iff.2 ⟨hre.le, him⟩]</span>
+<span class="ln" id="L930"><a class="no" href="#L930">930</a>        fin_cases k &lt;;&gt; <span class="lk">simp</span> [millerAngle] &lt;;&gt; linarith [Real.pi_pos]</span>
+<span class="ln" id="L931"><a class="no" href="#L931">931</a>      <span class="lk">have</span> hΓ5o : IsOpen (millerJumpData p τp τm).contourᶜ :=</span>
+<span class="ln" id="L932"><a class="no" href="#L932">932</a>        ((millerJumpData p τp τm).isPiecewiseLinear</span>
+<span class="ln" id="L933"><a class="no" href="#L933">933</a>          millerAngle_isSectorAngles.disjoint).isClosed.isOpen_compl</span>
+<span class="ln" id="L934"><a class="no" href="#L934">934</a>      <span class="lk">have</span> hslit : z ∈ slitPlane := miller_mem_slitPlane (<span class="lk">fun</span> _ ↦ rfl) hz5</span>
+<span class="ln" id="L935"><a class="no" href="#L935">935</a>      <span class="lk">exact</span> ((hPsol.differentiableOn.differentiableAt (hΓ5o.mem_nhds hz5)).mul</span>
+<span class="ln" id="L936"><a class="no" href="#L936">936</a>        (hRdiff.differentiableAt (isOpen_slitPlane.mem_nhds hslit))).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L937"><a class="no" href="#L937">937</a>  · <span class="lk">exact</span> (hdiff_off z hz him).continuousAt.continuousWithinAt</span>
+<span class="ln" id="L938"><a class="no" href="#L938">938</a></span>
+<span class="ln" id="L939"><a class="no" href="#L939">939</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

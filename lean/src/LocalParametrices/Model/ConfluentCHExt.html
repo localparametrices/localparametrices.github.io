@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/ConfluentCHExt.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/ConfluentCHExt.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/ConfluentCHExt.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.ConfluentCHSolution</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Gauge</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Chapter 4 extensions: involution symmetry and 6-ray reductions</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Additional structural results for the confluent hypergeometric parametrix (Chapter 4):</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `chJump_involution`, `chPsi₁_involution`, `chPsi_neg`: the involution symmetry</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  `Ψ(-ζ; α, β) = σ₁ Ψ(ζ; α, -β) σ₃` (Remark 4.2(i)).</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `chJump_zero_alpha`: for `α = 0`, the imaginary-axis jumps `J₂` and `J₆` collapse to `1`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `chHatPsi`, `chHatPsi_hasJump`: the 6-ray reduction removing the jumps on `±i ℝ₊`</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  (Remark 4.4(i)).</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `chSixPsi`, `chSixPsi_hasJump`: the 6-ray reduction removing the jumps on `ℝ_±`</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  (Remark 4.4(ii)).</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">variable</span> {α β ζ : ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-! ### Pauli matrices and involution indices -/</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-- The Pauli matrix `σ₁`. -/</span></span>
+<span class="ln" id="L32"><a id="chSigma1"></a><a class="no" href="#L32">32</a><span class="lk">def</span> chSigma1 : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; 1, 0]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- The Pauli matrix `σ₃`. -/</span></span>
+<span class="ln" id="L35"><a id="chSigma3"></a><a class="no" href="#L35">35</a><span class="lk">def</span> chSigma3 : Matrix (Fin 2) (Fin 2) ℂ := !![1, 0; 0, -1]</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- Ray permutation `k ↦ k + 4 (mod 8)` induced by `ζ ↦ -ζ`. -/</span></span>
+<span class="ln" id="L38"><a id="chNegIdx"></a><a class="no" href="#L38">38</a><span class="lk">def</span> chNegIdx : Fin 8 → Fin 8 := ![4, 5, 6, 7, 0, 1, 2, 3]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a id="chSigma1_sq"></a><a class="no" href="#L40">40</a><span class="lk">theorem</span> chSigma1_sq : chSigma1 * chSigma1 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [chSigma1]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="chSigma3_sq"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> chSigma3_sq : chSigma3 * chSigma3 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [chSigma3]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a id="chNegIdx_involutive"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> chNegIdx_involutive : Function.Involutive chNegIdx := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  intro k; fin_cases k &lt;;&gt; rfl</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a id="chNegIdx_surjective"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> chNegIdx_surjective : Function.Surjective chNegIdx :=</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  chNegIdx_involutive.surjective</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a id="CHParam.neg_beta"></a><a class="no" href="#L52">52</a><span class="lk">theorem</span> CHParam.neg_beta (h : CHParam α β) : CHParam α (-β) <span class="lk">where</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  re_pos := h.re_pos</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  add_ne n := <span class="lk">by</span> <span class="lk">simpa</span> [sub_eq_add_neg] using h.sub_ne n</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  sub_ne n := <span class="lk">by</span> <span class="lk">simpa</span> [sub_neg_eq_add] using h.add_ne n</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a><span class="lc">/-! ### Involution symmetry `ζ ↦ -ζ` (Remark 4.2(i)) -/</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- Conjugating the jumps at `(α, -β)` by `σ₃` shifts the ray index by `4 (mod 8)`. -/</span></span>
+<span class="ln" id="L60"><a id="chJump_involution"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> chJump_involution (α β : ℂ) (k : Fin 8) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    chSigma3 * chJump α (-β) (chNegIdx k) * chSigma3 = chJump α β k := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  fin_cases k &lt;;&gt;</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    (ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>      <span class="lk">simp</span> [chSigma3, chJump, chNegIdx, chL, Matrix.mul_apply, Fin.sum_univ_two])</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- `σ₁ Ψ₁(α, -β) σ₁ = -Ψ₁(α, β)`. -/</span></span>
+<span class="ln" id="L67"><a id="chPsi₁_involution"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> chPsi₁_involution (α β : ℂ) :</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    chSigma1 * chPsi₁ α (-β) * chSigma1 = -chPsi₁ α β := <span class="lk">by</span></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> h1 : chC₁₂ α (-β) = chC₂₁ α β := <span class="lk">by</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    <span class="lk">simp</span> [chC₁₂, chC₂₁, sub_eq_add_neg]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">have</span> h2 : chC₂₁ α (-β) = chC₁₂ α β := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    <span class="lk">simp</span> [chC₁₂, chC₂₁, sub_eq_add_neg]</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  ext i j</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">simp</span> [chSigma1, chPsi₁, h1, h2, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a id="chAngle_neg_dir"></a><a class="no" href="#L77">77</a><span class="lk">private</span> <span class="lk">theorem</span> chAngle_neg_dir (k : Fin 8) :</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    (Ray.ofAngle (chAngle (chNegIdx k))).dir = -(Ray.ofAngle (chAngle k)).dir := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">have</span> hpi : exp ((π : ℂ) * I) = -1 := exp_pi_mul_I</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">have</span> hpi' : exp (-(π : ℂ) * I) = -1 := <span class="lk">by</span> <span class="lk">rw</span> [neg_mul, exp_neg, exp_pi_mul_I, inv_neg, inv_one]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">have</span> step : ∀ a b : ℝ, a = b + π ∨ a = b - π →</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>      exp ((a : ℂ) * I) = -exp ((b : ℂ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    rintro a b (rfl | rfl)</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    · push_cast; <span class="lk">rw</span> [add_mul, exp_add, hpi, mul_neg_one]</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    · push_cast; <span class="lk">rw</span> [sub_eq_add_neg, add_mul, exp_add, hpi', mul_neg_one]</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  fin_cases k</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  · <span class="lk">exact</span> step _ _ (Or.inl (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]; ring))</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  · <span class="lk">exact</span> step _ _ (Or.inl (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]; ring))</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  · <span class="lk">exact</span> step _ _ (Or.inl (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]; ring))</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  · <span class="lk">exact</span> step _ _ (Or.inl (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]))</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  · <span class="lk">exact</span> step _ _ (Or.inr (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]; ring))</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  · <span class="lk">exact</span> step _ _ (Or.inr (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]; ring))</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  · <span class="lk">exact</span> step _ _ (Or.inr (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]; ring))</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  · <span class="lk">exact</span> step _ _ (Or.inr (<span class="lk">by</span> <span class="lk">simp</span> [chNegIdx, chAngle]))</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a id="arg_neg_sector"></a><a class="no" href="#L96">96</a><span class="lk">private</span> <span class="lk">theorem</span> arg_neg_sector {ζ : ℂ} (h0 : ζ ≠ 0) (k : Fin 8)</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    (hk : arg ζ ∈ Ioo (sectorLo chAngle k) (chAngle k)) :</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    arg (-ζ) ∈ Ioo (sectorLo chAngle (chNegIdx k)) (chAngle (chNegIdx k)) := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> him_neg : arg ζ &lt; 0 → ζ.im &lt; 0 := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    <span class="lk">rw</span> [← norm_mul_sin_arg ζ]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    <span class="lk">exact</span> mul_neg_of_pos_of_neg (norm_pos_iff.2 h0)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>      (Real.sin_neg_of_neg_of_neg_pi_lt h (neg_pi_lt_arg ζ))</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">have</span> him_pos : 0 &lt; arg ζ → arg ζ &lt; π → 0 &lt; ζ.im := <span class="lk">fun</span> h1 h2 ↦ <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    <span class="lk">rw</span> [← norm_mul_sin_arg ζ]</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    <span class="lk">exact</span> mul_pos (norm_pos_iff.2 h0) (Real.sin_pos_of_pos_of_lt_pi h1 h2)</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  fin_cases k</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  · <span class="lk">have</span> h1 : -π &lt; arg ζ := hk.1</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    <span class="lk">have</span> h2 : arg ζ &lt; -(3 * π / 4) := hk.2</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    <span class="lk">rw</span> [arg_neg_eq_arg_add_pi_of_im_neg (him_neg (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change 0 &lt; arg ζ + π; linarith, <span class="lk">by</span> change arg ζ + π &lt; π / 4; linarith⟩</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  · <span class="lk">have</span> h1 : -(3 * π / 4) &lt; arg ζ := hk.1</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    <span class="lk">have</span> h2 : arg ζ &lt; -(π / 2) := hk.2</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">rw</span> [arg_neg_eq_arg_add_pi_of_im_neg (him_neg (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change π / 4 &lt; arg ζ + π; linarith, <span class="lk">by</span> change arg ζ + π &lt; π / 2; linarith⟩</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  · <span class="lk">have</span> h1 : -(π / 2) &lt; arg ζ := hk.1</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">have</span> h2 : arg ζ &lt; -(π / 4) := hk.2</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    <span class="lk">rw</span> [arg_neg_eq_arg_add_pi_of_im_neg (him_neg (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change π / 2 &lt; arg ζ + π; linarith, <span class="lk">by</span> change arg ζ + π &lt; 3 * π / 4; linarith⟩</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  · <span class="lk">have</span> h1 : -(π / 4) &lt; arg ζ := hk.1</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>    <span class="lk">have</span> h2 : arg ζ &lt; 0 := hk.2</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">rw</span> [arg_neg_eq_arg_add_pi_of_im_neg (him_neg h2)]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change 3 * π / 4 &lt; arg ζ + π; linarith, <span class="lk">by</span> change arg ζ + π &lt; π; linarith⟩</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  · <span class="lk">have</span> h1 : 0 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">have</span> h2 : arg ζ &lt; π / 4 := hk.2</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">rw</span> [arg_neg_eq_arg_sub_pi_of_im_pos (him_pos h1 (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change -π &lt; arg ζ - π; linarith, <span class="lk">by</span> change arg ζ - π &lt; -(3 * π / 4); linarith⟩</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  · <span class="lk">have</span> h1 : π / 4 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> h2 : arg ζ &lt; π / 2 := hk.2</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">rw</span> [arg_neg_eq_arg_sub_pi_of_im_pos (him_pos (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change -(3 * π / 4) &lt; arg ζ - π; linarith,</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      <span class="lk">by</span> change arg ζ - π &lt; -(π / 2); linarith⟩</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  · <span class="lk">have</span> h1 : π / 2 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">have</span> h2 : arg ζ &lt; 3 * π / 4 := hk.2</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">rw</span> [arg_neg_eq_arg_sub_pi_of_im_pos (him_pos (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith))]</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change -(π / 2) &lt; arg ζ - π; linarith,</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      <span class="lk">by</span> change arg ζ - π &lt; -(π / 4); linarith⟩</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  · <span class="lk">have</span> h1 : 3 * π / 4 &lt; arg ζ := hk.1</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">have</span> h2 : arg ζ &lt; π := hk.2</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">rw</span> [arg_neg_eq_arg_sub_pi_of_im_pos (him_pos (<span class="lk">by</span> linarith) h2)]</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    <span class="lk">exact</span> ⟨<span class="lk">by</span> change -(π / 4) &lt; arg ζ - π; linarith, <span class="lk">by</span> change arg ζ - π &lt; 0; linarith⟩</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a></span>
+<span class="ln" id="L143"><a id="neg_mem_chContour_compl"></a><a class="no" href="#L143">143</a><span class="lk">private</span> <span class="lk">theorem</span> neg_mem_chContour_compl {β' : ℂ} {ζ : ℂ} (hζ : ζ ∈ (chRHP α β).contourᶜ) :</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    -ζ ∈ (chRHP α β').contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> hA := chAngle_isSectorAngles</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := hA.exists_sector (<span class="lk">fun</span> _ ↦ rfl) hζ</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> harg := arg_neg_sector h0 k hk</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">refine</span> (hA.mem_contour_compl (<span class="lk">fun</span> _ ↦ rfl)).2 ⟨neg_ne_zero.2 h0, <span class="lk">fun</span> j hjeq ↦ ?_⟩</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">rw</span> [hjeq] at harg</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  rcases lt_or_ge j (chNegIdx k) <span class="lk">with</span> hlt | hge</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>  · <span class="lk">have</span> hle : chAngle j ≤ sectorLo chAngle (chNegIdx k) := <span class="lk">by</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      cases hnk : chNegIdx k using Fin.cases <span class="lk">with</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      | zero =&gt; <span class="lk">exact</span> absurd (hnk ▸ hlt) (Fin.not_lt_zero j)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      | succ l =&gt;</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>        <span class="lk">rw</span> [sectorLo_succ]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>        <span class="lk">exact</span> hA.strictMono.monotone (Fin.le_castSucc_iff.2 (hnk ▸ hlt))</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>    linarith [harg.1]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  · <span class="lk">have</span> hle : chAngle (chNegIdx k) ≤ chAngle j := hA.strictMono.monotone hge</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    linarith [harg.2]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a></span>
+<span class="ln" id="L161"><a id="chRight_involution"></a><a class="no" href="#L161">161</a><span class="lk">private</span> <span class="lk">theorem</span> chRight_involution {ζ : ℂ} (hζ : ζ ∈ (chRHP α β).contourᶜ) :</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    chSigma1 * chRight α (-β) (-ζ) * chSigma3 = chRight α β ζ := <span class="lk">by</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> hA := chAngle_isSectorAngles</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := hA.exists_sector (<span class="lk">fun</span> _ ↦ rfl) hζ</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> hsec : chSector ζ = k := chSector_eq k hk</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">have</span> hneg_sec : chSector (-ζ) = chNegIdx k := chSector_eq _ (arg_neg_sector h0 k hk)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">have</span> hneg0 : -ζ ≠ 0 := neg_ne_zero.2 h0</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> him_neg : arg ζ &lt; 0 → ζ.im &lt; 0 := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">rw</span> [← norm_mul_sin_arg ζ]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">exact</span> mul_neg_of_pos_of_neg (norm_pos_iff.2 h0)</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      (Real.sin_neg_of_neg_of_neg_pi_lt h (neg_pi_lt_arg ζ))</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> him_pos : 0 &lt; arg ζ → arg ζ &lt; π → 0 &lt; ζ.im := <span class="lk">fun</span> h1 h2 ↦ <span class="lk">by</span></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">rw</span> [← norm_mul_sin_arg ζ]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    <span class="lk">exact</span> mul_pos (norm_pos_iff.2 h0) (Real.sin_pos_of_pos_of_lt_pi h1 h2)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">have</span> hlog_neg : ζ.im &lt; 0 →</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      (-ζ) ^ β = ζ ^ β * exp (π * I * β) ∧ (-ζ) ^ (-β) = ζ ^ (-β) * exp (-(π * I * β)) := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">have</span> hl : log (-ζ) = log ζ + π * I := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      <span class="lk">rw</span> [log, log, norm_neg, arg_neg_eq_arg_add_pi_of_im_neg h]; push_cast; ring</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    constructor</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    · <span class="lk">rw</span> [cpow_def_of_ne_zero hneg0, cpow_def_of_ne_zero h0, hl, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    · <span class="lk">rw</span> [cpow_def_of_ne_zero hneg0, cpow_def_of_ne_zero h0, hl, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">have</span> hlog_pos : 0 &lt; ζ.im →</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      (-ζ) ^ β = ζ ^ β * exp (-(π * I * β)) ∧ (-ζ) ^ (-β) = ζ ^ (-β) * exp (π * I * β) := <span class="lk">fun</span> h ↦ <span class="lk">by</span></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">have</span> hl : log (-ζ) = log ζ - π * I := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      <span class="lk">rw</span> [log, log, norm_neg, arg_neg_eq_arg_sub_pi_of_im_pos h]; push_cast; ring</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    constructor</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    · <span class="lk">rw</span> [cpow_def_of_ne_zero hneg0, cpow_def_of_ne_zero h0, hl, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    · <span class="lk">rw</span> [cpow_def_of_ne_zero hneg0, cpow_def_of_ne_zero h0, hl, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> hstep_low : ∀ (a c : ℂ) (_ : ζ.im &lt; 0), a = c + 2 * β →</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      chSigma1 * (endpointRight (-β) (-ζ) * endpointExp (- -ζ) * chE c) * chSigma3 =</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>        endpointRight β ζ * endpointExp (-ζ) * (chR * chE a) := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    intro a c him ha</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">obtain</span> ⟨p1, p2⟩ := hlog_neg him</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">rw</span> [neg_neg, endpointRight, endpointRight, endpointExp, endpointExp_neg_eq]</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      <span class="lk">simp</span> [chSigma1, chSigma3, chR, chE, p1, p2, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    · <span class="lk">rw</span> [mul_assoc (ζ ^ (-β)), mul_assoc (ζ ^ (-β)), ← exp_add, ← exp_add,</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>        mul_assoc (ζ ^ (-β)), ← exp_add]</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      congr 2; <span class="lk">rw</span> [ha]; ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    · <span class="lk">rw</span> [mul_assoc (ζ ^ β), mul_assoc (ζ ^ β), ← exp_add, ← exp_add,</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>        mul_assoc (ζ ^ β), ← exp_add]</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      congr 2; <span class="lk">rw</span> [ha]; ring</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">have</span> hstep_high : ∀ (a c : ℂ) (_ : 0 &lt; ζ.im), a = c + 2 * β →</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>      chSigma1 * (endpointRight (-β) (-ζ) * endpointExp (- -ζ) * (chR * chE c)) * chSigma3 =</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>        endpointRight β ζ * endpointExp (-ζ) * chE a := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    intro a c him ha</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">obtain</span> ⟨p1, p2⟩ := hlog_pos him</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">rw</span> [neg_neg, endpointRight, endpointRight, endpointExp, endpointExp_neg_eq]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      <span class="lk">simp</span> [chSigma1, chSigma3, chR, chE, p1, p2, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    · <span class="lk">rw</span> [mul_assoc (ζ ^ (-β)), mul_assoc (ζ ^ (-β)), ← exp_add, ← exp_add,</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>        mul_assoc (ζ ^ (-β)), ← exp_add]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      congr 2; <span class="lk">rw</span> [ha]; ring</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    · <span class="lk">rw</span> [mul_assoc (ζ ^ β), mul_assoc (ζ ^ β), ← exp_add, ← exp_add,</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>        mul_assoc (ζ ^ β), ← exp_add]</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      congr 2; <span class="lk">rw</span> [ha]; ring</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">rw</span> [chRight, chRight, hsec, hneg_sec]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  fin_cases k</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  · <span class="lk">have</span> h2 : arg ζ &lt; -(3 * π / 4) := hk.2</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    <span class="lk">exact</span> hstep_low (α + β) (α + -β) (him_neg (<span class="lk">by</span> linarith)) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  · <span class="lk">have</span> h2 : arg ζ &lt; -(π / 2) := hk.2</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    <span class="lk">exact</span> hstep_low (α + β) (α + -β) (him_neg (<span class="lk">by</span> linarith)) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  · <span class="lk">have</span> h2 : arg ζ &lt; -(π / 4) := hk.2</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    <span class="lk">exact</span> hstep_low (β - α) (-β - α) (him_neg (<span class="lk">by</span> linarith)) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  · <span class="lk">have</span> h2 : arg ζ &lt; 0 := hk.2</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">exact</span> hstep_low (β - α) (-β - α) (him_neg h2) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  · <span class="lk">have</span> h1 : 0 &lt; arg ζ := hk.1; <span class="lk">have</span> h2 : arg ζ &lt; π / 4 := hk.2</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    <span class="lk">exact</span> hstep_high (α + β) (α + -β) (him_pos h1 (<span class="lk">by</span> linarith)) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  · <span class="lk">have</span> h1 : π / 4 &lt; arg ζ := hk.1; <span class="lk">have</span> h2 : arg ζ &lt; π / 2 := hk.2</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">exact</span> hstep_high (α + β) (α + -β) (him_pos (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  · <span class="lk">have</span> h1 : π / 2 &lt; arg ζ := hk.1; <span class="lk">have</span> h2 : arg ζ &lt; 3 * π / 4 := hk.2</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    <span class="lk">exact</span> hstep_high (β - α) (-β - α) (him_pos (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  · <span class="lk">have</span> h1 : 3 * π / 4 &lt; arg ζ := hk.1; <span class="lk">have</span> h2 : arg ζ &lt; π := hk.2</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    <span class="lk">exact</span> hstep_high (β - α) (-β - α) (him_pos (<span class="lk">by</span> linarith) h2) (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a></span>
+<span class="ln" id="L237"><a id="chOrigin_involution"></a><a class="no" href="#L237">237</a><span class="lk">private</span> <span class="lk">theorem</span> chOrigin_involution (h : CHParam α β) :</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    CHOrigin α β <span class="lk">fun</span> ζ ↦ chSigma1 * chPsi α (-β) (-ζ) * chSigma3 := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">obtain</span> ⟨ho1, ho2⟩ := chPsi_origin h.neg_beta</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> hneg0 : Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (𝓝 0) (𝓝 0) := <span class="lk">by</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">simpa</span> using (continuous_neg (G := ℂ)).tendsto (0 : ℂ)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> htn : Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (𝓝[(chJumpData α β).contourᶜ] 0)</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      (𝓝[(chJumpData α (-β)).contourᶜ] 0) :=</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    tendsto_nhdsWithin_iff.2 ⟨hneg0.mono_left nhdsWithin_le_nhds,</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      eventually_nhdsWithin_of_forall <span class="lk">fun</span> z hz ↦ neg_mem_chContour_compl hz⟩</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> hto : Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (𝓝[(chJumpData α β).contourᶜ ∩ chOuter] 0)</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      (𝓝[(chJumpData α (-β)).contourᶜ ∩ chOuter] 0) :=</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    tendsto_nhdsWithin_iff.2 ⟨hneg0.mono_left nhdsWithin_le_nhds,</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      eventually_nhdsWithin_of_forall <span class="lk">fun</span> z hz ↦</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>        ⟨neg_mem_chContour_compl hz.1, <span class="lk">by</span> <span class="lk">simpa</span> [chOuter] using hz.2⟩⟩</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">refine</span> ⟨?_, <span class="lk">fun</span> i ↦ ?_⟩</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  · <span class="lk">have</span> h1 := isBigO_const_mul_right (L := chSigma1) (R := chSigma3) (ho1.comp_tendsto htn)</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">simpa</span> [Function.comp_def, norm_neg] using h1</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  · <span class="lk">have</span> hcol : ∀ z, (chSigma1 * chPsi α (-β) (-z) * chSigma3) i 0 =</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>        chPsi α (-β) (-z) (1 - i) 0 := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>      fin_cases i &lt;;&gt;</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>        <span class="lk">simp</span> [chSigma1, chSigma3, Matrix.mul_apply, Fin.sum_univ_two, -Matrix.cons_mul]</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    <span class="lk">have</span> h2 := (ho2 (1 - i)).comp_tendsto hto</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">simpa</span> [Function.comp_def, norm_neg, hcol] using h2</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a><span class="lc">/-- **Involution symmetry** (Remark 4.2(i)):</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a><span class="lc">`Ψ(-ζ; α, β) = σ₁ Ψ(ζ; α, -β) σ₃` off the eight-ray contour. -/</span></span>
+<span class="ln" id="L263"><a id="chPsi_neg"></a><a class="no" href="#L263">263</a><span class="lk">theorem</span> chPsi_neg (h : CHParam α β) {ζ : ℂ} (hζ : ζ ∈ (chRHP α β).contourᶜ) :</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    chPsi α β (-ζ) = chSigma1 * chPsi α (-β) ζ * chSigma3 := <span class="lk">by</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">have</span> hsol : (chRHP α β).IsSolution <span class="lk">fun</span> z ↦ chSigma1 * chPsi α (-β) (-z) * chSigma3 := <span class="lk">by</span></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    <span class="lk">have</span> hneg := chPsi_isSolution h.neg_beta</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>    <span class="lk">refine</span> ⟨?_, ?_, chOrigin_involution h, ?_⟩</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    · <span class="lk">exact</span> ((hneg.differentiableOn.comp differentiable_neg.differentiableOn</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>        <span class="lk">fun</span> z hz ↦ neg_mem_chContour_compl hz).const_mul chSigma1).mul_const chSigma3</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    · <span class="lk">have</span> hj : (chJumpData α β).HasJump <span class="lk">fun</span> z ↦ chSigma1 * chPsi α (-β) (-z) * chSigma3 := <span class="lk">by</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>        <span class="lk">have</span> h1 := hneg.hasJump.comp_affine (D' := chJumpData α β) (c := -1) (d := 0)</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>          (<span class="lk">by</span> norm_num) chNegIdx chNegIdx_surjective</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>          (<span class="lk">fun</span> k ↦ <span class="lk">by</span> <span class="lk">simp</span> [chRHP, chJumpData, Ray.ofAngle])</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>          (<span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>            change (Ray.ofAngle (chAngle (chNegIdx k))).dir = (-1 / ‖(-1 : ℂ)‖) *</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>              (Ray.ofAngle (chAngle k)).dir</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>            <span class="lk">simpa</span> using chAngle_neg_dir k)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>          chSigma1 chSigma3 chSigma3 chSigma3_sq</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>          (<span class="lk">fun</span> k z ↦ (chJump_involution α β k).symm)</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>        <span class="lk">simpa</span> using h1</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      <span class="lk">exact</span> hj</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    · <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> z : ℂ ↦ -z) (chRHP α β).atInfinity (chRHP α (-β)).atInfinity :=</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>        Filter.tendsto_neg_cobounded.inf</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>          (tendsto_principal_principal.2 <span class="lk">fun</span> z hz ↦ neg_mem_chContour_compl hz)</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      <span class="lk">have</span> h1 := isBigO_const_mul_right (L := chSigma1) (R := chSigma1)</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>        (hneg.isBigO.comp_tendsto ht)</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>      <span class="lk">refine</span> h1.congr' ?_ (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span> [chRHP])</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>      filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>      <span class="lk">have</span> hR : (chRight α β z)⁻¹ = chSigma3 * (chRight α (-β) (-z))⁻¹ * chSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>        <span class="lk">rw</span> [← chRight_involution hz, Matrix.mul_inv_rev, Matrix.mul_inv_rev,</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>          Matrix.inv_eq_right_inv chSigma1_sq, Matrix.inv_eq_right_inv chSigma3_sq,</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>          Matrix.mul_assoc]</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>      change chSigma1 * ((1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ * chPsi α (-β) (-z) *</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>          (chRight α (-β) (-z))⁻¹ - 1) * chSigma1 =</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>        (1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ * (chSigma1 * chPsi α (-β) (-z) * chSigma3) *</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>          (chRight α β z)⁻¹ - 1</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      <span class="lk">rw</span> [inv_one, Matrix.one_mul, Matrix.one_mul, hR, Matrix.mul_sub, Matrix.sub_mul,</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>        Matrix.mul_one, chSigma1_sq]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>      <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>      <span class="lk">rw</span> [← Matrix.mul_assoc chSigma3 chSigma3, chSigma3_sq, Matrix.one_mul]</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> heq := (ch_existsUnique h).2 _ hsol (-ζ) (neg_mem_chContour_compl (β' := β) hζ)</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">rw</span> [neg_neg] at heq</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">exact</span> heq.symm</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a></span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a><span class="lc">/-! ### Special cases and 6-ray reductions (Remarks 4.4 and 4.7) -/</span></span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a></span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a><span class="lc">/-- When `α = 0` (pure jump, Remark 4.4(i) / Remark 4.7), the jumps on `Σ₆` (`k = 1`) and</span></span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a><span class="lc">`Σ₂` (`k = 5`) collapse to the identity matrix, reducing the 8-ray contour to 6 rays. -/</span></span>
+<span class="ln" id="L309"><a id="chJump_zero_alpha"></a><a class="no" href="#L309">309</a><span class="lk">theorem</span> chJump_zero_alpha (β : ℂ) : chJump 0 β 1 = 1 ∧ chJump 0 β 5 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  constructor &lt;;&gt;</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    (ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [chJump])</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a></span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a><span class="lc">/-- When `α = β = 0` (Remark 4.7), the leading asymptotic matrix `Ψ₁(0, 0)` vanishes. -/</span></span>
+<span class="ln" id="L314"><a id="chPsi₁_zero_zero"></a><a class="no" href="#L314">314</a><span class="lk">theorem</span> chPsi₁_zero_zero : chPsi₁ 0 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  ext i j</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [chPsi₁, chC₁₂, chC₂₁, Gamma_zero]</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a></span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a><span class="lc">/-- For `β = 0` (pure root, Remark 4.7), `c₁₂(α, 0) = c₂₁(α, 0) = -α` whenever</span></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a><span class="lc">`1 + α ∉ {0, -1, …}`. -/</span></span>
+<span class="ln" id="L320"><a id="chC_zero_beta"></a><a class="no" href="#L320">320</a><span class="lk">theorem</span> chC_zero_beta (h : ∀ n : ℕ, 1 + α ≠ -n) :</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    chC₁₂ α 0 = -α ∧ chC₂₁ α 0 = -α := <span class="lk">by</span></span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  <span class="lk">have</span> hG : Gamma (1 + α) ≠ 0 := Gamma_ne_zero h</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  <span class="lk">have</span> h1 : Gamma (1 + α) * (Gamma α)⁻¹ = α := <span class="lk">by</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">rw</span> [inv_Gamma_eq α, <span class="lk">show</span> α + 1 = 1 + α <span class="lk">by</span> ring]</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    field_simp [hG]</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>  <span class="lk">simp</span> [chC₁₂, chC₂₁, h1]</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a></span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a><span class="lc">/-- Right-multiplication factor for Remark 4.4(i), removing the jumps on `±i ℝ₊`. -/</span></span>
+<span class="ln" id="L329"><a id="chHatRight"></a><a class="no" href="#L329">329</a><span class="lk">noncomputable</span> <span class="lk">def</span> chHatRight (α : ℂ) : Fin 8 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  ![chE (-α), chE (-α), chE α, chE α, chE (-α), chE (-α), chE α, chE α]</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a><span class="lc">/-- The 6-ray modified solution `Ψ̂` of Remark 4.4(i) (no jumps on `Σ₂, Σ₆`). -/</span></span>
+<span class="ln" id="L333"><a id="chHatPsi"></a><a class="no" href="#L333">333</a><span class="lk">noncomputable</span> <span class="lk">def</span> chHatPsi (α β ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  chPsi α β ζ * chHatRight α (chSector ζ)</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a><span class="lc">/-- The jump matrices of `Ψ̂` (Remark 4.4(i)): `J₂ = J₆ = 1`. -/</span></span>
+<span class="ln" id="L337"><a id="chHatJump"></a><a class="no" href="#L337">337</a><span class="lk">noncomputable</span> <span class="lk">def</span> chHatJump (α β : ℂ) : Fin 8 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  ![chL (-exp (-(π * I * (α + β)))), 1, chL (exp (π * I * (α + β))),</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    !![0, exp (-(π * I * β)); -exp (π * I * β), 0],</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>    chL (exp (-(π * I * (α - β)))), 1, chL (-exp (π * I * (α - β))),</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    !![0, -exp (π * I * β); exp (-(π * I * β)), 0]]</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a></span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a><span class="lc">/-- The jump data of `Ψ̂` (Remark 4.4(i)). -/</span></span>
+<span class="ln" id="L344"><a id="chHatJumpData"></a><a class="no" href="#L344">344</a><span class="lk">noncomputable</span> <span class="lk">def</span> chHatJumpData (α β : ℂ) : JumpData (Fin 2) (Fin 8) <span class="lk">where</span></span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  ray k := Ray.ofAngle (chAngle k)</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  jump k _ := chHatJump α β k</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a></span>
+<span class="ln" id="L348"><a id="chHatJump_imag_eq_one"></a><a class="no" href="#L348">348</a><span class="lk">theorem</span> chHatJump_imag_eq_one (α β : ℂ) : chHatJump α β 1 = 1 ∧ chHatJump α β 5 = 1 :=</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  ⟨rfl, rfl⟩</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a></span>
+<span class="ln" id="L351"><a id="chHatPsi_zero_alpha"></a><a class="no" href="#L351">351</a><span class="lk">theorem</span> chHatPsi_zero_alpha (β ζ : ℂ) : chHatPsi 0 β ζ = chPsi 0 β ζ := <span class="lk">by</span></span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> h1 : chE (0 : ℂ) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [chE]</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">have</span> h2 : ∀ k, chHatRight 0 k = 1 := <span class="lk">fun</span> k ↦ <span class="lk">by</span> fin_cases k &lt;;&gt; <span class="lk">simp</span> [chHatRight, h1]</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  <span class="lk">simp</span> [chHatPsi, h2]</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a><span class="lc">/-- Sectorwise boundary-value helper for right multiplication by a piecewise-constant matrix. -/</span></span>
+<span class="ln" id="L358"><a id="hasJump_mul_sectorConst"></a><a class="no" href="#L358">358</a><span class="lk">private</span> <span class="lk">theorem</span> hasJump_mul_sectorConst {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    {D D' : JumpData (Fin 2) (Fin 8)} (h : D.HasJump Ψ)</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    (hr : ∀ k, D.ray k = Ray.ofAngle (chAngle k))</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    (hr' : ∀ k, D'.ray k = Ray.ofAngle (chAngle k))</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    (H Hinv : Fin 8 → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>    (hHH : ∀ k, H k * Hinv k = 1)</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    (hJ : ∀ (j : Fin 7) z, D'.jump j.castSucc z =</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>      Hinv j.castSucc * D.jump j.castSucc z * H j.succ)</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    (hJlast : ∀ z, D'.jump (Fin.last 7) z =</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>      Hinv (Fin.last 7) * D.jump (Fin.last 7) z * H 0) :</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    D'.HasJump <span class="lk">fun</span> z ↦ Ψ z * H (chSector z) := <span class="lk">by</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">have</span> hA := chAngle_isSectorAngles</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">have</span> hray : D'.ray = D.ray := funext <span class="lk">fun</span> k ↦ (hr' k).trans (hr k).symm</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">refine</span> h.mul_right_holo hray <span class="lk">fun</span> k z hz _ ↦ ?_</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">rw</span> [hr] at hz ⊢</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  induction k using Fin.lastCases <span class="lk">with</span></span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  | last =&gt;</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">have</span> h1 := hA.sectorLo_lt (Fin.last 7)</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">rw</span> [hA.last] at hz h1 ⊢</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">refine</span> ⟨H (Fin.last 7), Hinv (Fin.last 7), H 0, hHH _, ?_, ?_, hJlast z⟩</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    · <span class="lk">refine</span> tendsto_const_nhds.congr' ?_</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>      filter_upwards [Ray.eventually_right_pi (sub_pos.2 h1) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>      <span class="lk">rw</span> [chSector_eq (Fin.last 7) (<span class="lk">by</span> <span class="lk">rw</span> [hA.last]; <span class="lk">simpa</span> using hw.2)]</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    · <span class="lk">refine</span> tendsto_const_nhds.congr' ?_</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      filter_upwards [Ray.eventually_left_pi (sub_pos.2 hA.neg_pi_lt) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>      <span class="lk">rw</span> [chSector_eq 0 (<span class="lk">by</span> <span class="lk">simpa</span> using hw.2)]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>  | cast j =&gt;</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    <span class="lk">have</span> hθ : chAngle j.castSucc ∈ Ioo (-π) π := ⟨(hA.mem _).1, hA.lt_pi j⟩</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>    <span class="lk">refine</span> ⟨H j.castSucc, Hinv j.castSucc, H j.succ, hHH _, ?_, ?_, hJ j z⟩</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    · <span class="lk">refine</span> tendsto_const_nhds.congr' ?_</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>      filter_upwards [Ray.eventually_right_ofAngle hθ</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>        (sub_pos.2 (hA.sectorLo_lt j.castSucc)) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>      <span class="lk">rw</span> [chSector_eq j.castSucc (<span class="lk">by</span> <span class="lk">simpa</span> using hw.2)]</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    · <span class="lk">refine</span> tendsto_const_nhds.congr' ?_</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>      filter_upwards [Ray.eventually_left_ofAngle hθ</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>        (sub_pos.2 (hA.strictMono j.castSucc_lt_succ)) hz] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>      <span class="lk">rw</span> [chSector_eq j.succ (<span class="lk">by</span> <span class="lk">simpa</span> using hw.2)]</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a></span>
+<span class="ln" id="L396"><a id="chE_mul_neg"></a><a class="no" href="#L396">396</a><span class="lk">private</span> <span class="lk">theorem</span> chE_mul_neg (a : ℂ) : chE a * chE (-a) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  ext i j</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    <span class="lk">simp</span> [chE, Matrix.mul_apply, Fin.sum_univ_two, ← exp_add]</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  · <span class="lk">rw</span> [<span class="lk">show</span> π * I * a / 2 + -(π * I * a) / 2 = 0 <span class="lk">by</span> ring, exp_zero]</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>  · <span class="lk">rw</span> [<span class="lk">show</span> -(π * I * a / 2) + -(-(π * I * a) / 2) = 0 <span class="lk">by</span> ring, exp_zero]</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a></span>
+<span class="ln" id="L403"><a id="exp_eq_one_of_zero"></a><a class="no" href="#L403">403</a><span class="lk">private</span> <span class="lk">theorem</span> exp_eq_one_of_zero {z : ℂ} (h : z = 0) : 1 = exp z := <span class="lk">by</span> <span class="lk">rw</span> [h, exp_zero]</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a></span>
+<span class="ln" id="L405"><a id="exp_eq_exp_of_eq"></a><a class="no" href="#L405">405</a><span class="lk">private</span> <span class="lk">theorem</span> exp_eq_exp_of_eq {a b : ℂ} (h : a = b) : exp a = exp b := congrArg exp h</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a><span class="lc">/-- **6-ray reduction without imaginary-axis jumps** (Remark 4.4(i)):</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a><span class="lc">`Ψ̂` satisfies `chHatJumpData α β`, whose jumps on `Σ₂` (`k = 5`) and `Σ₆` (`k = 1`) are `1`. -/</span></span>
+<span class="ln" id="L409"><a id="chHatPsi_hasJump"></a><a class="no" href="#L409">409</a><span class="lk">theorem</span> chHatPsi_hasJump (h : CHParam α β) : (chHatJumpData α β).HasJump (chHatPsi α β) := <span class="lk">by</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">refine</span> hasJump_mul_sectorConst (chPsi_hasJump h) (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    (chHatRight α) (chHatRight (-α)) (<span class="lk">fun</span> k ↦ ?_) (<span class="lk">fun</span> j _ ↦ ?_) (<span class="lk">fun</span> _ ↦ ?_)</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  · fin_cases k &lt;;&gt; <span class="lk">simp</span> [chHatRight, chE_mul_neg]</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>    all_goals <span class="lk">simpa</span> using chE_mul_neg (-α)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  · fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      (ext i l; fin_cases i &lt;;&gt; fin_cases l &lt;;&gt;</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>        <span class="lk">simp</span> [chHatJumpData, chHatJump, chJumpData, chJump, chHatRight, chE, chL,</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>          Matrix.mul_apply, Fin.sum_univ_two, ← exp_add]) &lt;;&gt;</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>      first</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>      | <span class="lk">exact</span> exp_eq_one_of_zero (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>      | <span class="lk">exact</span> exp_eq_exp_of_eq (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  · ext i l; fin_cases i &lt;;&gt; fin_cases l &lt;;&gt;</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>      <span class="lk">simp</span> [chHatJumpData, chHatJump, chJumpData, chJump, chHatRight, chE,</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>        Matrix.mul_apply, Fin.sum_univ_two, ← exp_add]</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a></span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a><span class="lc">/-- Combined right-multiplication factor for Remark 4.4(ii), removing the jumps on `ℝ_±`. -/</span></span>
+<span class="ln" id="L426"><a id="chSixRight"></a><a class="no" href="#L426">426</a><span class="lk">noncomputable</span> <span class="lk">def</span> chSixRight (α β : ℂ) : Fin 8 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  ![chE (β - α) * (-chR), chE (β - α) * (-chR), chE (α - β) * (-chR), chE (α - β) * (-chR),</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    chE (-(α + β)), chE (-(α + β)), chE (α + β), chE (α + β)]</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a></span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a><span class="lc">/-- Inverse of `chSixRight α β`. -/</span></span>
+<span class="ln" id="L431"><a id="chSixRightInv"></a><a class="no" href="#L431">431</a><span class="lk">noncomputable</span> <span class="lk">def</span> chSixRightInv (α β : ℂ) : Fin 8 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  ![chR * chE (α - β), chR * chE (α - β), chR * chE (β - α), chR * chE (β - α),</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    chE (α + β), chE (α + β), chE (-(α + β)), chE (-(α + β))]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a></span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a><span class="lc">/-- The 6-ray modified solution `Ψ₆` of Remark 4.4(ii) (no jumps on `Σ₄, Σ₈`). -/</span></span>
+<span class="ln" id="L436"><a id="chSixPsi"></a><a class="no" href="#L436">436</a><span class="lk">noncomputable</span> <span class="lk">def</span> chSixPsi (α β ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  chPsi α β ζ * chSixRight α β (chSector ζ)</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a><span class="lc">/-- The jump matrices of `Ψ₆` (Remark 4.4(ii)): `J₄ = J₈ = 1`. -/</span></span>
+<span class="ln" id="L440"><a id="chSixJump"></a><a class="no" href="#L440">440</a><span class="lk">noncomputable</span> <span class="lk">def</span> chSixJump (α β : ℂ) : Fin 8 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  ![!![1, exp (-(π * I * α)); 0, 1],</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>    !![exp (π * I * β), 0; 0, exp (-(π * I * β))],</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    !![1, -exp (π * I * α); 0, 1],</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    1,</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    chL (exp (-(π * I * α))),</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    !![exp (π * I * β), 0; 0, exp (-(π * I * β))],</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>    chL (-exp (π * I * α)),</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>    1]</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a><span class="lc">/-- The jump data of `Ψ₆` (Remark 4.4(ii)). -/</span></span>
+<span class="ln" id="L451"><a id="chSixJumpData"></a><a class="no" href="#L451">451</a><span class="lk">noncomputable</span> <span class="lk">def</span> chSixJumpData (α β : ℂ) : JumpData (Fin 2) (Fin 8) <span class="lk">where</span></span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  ray k := Ray.ofAngle (chAngle k)</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>  jump k _ := chSixJump α β k</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a></span>
+<span class="ln" id="L455"><a id="chSixJump_real_eq_one"></a><a class="no" href="#L455">455</a><span class="lk">theorem</span> chSixJump_real_eq_one (α β : ℂ) : chSixJump α β 3 = 1 ∧ chSixJump α β 7 = 1 :=</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  ⟨rfl, rfl⟩</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a></span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a><span class="lc">/-- **6-ray reduction without real-axis jumps** (Remark 4.4(ii)):</span></span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a><span class="lc">`Ψ₆` satisfies `chSixJumpData α β`, whose jumps on `Σ₈` (`k = 3`, `ℝ₊`) and `Σ₄` (`k = 7`, `ℝ₋`)</span></span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a><span class="lc">are `1`. -/</span></span>
+<span class="ln" id="L461"><a id="chSixPsi_hasJump"></a><a class="no" href="#L461">461</a><span class="lk">theorem</span> chSixPsi_hasJump (h : CHParam α β) : (chSixJumpData α β).HasJump (chSixPsi α β) := <span class="lk">by</span></span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  <span class="lk">have</span> hRinv : (-chR) * chR = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [chR]</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">refine</span> hasJump_mul_sectorConst (chPsi_hasJump h) (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> _ ↦ rfl)</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    (chSixRight α β) (chSixRightInv α β) (<span class="lk">fun</span> k ↦ ?_) (<span class="lk">fun</span> j _ ↦ ?_) (<span class="lk">fun</span> _ ↦ ?_)</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  · fin_cases k &lt;;&gt;</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      (dsimp [chSixRight, chSixRightInv]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>       first</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>       | (<span class="lk">rw</span> [Matrix.mul_assoc, ← Matrix.mul_assoc (-chR), hRinv, Matrix.one_mul,</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>            <span class="lk">show</span> β - α = -(α - β) <span class="lk">by</span> ring, chE_mul_neg])</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>       | (<span class="lk">rw</span> [Matrix.mul_assoc, ← Matrix.mul_assoc (-chR), hRinv, Matrix.one_mul,</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>            <span class="lk">show</span> α - β = -(β - α) <span class="lk">by</span> ring, chE_mul_neg])</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>       | (<span class="lk">simpa</span> using chE_mul_neg (-(α + β)))</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>       | <span class="lk">exact</span> chE_mul_neg (α + β))</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  · fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>      (ext i l; fin_cases i &lt;;&gt; fin_cases l &lt;;&gt;</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>        <span class="lk">simp</span> [chSixJumpData, chSixJump, chJumpData, chJump, chSixRight, chSixRightInv,</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>          chE, chR, chL, Matrix.mul_apply, Fin.sum_univ_two, ← exp_add]) &lt;;&gt;</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>      first</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>      | <span class="lk">exact</span> exp_eq_one_of_zero (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>      | <span class="lk">exact</span> exp_eq_exp_of_eq (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>  · ext i l; fin_cases i &lt;;&gt; fin_cases l &lt;;&gt;</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>      <span class="lk">simp</span> [chSixJumpData, chSixJump, chJumpData, chJump, chSixRight, chSixRightInv,</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>        chE, chR, Matrix.mul_apply, Fin.sum_univ_two, ← exp_add] &lt;;&gt;</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      <span class="lk">exact</span> exp_eq_one_of_zero (<span class="lk">by</span> ring)</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a></span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/MeijerSeries.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/MeijerSeries.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/MeijerSeries.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.MeijerOrigin</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.MeijerLaplace</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.SmoothSeries</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecificLimits.Normed</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.RemovableSingularity</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">/-!</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc"># The series of the Meijer function `G^{1,0}_{0,q}`</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `expSeries b c`: the series `∑ k, c k * exp ((b + k) ℓ)`, that is `z ^ b * ∑ k, c k * z ^ k`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `meijerG_singleton_eq_series`: if `b j &lt; b i + 1` for all `j`, then</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `G^{1,0}_{0,q} = z ^ b i * ∑ k, (-z) ^ k / ∏ j, Γ (1 + b i - b j + k)`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `meijerG_singleton_sub`: the factor `exp (-2 π i b i)` of one turn around the origin.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `meijerG_unique`: `G^{1,0}_{0,1} = z ^ b * exp (-z)`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Complex Filter Topology Set Metric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lc">/-! ### Series of exponentials -/</span></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lc">/-- Coefficients of an entire function. -/</span></span>
+<span class="ln" id="L29"><a id="IsEntireCoeff"></a><a class="no" href="#L29">29</a><span class="lk">def</span> IsEntireCoeff (c : ℕ → ℂ) : Prop := ∀ R : ℝ, 0 ≤ R → Summable <span class="lk">fun</span> k ↦ ‖c k‖ * R ^ k</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-- The function `z ^ b * ∑ k, c k * z ^ k` of `ℓ = log z`. -/</span></span>
+<span class="ln" id="L32"><a id="expSeries"></a><a class="no" href="#L32">32</a><span class="lk">noncomputable</span> <span class="lk">def</span> expSeries (b : ℝ) (c : ℕ → ℂ) (ℓ : ℂ) : ℂ := ∑' k, c k * exp ((b + k) * ℓ)</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lk">namespace</span> IsEntireCoeff</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lk">variable</span> {c : ℕ → ℂ}</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a id="mul_linear"></a><a class="no" href="#L38">38</a><span class="lk">theorem</span> mul_linear (h : IsEntireCoeff c) (a : ℂ) : IsEntireCoeff <span class="lk">fun</span> k ↦ (a + k) * c k := <span class="lk">by</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  intro R hR</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">refine</span> Summable.of_nonneg_of_le (<span class="lk">fun</span> k ↦ <span class="lk">by</span> positivity) (<span class="lk">fun</span> k ↦ ?_)</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    ((h (2 * R) (<span class="lk">by</span> positivity)).mul_left (‖a‖ + 1))</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">have</span> h1 : (k : ℝ) ≤ 2 ^ k := <span class="lk">by</span> exact_mod_cast (Nat.lt_two_pow_self (n := k)).le</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">have</span> h2 : (1 : ℝ) ≤ 2 ^ k := one_le_pow₀ one_le_two</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  <span class="lk">have</span> h3 : ‖a + k‖ ≤ (‖a‖ + 1) * 2 ^ k := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    <span class="lk">rw</span> [Complex.norm_natCast, add_mul, one_mul]</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    <span class="lk">exact</span> add_le_add (le_mul_of_one_le_right (norm_nonneg _) h2) h1</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">rw</span> [norm_mul, mul_pow]</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  calc ‖a + k‖ * ‖c k‖ * R ^ k ≤ (‖a‖ + 1) * 2 ^ k * ‖c k‖ * R ^ k := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a id="shift"></a><a class="no" href="#L52">52</a><span class="lk">theorem</span> shift (h : IsEntireCoeff c) : IsEntireCoeff <span class="lk">fun</span> k ↦ c (k + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  intro R hR</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  <span class="lk">have</span> h1 := (summable_nat_add_iff 1).2 (h (R + 1) (<span class="lk">by</span> positivity))</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  <span class="lk">refine</span> Summable.of_nonneg_of_le (<span class="lk">fun</span> k ↦ <span class="lk">by</span> positivity) (<span class="lk">fun</span> k ↦ ?_) h1</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  gcongr</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  calc R ^ k ≤ (R + 1) ^ k := <span class="lk">by</span> gcongr; linarith</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    _ ≤ (R + 1) ^ (k + 1) := pow_le_pow_right₀ (<span class="lk">by</span> linarith) k.le_succ</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a id="norm_term_le"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> norm_term_le (c : ℕ → ℂ) (b : ℝ) (ℓ : ℂ) {A : ℝ} (hA : ℓ.re ≤ A) (k : ℕ) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    ‖c k * exp ((b + k) * ℓ)‖ ≤ Real.exp (b * ℓ.re) * (‖c k‖ * Real.exp A ^ k) := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  <span class="lk">have</span> h1 : ((b + k : ℂ) * ℓ).re = b * ℓ.re + k * ℓ.re := <span class="lk">by</span> <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">rw</span> [norm_mul, norm_exp, h1, Real.exp_add, ← Real.exp_natCast_mul]</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  calc _ ≤ ‖c k‖ * (Real.exp (b * ℓ.re) * Real.exp (k * A)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a></span>
+<span class="ln" id="L67"><a id="summable"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> summable (h : IsEntireCoeff c) (b : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    Summable <span class="lk">fun</span> k ↦ c k * exp ((b + k) * ℓ) :=</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  .of_norm_bounded ((h _ (Real.exp_pos ℓ.re).le).mul_left _) (norm_term_le c b ℓ le_rfl)</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a></span>
+<span class="ln" id="L71"><a id="isOriginO"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> isOriginO (h : IsEntireCoeff c) (b : ℝ) : IsOriginO b 0 (expSeries b c) := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  intro A</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">refine</span> ⟨∑' k, ‖c k‖ * Real.exp A ^ k, tsum_nonneg <span class="lk">fun</span> k ↦ <span class="lk">by</span> positivity, <span class="lk">fun</span> ℓ hℓ _ ↦ ?_⟩</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">have</span> h1 := (h _ (Real.exp_pos A).le).mul_left (Real.exp (b * ℓ.re))</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">refine</span> (tsum_of_norm_bounded h1.hasSum (norm_term_le c b ℓ hℓ)).trans (le_of_eq ?_)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">rw</span> [tsum_mul_left]; ring</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a></span>
+<span class="ln" id="L78"><a id="hasDerivAt"></a><a class="no" href="#L78">78</a><span class="lk">theorem</span> hasDerivAt (h : IsEntireCoeff c) (b : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    HasDerivAt (expSeries b c) (expSeries b (<span class="lk">fun</span> k ↦ (b + k) * c k) ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">set</span> R := ‖ℓ‖ + 1</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">have</span> hR : 0 ≤ R := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">have</span> h1 := h.mul_linear b</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">have</span> h2 := ((h1 _ (Real.exp_pos R).le)).mul_left (Real.exp (|b| * R))</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">refine</span> hasDerivAt_tsum_of_isPreconnected (t := ball 0 R) (y₀ := ℓ)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    (g := <span class="lk">fun</span> k ℓ ↦ c k * exp ((b + k) * ℓ))</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    (g' := <span class="lk">fun</span> k ℓ ↦ (b + k) * c k * exp ((b + k) * ℓ)) h2 isOpen_ball</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    (convex_ball _ _).isPreconnected (<span class="lk">fun</span> k y _ ↦ ?_) (<span class="lk">fun</span> k y hy ↦ ?_) ?_ (h.summable b ℓ) ?_</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  · <span class="lk">refine</span> (((hasDerivAt_id y).const_mul ((b : ℂ) + k)).cexp.const_mul (c k)).congr_deriv ?_</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    <span class="lk">simp</span> only [id]; ring</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  · <span class="lk">have</span> hy' : |y.re| ≤ R := (abs_re_le_norm y).trans (<span class="lk">by</span> <span class="lk">simpa</span> using (mem_ball_zero_iff.1 hy).le)</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    <span class="lk">refine</span> (norm_term_le (<span class="lk">fun</span> k ↦ (b + k) * c k) b y ((le_abs_self _).trans hy') k).trans ?_</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> h3 : b * y.re ≤ |b| * R := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>      <span class="lk">refine</span> (le_abs_self _).trans ?_</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      <span class="lk">rw</span> [abs_mul]; gcongr</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">exact</span> mul_le_mul_of_nonneg_right (Real.exp_le_exp.2 h3) (<span class="lk">by</span> positivity)</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  all_goals <span class="lk">simp</span> [R]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a id="differentiable"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> differentiable (h : IsEntireCoeff c) (b : ℝ) : Differentiable ℂ (expSeries b c) :=</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">fun</span> ℓ ↦ (h.hasDerivAt b ℓ).differentiableAt</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a id="expSeries_eq"></a><a class="no" href="#L101">101</a><span class="lk">theorem</span> expSeries_eq (h : IsEntireCoeff c) (b : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    expSeries b c ℓ = c 0 * exp (b * ℓ) + expSeries (b + 1) (<span class="lk">fun</span> k ↦ c (k + 1)) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">rw</span> [expSeries, (h.summable b ℓ).tsum_eq_zero_add, expSeries]</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  congr 1</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  · <span class="lk">simp</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  · <span class="lk">refine</span> tsum_congr <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>    push_cast; congr 3; ring</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a id="eulerProd_expSeries"></a><a class="no" href="#L109">109</a><span class="lk">theorem</span> eulerProd_expSeries (h : IsEntireCoeff c) (b : ℝ) (L : List ℝ) :</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>    IsEntireCoeff (<span class="lk">fun</span> k ↦ (L.map <span class="lk">fun</span> a : ℝ ↦ (b + k - a : ℂ)).prod * c k) ∧</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    eulerProd L (expSeries b c) =</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>      expSeries b <span class="lk">fun</span> k ↦ (L.map <span class="lk">fun</span> a : ℝ ↦ (b + k - a : ℂ)).prod * c k := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  induction L generalizing c <span class="lk">with</span></span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  | nil =&gt; <span class="lk">simpa</span> using h</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  | cons a L ih =&gt;</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">have</span> h1 : IsEntireCoeff <span class="lk">fun</span> k ↦ (b + k - a) * c k := <span class="lk">by</span></span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>      <span class="lk">have</span> := h.mul_linear (b - a : ℂ)</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      <span class="lk">refine</span> <span class="lk">fun</span> R hR ↦ (this R hR).congr <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>      congr 3; ring</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    <span class="lk">have</span> h2 : eulerOp a (expSeries b c) = expSeries b <span class="lk">fun</span> k ↦ (b + k - a) * c k := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>      funext ℓ</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>      <span class="lk">rw</span> [eulerOp, (h.hasDerivAt b ℓ).deriv, expSeries, expSeries, expSeries, ← tsum_mul_left,</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>        ← ((h.mul_linear b).summable b ℓ).tsum_sub ((h.summable b ℓ).mul_left _)]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>      <span class="lk">exact</span> tsum_congr <span class="lk">fun</span> k ↦ <span class="lk">by</span> ring</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">obtain</span> ⟨h3, h4⟩ := ih h1</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">have</span> h5 : (<span class="lk">fun</span> k : ℕ ↦ ((a :: L).map <span class="lk">fun</span> a : ℝ ↦ (b + k - a : ℂ)).prod * c k) =</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>        <span class="lk">fun</span> k : ℕ ↦ (L.map <span class="lk">fun</span> a : ℝ ↦ (b + k - a : ℂ)).prod * ((b + k - a) * c k) := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      funext k; <span class="lk">simp</span> only [List.map_cons, List.prod_cons]; ring</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">rw</span> [h5, eulerProd_cons, h2]</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">exact</span> ⟨h3, h4⟩</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a><span class="lk">end</span> IsEntireCoeff</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a><span class="lc">/-! ### The series of the Meijer function -/</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a><span class="lk">variable</span> {ι : Type*} [Fintype ι] [DecidableEq ι]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a><span class="lc">/-- The coefficients `(-1) ^ k / ∏ j, Γ (1 + b i - b j + k)`. For `j = i` the factor is</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a><span class="lc">`1 / k!`. -/</span></span>
+<span class="ln" id="L140"><a id="meijerSeriesCoeff"></a><a class="no" href="#L140">140</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerSeriesCoeff (b : ι → ℝ) (i : ι) (k : ℕ) : ℂ :=</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  (-1) ^ k * ∏ j, (Gamma (1 + b i - b j + k))⁻¹</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L144"><a id="meijerSeriesCoeff_succ"></a><a class="no" href="#L144">144</a><span class="lk">theorem</span> meijerSeriesCoeff_succ (b : ι → ℝ) (i : ι) (k : ℕ) :</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    (∏ j, (b i + (k + 1 : ℕ) - b j : ℂ)) * meijerSeriesCoeff b i (k + 1) =</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      -meijerSeriesCoeff b i k := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">have</span> h1 : (∏ j, (b i + (k + 1 : ℕ) - b j : ℂ)) *</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      ∏ j, (Gamma (1 + b i - b j + (k + 1 : ℕ)))⁻¹ = ∏ j, (Gamma (1 + b i - b j + k))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">rw</span> [← Finset.prod_mul_distrib]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">refine</span> Finset.prod_congr rfl <span class="lk">fun</span> j _ ↦ ?_</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">have</span> h2 := Complex.one_div_Gamma_eq_self_mul_one_div_Gamma_add_one (1 + b i - b j + k : ℂ)</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    push_cast</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    congr 1</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    · ring</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    · congr 2; ring</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">rw</span> [meijerSeriesCoeff, meijerSeriesCoeff, ← h1]; ring</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L160"><a id="isEntireCoeff_meijerSeriesCoeff"></a><a class="no" href="#L160">160</a><span class="lk">theorem</span> isEntireCoeff_meijerSeriesCoeff (b : ι → ℝ) (i : ι) :</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    IsEntireCoeff (meijerSeriesCoeff b i) := <span class="lk">by</span></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  classical</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  intro R hR</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">obtain</span> ⟨K, hK⟩ := exists_nat_ge (2 * R)</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">refine</span> summable_of_ratio_norm_eventually_le (r := 1 / 2) (<span class="lk">by</span> norm_num) ?_</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> h0 : ∀ᶠ k : ℕ <span class="lk">in</span> atTop, ∀ j, (1 : ℝ) ≤ b i + (k + 1 : ℕ) - b j := <span class="lk">by</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">refine</span> eventually_all.2 <span class="lk">fun</span> j ↦ ?_</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">obtain</span> ⟨M, hM⟩ := exists_nat_ge (b j - b i)</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    filter_upwards [eventually_ge_atTop M] <span class="lk">with</span> k hk</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    <span class="lk">have</span> : (M : ℝ) ≤ k := <span class="lk">by</span> exact_mod_cast hk</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    push_cast; linarith</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  filter_upwards [h0, eventually_ge_atTop K] <span class="lk">with</span> k h1 h2</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> h3 : ((k : ℝ) + 1) ≤ ∏ j, (b i + (k + 1 : ℕ) - b j) := <span class="lk">by</span></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">rw</span> [← Finset.mul_prod_erase _ _ (Finset.mem_univ i)]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    <span class="lk">have</span> h4 : 1 ≤ ∏ j ∈ Finset.univ.erase i, (b i + (k + 1 : ℕ) - b j) :=</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>      Finset.one_le_prod₀ <span class="lk">fun</span> j _ ↦ h1 j</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">have</span> h5 : b i + (k + 1 : ℕ) - b i = (k : ℝ) + 1 := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">rw</span> [h5]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    <span class="lk">exact</span> le_mul_of_one_le_right (<span class="lk">by</span> positivity) h4</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">have</span> h4 := congrArg norm (meijerSeriesCoeff_succ b i k)</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> h5 : ‖(∏ j, (b i + (k + 1 : ℕ) - b j : ℂ))‖ = ∏ j, (b i + (k + 1 : ℕ) - b j) := <span class="lk">by</span></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">have</span> : (∏ j, (b i + (k + 1 : ℕ) - b j : ℂ)) =</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        ((∏ j, (b i + (k + 1 : ℕ) - b j) : ℝ) : ℂ) := <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    <span class="lk">rw</span> [this, norm_real, Real.norm_of_nonneg]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">exact</span> Finset.prod_nonneg <span class="lk">fun</span> j _ ↦ zero_le_one.trans (h1 j)</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">rw</span> [norm_mul, h5, norm_neg] at h4</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">rw</span> [Real.norm_of_nonneg (<span class="lk">by</span> positivity), Real.norm_of_nonneg (<span class="lk">by</span> positivity), ← h4, pow_succ]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> h6 : R ≤ 1 / 2 * ∏ j, (b i + (k + 1 : ℕ) - b j) := <span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">have</span> : (K : ℝ) ≤ k := <span class="lk">by</span> exact_mod_cast h2</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    linarith</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  calc ‖meijerSeriesCoeff b i (k + 1)‖ * (R ^ k * R) =</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>        R * (‖meijerSeriesCoeff b i (k + 1)‖ * R ^ k) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    _ ≤ (1 / 2 * ∏ j, (b i + (k + 1 : ℕ) - b j)) *</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>        (‖meijerSeriesCoeff b i (k + 1)‖ * R ^ k) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a><span class="lc">/-- The series solves the equation of the Meijer function. -/</span></span>
+<span class="ln" id="L199"><a id="eulerProd_meijerSeries"></a><a class="no" href="#L199">199</a><span class="lk">theorem</span> eulerProd_meijerSeries (b : ι → ℝ) (i : ι) (ℓ : ℂ) :</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    eulerProd (paramList b Finset.univ) (expSeries (b i) (meijerSeriesCoeff b i)) ℓ =</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      -1 * exp ℓ * expSeries (b i) (meijerSeriesCoeff b i) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  <span class="lk">have</span> h := isEntireCoeff_meijerSeriesCoeff b i</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := h.eulerProd_expSeries (b i) (paramList b Finset.univ)</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">have</span> h3 : (<span class="lk">fun</span> k : ℕ ↦ ((paramList b Finset.univ).map <span class="lk">fun</span> a : ℝ ↦ (b i + k - a : ℂ)).prod *</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>      meijerSeriesCoeff b i k) = <span class="lk">fun</span> k : ℕ ↦ (∏ j, (b i + k - b j : ℂ)) *</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>        meijerSeriesCoeff b i k := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    funext k</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    <span class="lk">rw</span> [paramList, List.map_map, Finset.prod_map_toList]; rfl</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">rw</span> [h3] at h1 h2</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">rw</span> [h2, h1.expSeries_eq]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> h4 : (∏ j, (b i + (0 : ℕ) - b j : ℂ)) = 0 :=</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    Finset.prod_eq_zero (Finset.mem_univ i) (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">rw</span> [h4, zero_mul, zero_mul, zero_add, expSeries, expSeries, ← tsum_mul_left]</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">refine</span> tsum_congr <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>  <span class="lk">rw</span> [meijerSeriesCoeff_succ]</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">have</span> : exp ((↑(b i + 1) + k) * ℓ) = exp ℓ * exp ((b i + k) * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-- **The case `q = 1`**: `G^{1,0}_{0,1} = z ^ b * exp (-z)`. -/</span></span>
+<span class="ln" id="L221"><a id="meijerG_unique"></a><a class="no" href="#L221">221</a><span class="lk">theorem</span> meijerG_unique (b : ℝ) (ℓ : ℂ) :</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    meijerG (<span class="lk">fun</span> _ : Unit ↦ b) Finset.univ ℓ = exp (b * ℓ - exp ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">set</span> G := meijerG (<span class="lk">fun</span> _ : Unit ↦ b) Finset.univ</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> hG : Differentiable ℂ G := differentiable_meijerG _ _</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> h1 : ∀ ℓ, HasDerivAt G (b * G ℓ - exp ℓ * G ℓ) ℓ := <span class="lk">fun</span> ℓ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">have</span> h2 := eulerProd_meijerG (<span class="lk">fun</span> _ : Unit ↦ b) Finset.univ ℓ</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">have</span> h3 : paramList (<span class="lk">fun</span> _ : Unit ↦ b) Finset.univ = [b] := <span class="lk">by</span> <span class="lk">simp</span> [paramList]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">rw</span> [h3] at h2</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    <span class="lk">simp</span> only [eulerProd_cons, eulerProd_nil, eulerOp, Finset.card_univ, Fintype.card_unit,</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>      pow_one] at h2</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>    <span class="lk">refine</span> (hG ℓ).hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    linear_combination h2</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> h2 : ∀ ℓ, HasDerivAt (<span class="lk">fun</span> ℓ ↦ G ℓ * exp (exp ℓ - b * ℓ)) 0 ℓ := <span class="lk">fun</span> ℓ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    <span class="lk">refine</span> ((h1 ℓ).mul (((hasDerivAt_exp ℓ).sub</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>      ((hasDerivAt_id ℓ).const_mul (b : ℂ))).cexp)).congr_deriv ?_</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    <span class="lk">simp</span> only [id, Pi.sub_apply]; ring</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">have</span> h3 : ∀ ℓ, G ℓ * exp (exp ℓ - b * ℓ) = G 0 * exp (exp 0 - b * 0) := <span class="lk">fun</span> ℓ ↦</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    is_const_of_deriv_eq_zero (<span class="lk">fun</span> ℓ ↦ (h2 ℓ).differentiableAt) (<span class="lk">fun</span> ℓ ↦ (h2 ℓ).deriv) ℓ 0</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">have</span> h4 := tendsto_meijerG_univ (<span class="lk">fun</span> _ : Unit ↦ b) 0</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> h5 : Tendsto (<span class="lk">fun</span> _ : ℝ ↦ G 0 * exp (exp 0 - b * 0)) atTop (𝓝 1) := <span class="lk">by</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    <span class="lk">have</span> h6 : meijerConst (Fintype.card Unit) = 1 := <span class="lk">by</span> <span class="lk">simp</span> [meijerConst]</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    <span class="lk">rw</span> [h6] at h4</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    <span class="lk">refine</span> (h4.congr' ?_).trans (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">have</span> h7 : meijerGamma (<span class="lk">fun</span> _ : Unit ↦ b) = b := <span class="lk">by</span> <span class="lk">simp</span> [meijerGamma]</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    <span class="lk">have</span> h8 : exp (Real.log t : ℂ) = t := <span class="lk">by</span> <span class="lk">rw</span> [← ofReal_exp, Real.exp_log ht]</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    <span class="lk">rw</span> [← h3 (Real.log t), h7]</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    <span class="lk">simp</span> only [Fintype.card_unit, Nat.cast_one, one_mul, iteratedDeriv_zero, pow_zero, div_one, h8]</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    ring</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> h6 : G ℓ * exp (exp ℓ - b * ℓ) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    <span class="lk">rw</span> [h3 ℓ]; <span class="lk">exact</span> tendsto_nhds_unique tendsto_const_nhds h5</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">have</span> h7 : exp (exp ℓ - b * ℓ) * exp (b * ℓ - exp ℓ) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">rw</span> [← exp_add, sub_add_sub_cancel, sub_self, exp_zero]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  calc G ℓ = G ℓ * (exp (exp ℓ - b * ℓ) * exp (b * ℓ - exp ℓ)) := <span class="lk">by</span> <span class="lk">rw</span> [h7, mul_one]</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [← mul_assoc, h6, one_mul]</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a></span>
+<span class="ln" id="L257"><a id="differentiable_inv_Gamma_prod"></a><a class="no" href="#L257">257</a><span class="lk">theorem</span> differentiable_inv_Gamma_prod {ι : Type*} (b : ι → ℝ) (S : Finset ι) :</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>    Differentiable ℂ <span class="lk">fun</span> s : ℂ ↦ ∏ j ∈ S, (Gamma (1 - b j - s))⁻¹ :=</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  Differentiable.fun_finsetProd <span class="lk">fun</span> j _ ↦</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    Complex.differentiable_one_div_Gamma.comp (f := <span class="lk">fun</span> s : ℂ ↦ 1 - b j - s) (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a><span class="lc">/-- The leading term at the origin, by the residue at the first pole. -/</span></span>
+<span class="ln" id="L263"><a id="isOriginO_meijerG_singleton_sub"></a><a class="no" href="#L263">263</a><span class="lk">theorem</span> isOriginO_meijerG_singleton_sub (b : ι → ℝ) (i : ι) {κ : ℝ}</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    (hκ : κ &lt; b i + 1) : IsOriginO κ 0 <span class="lk">fun</span> ℓ ↦ meijerG b {i} ℓ -</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>      (∏ j ∈ Finset.univ.erase i, (Gamma (1 + b i - b j))⁻¹) * exp (b i * ℓ - exp ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">have</span> : Nonempty ι := ⟨i⟩</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">set</span> h : ℂ → ℂ := <span class="lk">fun</span> s ↦ ∏ j ∈ Finset.univ.erase i, (Gamma (1 - b j - s))⁻¹</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> hh : Differentiable ℂ h := differentiable_inv_Gamma_prod b _</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">set</span> m := h (-b i)</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">have</span> hm : m = ∏ j ∈ Finset.univ.erase i, (Gamma (1 + b i - b j))⁻¹ :=</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    Finset.prod_congr rfl <span class="lk">fun</span> j _ ↦ <span class="lk">by</span> congr 2; ring</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">have</span> hker : ∀ s, meijerKernel b {i} s = Gamma (b i + s) * h s := <span class="lk">fun</span> s ↦ <span class="lk">by</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    <span class="lk">rw</span> [meijerKernel, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i)]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    <span class="lk">simp</span> only [Finset.mem_singleton, ite_true]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    congr 1</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    <span class="lk">exact</span> Finset.prod_congr rfl <span class="lk">fun</span> j hj ↦ ite_eq_right (Finset.ne_of_mem_erase hj)</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> hK : IsLoopKernel (-b i) (meijerKernel b {i}) :=</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    isLoopKernel_meijerKernel <span class="lk">fun</span> j hj ↦ <span class="lk">by</span> <span class="lk">rw</span> [Finset.mem_singleton.1 hj]</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lc">-- the rest has no pole at `-b i`</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">set</span> f : ℂ → ℂ := <span class="lk">fun</span> s ↦ Gamma (b i + s + 1) * dslope h (-b i) s</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  <span class="lk">have</span> hf0 : ∀ s : ℂ, s ≠ -b i → f s = meijerKernel b {i} s + -m * Gamma (b i + s) := <span class="lk">by</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    intro s hs</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">have</span> h1 : (b i : ℂ) + s ≠ 0 := <span class="lk">fun</span> h ↦ hs (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">have</span> h2 : s - -(b i : ℂ) ≠ 0 := <span class="lk">by</span> rwa [sub_neg_eq_add, add_comm]</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    <span class="lk">simp</span> only [f]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">rw</span> [hker, dslope_of_ne _ hs, slope_def_field, Gamma_add_one _ h1]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">have</span> h3 : s - -(b i : ℂ) = b i + s := <span class="lk">by</span> ring</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">rw</span> [h3]</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    field_simp</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    <span class="lk">simp</span> only [m]; ring</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> hf : IsLoopKernel (-b i - 1) f := <span class="lk">by</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    <span class="lk">refine</span> ⟨<span class="lk">fun</span> s hs ↦ ?_, ?_⟩</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    · <span class="lk">have</span> h1 : DifferentiableAt ℂ (dslope h (-b i)) s :=</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>        ((differentiableOn_dslope univ_mem).2 hh.differentiableOn).differentiableAt univ_mem</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>      <span class="lk">have</span> h2 : ∀ n : ℕ, (b i : ℂ) + s + 1 ≠ -n := <span class="lk">fun</span> n hn ↦ <span class="lk">by</span></span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>        <span class="lk">have</span> h3 := congrArg re hn</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>        <span class="lk">have</span> h4 := congrArg im hn</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>        <span class="lk">simp</span> only [add_re, ofReal_re, one_re, neg_re, natCast_re] at h3</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>        <span class="lk">simp</span> only [add_im, ofReal_im, one_im, neg_im, natCast_im, zero_add, add_zero,</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>          neg_zero] at h4</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>        rcases hs <span class="lk">with</span> hs | hs</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>        · <span class="lk">exact</span> hs h4</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>        · <span class="lk">have</span> : (0 : ℝ) ≤ n := n.cast_nonneg</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>          linarith</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>      <span class="lk">have</span> h3 := (differentiableAt_Gamma _ h2).comp s</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>        (f := <span class="lk">fun</span> s : ℂ ↦ b i + s + 1) (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>      <span class="lk">exact</span> (h3.mul h1).differentiableWithinAt</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    · <span class="lk">obtain</span> ⟨a, ha, h1⟩ := (hK.add ((isLoopKernel_Gamma (b i)).const_mul (-m))).bound</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>      <span class="lk">refine</span> ⟨a, ha, <span class="lk">fun</span> c B η hη ↦ ?_⟩</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>      <span class="lk">obtain</span> ⟨C, hC, h2⟩ := h1 c B η hη</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>      <span class="lk">refine</span> ⟨C, hC, <span class="lk">fun</span> s hs hsc ↦ ?_⟩</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      <span class="lk">rw</span> [hf0 s <span class="lk">fun</span> h ↦ ?_]</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      · <span class="lk">exact</span> h2 s hs hsc</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>      · <span class="lk">rw</span> [h] at hs; <span class="lk">simp</span> at hs; linarith</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  <span class="lk">have</span> hGa : ∀ ℓ, (2 * π * I)⁻¹ * loopInt (<span class="lk">fun</span> s ↦ Gamma (b i + s)) (meijerBase b) ℓ =</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>      exp (b i * ℓ - exp ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    intro ℓ</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">rw</span> [← meijerG_unique, meijerG]</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    congr 1</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    <span class="lk">have</span> h1 : meijerKernel (<span class="lk">fun</span> _ : Unit ↦ b i) Finset.univ = <span class="lk">fun</span> s ↦ Gamma (b i + s) := <span class="lk">by</span></span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      funext s; <span class="lk">simp</span> [meijerKernel]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">rw</span> [h1]</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    <span class="lk">exact</span> (isLoopKernel_Gamma (b i)).loopInt_eq (neg_lt_meijerBase b i)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>      (neg_lt_meijerBase (<span class="lk">fun</span> _ : Unit ↦ b i) ()) ℓ</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">have</span> hdiff : ∀ ℓ, (2 * π * I)⁻¹ * loopInt f (meijerBase b) ℓ =</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      meijerG b {i} ℓ - m * exp (b i * ℓ - exp ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    intro ℓ</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>    <span class="lk">have</span> h1 : loopInt f (meijerBase b) ℓ =</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>        loopInt (<span class="lk">fun</span> s ↦ meijerKernel b {i} s + -m * Gamma (b i + s)) (meijerBase b) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>      <span class="lk">refine</span> IsLoopKernel.loopInt_congr (neg_lt_meijerBase b i) (<span class="lk">fun</span> s hs ↦ hf0 s <span class="lk">fun</span> h ↦ ?_) ℓ</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      <span class="lk">rw</span> [h] at hs</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>      rcases hs <span class="lk">with</span> hs | hs &lt;;&gt; <span class="lk">simp</span> at hs</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    <span class="lk">rw</span> [h1, hK.loopInt_add ((isLoopKernel_Gamma (b i)).const_mul (-m)) (neg_lt_meijerBase b i),</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      loopInt_const_mul, ← hGa, meijerG]</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>    ring</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  <span class="lk">rw</span> [← hm]</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">have</span> hcont : Continuous <span class="lk">fun</span> ℓ ↦ meijerG b {i} ℓ - m * exp (b i * ℓ - exp ℓ) :=</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    (differentiable_meijerG b {i}).continuous.sub (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">refine</span> IsOriginO.of_nonpos hcont <span class="lk">fun</span> A ↦ ?_</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">obtain</span> ⟨C, hC, h1⟩ := hf.exists_norm_loopInt_le (c := -κ) (<span class="lk">by</span> linarith) A</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">refine</span> ⟨‖(2 * π * I : ℂ)⁻¹‖ * C, <span class="lk">by</span> positivity, <span class="lk">fun</span> ℓ hℓ hA ↦ ?_⟩</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">rw</span> [← hdiff, norm_mul, hf.loopInt_eq (c := meijerBase b) (c' := -κ)</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    (<span class="lk">by</span> linarith [neg_lt_meijerBase b i]) (<span class="lk">by</span> linarith), pow_zero, mul_one]</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">refine</span> (mul_le_mul_of_nonneg_left (h1 ℓ hℓ hA) (norm_nonneg _)).trans_eq ?_</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">rw</span> [neg_neg]; ring</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a></span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a><span class="lc">/-- **The series of the Meijer function** `G^{1,0}_{0,q}`. -/</span></span>
+<span class="ln" id="L348"><a id="meijerG_singleton_eq_series"></a><a class="no" href="#L348">348</a><span class="lk">theorem</span> meijerG_singleton_eq_series {b : ι → ℝ} {i : ι} (hb : ∀ j, b j &lt; b i + 1) (ℓ : ℂ) :</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    meijerG b {i} ℓ = expSeries (b i) (meijerSeriesCoeff b i) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">have</span> : Nonempty ι := ⟨i⟩</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  <span class="lk">have</span> hc := isEntireCoeff_meijerSeriesCoeff b i</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">obtain</span> ⟨j₀, hj₀⟩ := Finite.exists_max b</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lk">obtain</span> ⟨κ, h1, h2⟩ := exists_between (hb j₀)</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">have</span> hκ : ∀ a ∈ paramList b Finset.univ, a &lt; κ := <span class="lk">fun</span> a ha ↦ <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">obtain</span> ⟨j, _, rfl⟩ := mem_paramList.1 ha</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    <span class="lk">exact</span> (hj₀ j).trans_lt h1</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  <span class="lk">set</span> m := ∏ j ∈ Finset.univ.erase i, (Gamma (1 + b i - b j))⁻¹</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">have</span> h0 : meijerSeriesCoeff b i 0 = m := <span class="lk">by</span></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    <span class="lk">rw</span> [meijerSeriesCoeff, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i)]</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    <span class="lk">simp</span> [m]</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  <span class="lc">-- the three remainders</span></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">have</span> e1 := isOriginO_meijerG_singleton_sub b i h2</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  <span class="lk">have</span> e2 : IsOriginO κ 0 (expSeries (b i + 1) <span class="lk">fun</span> k ↦ meijerSeriesCoeff b i (k + 1)) :=</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    (hc.shift.isOriginO (b i + 1)).mono_exp h2</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">have</span> e3 : IsOriginO κ 0 <span class="lk">fun</span> ℓ ↦ exp (b i * ℓ - exp ℓ) - exp (b i * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    <span class="lk">have</span> h3 := isOriginO_meijerG_singleton_sub (<span class="lk">fun</span> _ : Unit ↦ b i) () h2</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    <span class="lk">have</span> h4 : IsEntireCoeff (meijerSeriesCoeff (<span class="lk">fun</span> _ : Unit ↦ b i) ()) :=</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>      isEntireCoeff_meijerSeriesCoeff _ _</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">have</span> h5 : IsOriginO κ 0 (expSeries (b i + 1)</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>        <span class="lk">fun</span> k ↦ meijerSeriesCoeff (<span class="lk">fun</span> _ : Unit ↦ b i) () (k + 1)) :=</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>      (h4.shift.isOriginO (b i + 1)).mono_exp h2</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    <span class="lk">refine</span> h5.congr <span class="lk">fun</span> ℓ ↦ ?_</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    <span class="lk">have</span> h6 := h4.expSeries_eq (b i) ℓ</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">have</span> h7 : meijerSeriesCoeff (<span class="lk">fun</span> _ : Unit ↦ b i) () 0 = 1 := <span class="lk">by</span> <span class="lk">simp</span> [meijerSeriesCoeff]</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">rw</span> [h7, one_mul] at h6</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">rw</span> [← sub_eq_iff_eq_add'.2 h6, expSeries, sub_left_inj]</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">have</span> h8 : ∀ k : ℕ, meijerSeriesCoeff (<span class="lk">fun</span> _ : Unit ↦ b i) () k * exp ((b i + k) * ℓ) =</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>        exp (b i * ℓ) * ((-exp ℓ) ^ k / k.factorial) := <span class="lk">fun</span> k ↦ <span class="lk">by</span></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>      <span class="lk">have</span> : exp ((b i + k) * ℓ) = exp (b i * ℓ) * exp ℓ ^ k := <span class="lk">by</span></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>        <span class="lk">rw</span> [← exp_natCast_mul, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>      <span class="lk">rw</span> [this, neg_pow]</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      <span class="lk">simp</span> only [meijerSeriesCoeff, Finset.univ_unique, Finset.prod_const, Finset.card_singleton,</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>        pow_one, add_sub_cancel_right, add_comm (1 : ℂ) (k : ℂ), Gamma_nat_eq_factorial]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>      ring</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    <span class="lk">simp</span> only [h8]</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>    <span class="lk">rw</span> [tsum_mul_left, sub_eq_add_neg, exp_add, Complex.exp_eq_exp_ℂ, NormedSpace.exp_eq_tsum_div]</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>  <span class="lk">have</span> hd : Differentiable ℂ (expSeries (b i) (meijerSeriesCoeff b i)) := hc.differentiable _</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> hG : Differentiable ℂ (meijerG b {i}) := differentiable_meijerG b {i}</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">have</span> hs : IsOriginO κ 0 <span class="lk">fun</span> ℓ ↦ meijerG b {i} ℓ +</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>      -1 * expSeries (b i) (meijerSeriesCoeff b i) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    <span class="lk">refine</span> ((e1.add (e2.const_mul (-1))).add (e3.const_mul m)).congr <span class="lk">fun</span> ℓ ↦ ?_</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    <span class="lk">rw</span> [hc.expSeries_eq, h0]; ring</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">have</span> h3 := eq_zero_of_eulerProd_eq hκ (hG.fun_add (hd.const_mul (-1))) hs (k := -1) (<span class="lk">fun</span> ℓ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    <span class="lk">have</span> h4 := congrFun (eulerProd_add_smul (paramList b Finset.univ) hG hd (-1)) ℓ</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    beta_reduce at h4 ⊢</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">refine</span> h4.trans ?_</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    <span class="lk">rw</span> [eulerProd_meijerG, eulerProd_meijerSeries, Finset.card_singleton]; ring) ℓ</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  linear_combination h3</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a></span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a><span class="lc">/-- **One turn around the origin** multiplies `G^{1,0}_{0,q}` by a constant. -/</span></span>
+<span class="ln" id="L401"><a id="meijerG_singleton_sub"></a><a class="no" href="#L401">401</a><span class="lk">theorem</span> meijerG_singleton_sub {b : ι → ℝ} {i : ι} (hb : ∀ j, b j &lt; b i + 1) (ℓ : ℂ) :</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    meijerG b {i} (ℓ - 2 * π * I) = exp (-(2 * π * I * b i)) * meijerG b {i} ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>  <span class="lk">rw</span> [meijerG_singleton_eq_series hb, meijerG_singleton_eq_series hb, expSeries, expSeries,</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    ← tsum_mul_left]</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>  <span class="lk">refine</span> tsum_congr <span class="lk">fun</span> k ↦ ?_</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">have</span> : exp ((b i + k) * (ℓ - 2 * π * I)) =</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>      exp (-(2 * π * I * b i)) * exp ((b i + k) * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    <span class="lk">have</span> h1 := exp_int_mul_two_pi_mul_I (-k)</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>    calc _ = exp (-(2 * π * I * b i)) * exp ((b i + k) * ℓ) * exp ((-k : ℤ) * (2 * π * I)) := <span class="lk">by</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>          <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>      _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [h1, mul_one]</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a></span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a><span class="lc">/-- The leading coefficient at the origin is not zero. -/</span></span>
+<span class="ln" id="L416"><a id="meijerSeriesCoeff_zero_ne_zero"></a><a class="no" href="#L416">416</a><span class="lk">theorem</span> meijerSeriesCoeff_zero_ne_zero {b : ι → ℝ} {i : ι} (hb : ∀ j, b j &lt; b i + 1) :</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    meijerSeriesCoeff b i 0 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  <span class="lk">rw</span> [meijerSeriesCoeff, pow_zero, one_mul]</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  <span class="lk">refine</span> Finset.prod_ne_zero_iff.2 <span class="lk">fun</span> j _ ↦ inv_ne_zero ?_</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  <span class="lk">have</span> h1 : (1 + b i - b j + (0 : ℕ) : ℂ) = ((1 + b i - b j : ℝ) : ℂ) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">rw</span> [h1, Complex.Gamma_ofReal]</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  exact_mod_cast (Real.Gamma_pos_of_pos (<span class="lk">by</span> linarith [hb j])).ne'</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a></span>
+<span class="ln" id="L424"><a id="isOriginO_meijerG_singleton_sub_exp"></a><a class="no" href="#L424">424</a><span class="lk">theorem</span> isOriginO_meijerG_singleton_sub_exp {b : ι → ℝ} {i : ι} (hb : ∀ j, b j &lt; b i + 1) {κ : ℝ}</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    (hκ : κ &lt; b i + 1) : IsOriginO κ 0 <span class="lk">fun</span> ℓ ↦</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      meijerG b {i} ℓ - meijerSeriesCoeff b i 0 * exp (b i * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  <span class="lk">have</span> hc := isEntireCoeff_meijerSeriesCoeff b i</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>  <span class="lk">refine</span> ((hc.shift.isOriginO (b i + 1)).mono_exp hκ).congr <span class="lk">fun</span> ℓ ↦ ?_</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  <span class="lk">rw</span> [meijerG_singleton_eq_series hb, hc.expSeries_eq]; ring</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

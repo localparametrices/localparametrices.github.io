@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/Tacnode.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/Tacnode.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/Tacnode.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.TacnodeGauge</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.SqrtProblem</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.EssentialForm</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The tacnode model problem</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">The four by four problem on ten rays which describes two touching groups of nonintersecting paths.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `tacAngle φ₁ φ₂`, `tacJump`: the rays and the constant jumps.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ l`: the problem, normalized so that the right factor</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `B A exp (-Θ)` has determinant one. The exponents are</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  `θ₁, θ₃ = ± (2/3 r₁ (-ζ)^(3/2) + 2 s₁ (-ζ)^(1/2)) - l ζ` and</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  `θ₂, θ₄ = ± (2/3 r₂ ζ^(3/2) + 2 s₂ ζ^(1/2)) + l ζ`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `tac_admissible`: determinant one and uniqueness.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `isLaxProblem_tac`: the conditions for the Lax pair, along any holomorphic curve</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  `t ↦ (s₁ t, s₂ t, l t)`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `tacShiftRHP`: the problem with the exponents `-r₁² τ ζ`, `r₂² τ ζ` instead of `-l ζ`, `l ζ`.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">  Its solutions are `exp ((r₁² - r₂²) τ ζ / 2)` times the solutions of `tacRHP` for</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">  `l = (r₁² + r₂²) τ / 2`, so they are unique with determinant `exp (2 (r₁² - r₂²) τ ζ)`.</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">-/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-! ### The data -/</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- The angles of the ten rays, in increasing order. The last ray is the negative axis. -/</span></span>
+<span class="ln" id="L35"><a id="tacAngle"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacAngle (φ₁ φ₂ : ℝ) : Fin 10 → ℝ :=</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  ![-π + φ₁, -π + φ₂, -φ₂, -φ₁, 0, φ₁, φ₂, π - φ₂, π - φ₁, π]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- The jumps on the ten rays. -/</span></span>
+<span class="ln" id="L39"><a id="tacJump"></a><a class="no" href="#L39">39</a><span class="lk">def</span> tacJump : Fin 10 → Matrix (Fin 4) (Fin 4) ℂ :=</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  ![!![1, 0, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0; 0, -1, 0, 1],</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    !![1, -1, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0; 0, 0, 1, 1],</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    !![1, 0, 0, 0; 1, 1, 0, 0; 0, 0, 1, -1; 0, 0, 0, 1],</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    !![1, 0, 0, 0; 0, 1, 0, 0; 1, 0, 1, 0; 0, 0, 0, 1],</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    !![0, 0, 1, 0; 0, 1, 0, 0; -1, 0, 0, 0; 0, 0, 0, 1],</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    !![1, 0, 0, 0; 0, 1, 0, 0; 1, 0, 1, 0; 0, 0, 0, 1],</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    !![1, 0, 0, 0; -1, 1, 0, 0; 0, 0, 1, 1; 0, 0, 0, 1],</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    !![1, 1, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0; 0, 0, -1, 1],</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    !![1, 0, 0, 0; 0, 1, 0, 0; 0, 0, 1, 0; 0, -1, 0, 1],</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    !![1, 0, 0, 0; 0, 0, 0, -1; 0, 0, 1, 0; 0, 1, 0, 0]]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- The rays with their jumps. -/</span></span>
+<span class="ln" id="L52"><a id="tacData"></a><a class="no" href="#L52">52</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacData (φ₁ φ₂ : ℝ) : JumpData (Fin 4) (Fin 10) <span class="lk">where</span></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  ray k := Ray.ofAngle (tacAngle φ₁ φ₂ k)</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  jump k _ := tacJump k</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a><span class="lc">/-- `2/3 r z + 2 s`, so that `z ^ (1/2)` times it is `2/3 r z^(3/2) + 2 s z^(1/2)`. -/</span></span>
+<span class="ln" id="L57"><a id="tacP"></a><a class="no" href="#L57">57</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacP (r : ℝ) (s : ℂ → ℂ) (t z : ℂ) : ℂ := 2 / 3 * r * z + 2 * s t</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- The tacnode model problem. -/</span></span>
+<span class="ln" id="L60"><a id="tacRHP"></a><a class="no" href="#L60">60</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacRHP (φ₁ φ₂ r₁ r₂ : ℝ) (s₁ s₂ l : ℂ) : ModelRHP (Fin 4) (Fin 10) <span class="lk">where</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  toJumpData := tacData φ₁ φ₂</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  localBehavior Ψ := Ψ =O[𝓝[(tacData φ₁ φ₂).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  leftFactor _ := 1</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  rightFactor := tacGauge (tacP r₁ <span class="lk">fun</span> _ ↦ s₁) (tacP r₂ <span class="lk">fun</span> _ ↦ s₂) (<span class="lk">fun</span> _ ↦ l) 0</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  expansion _ := 1</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  decay := 1</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a><span class="lk">variable</span> {φ₁ φ₂ r₁ r₂ : ℝ} {s₁ s₂ l g₁ g₂ g₃ : ℂ → ℂ} {t z : ℂ}</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a id="tacRHP_rightFactor"></a><a class="no" href="#L70">70</a><span class="lk">theorem</span> tacRHP_rightFactor (t : ℂ) : (tacRHP φ₁ φ₂ r₁ r₂ (s₁ t) (s₂ t) (l t)).rightFactor =</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    tacGauge (tacP r₁ s₁) (tacP r₂ s₂) l t := rfl</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a><span class="lc">/-- The conditions on the angles. -/</span></span>
+<span class="ln" id="L74"><a id="IsTacAngles"></a><a class="no" href="#L74">74</a><span class="lk">structure</span> IsTacAngles (φ₁ φ₂ : ℝ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  pos : 0 &lt; φ₁</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  lt : φ₁ &lt; φ₂</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  lt_pi : φ₂ &lt; π / 3</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a id="tacAngle_four"></a><a class="no" href="#L79">79</a><span class="lk">theorem</span> tacAngle_four : tacAngle φ₁ φ₂ 4 = 0 := rfl</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a id="IsTacAngles.sector"></a><a class="no" href="#L81">81</a><span class="lk">theorem</span> IsTacAngles.sector (h : IsTacAngles φ₁ φ₂) : IsSectorAngles (tacAngle φ₁ φ₂) := <span class="lk">by</span></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  <span class="lk">obtain</span> ⟨h1, h2, h3⟩ := h</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">refine</span> ⟨Fin.strictMono_iff_lt_succ.2 <span class="lk">fun</span> i ↦ ?_, <span class="lk">by</span> <span class="lk">simp</span> [tacAngle, h1], rfl⟩</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  fin_cases i &lt;;&gt; <span class="lk">simp</span> [tacAngle] &lt;;&gt; linarith</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a></span>
+<span class="ln" id="L86"><a id="det_tacJump"></a><a class="no" href="#L86">86</a><span class="lk">theorem</span> det_tacJump (k : Fin 10) : (tacJump k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [tacJump, Matrix.det_succ_row_zero, Fin.sum_univ_succ, Fin.succAbove]</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a></span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a><span class="lc">/-- The product of the jumps around the origin is one. -/</span></span>
+<span class="ln" id="L90"><a id="tacJump_cyclic"></a><a class="no" href="#L90">90</a><span class="lk">theorem</span> tacJump_cyclic : partialProd tacJump (Fin.last _) * tacJump (Fin.last _) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  change ((((((((1 * tacJump 0) * tacJump 1) * tacJump 2) * tacJump 3) * tacJump 4) * tacJump 5) *</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    tacJump 6) * tacJump 7) * tacJump 8 * tacJump 9 = 1</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  ext i j</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacJump, Matrix.mul_apply, Fin.sum_univ_four]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a id="tac_mem_slitPlane"></a><a class="no" href="#L96">96</a><span class="lk">theorem</span> tac_mem_slitPlane (h : IsTacAngles φ₁ φ₂) (hz : z ∈ (tacData φ₁ φ₂).contourᶜ) :</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    z ∈ slitPlane ∧ -z ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">obtain</span> ⟨h0, h1⟩ := (h.sector.mem_contour_compl (D := tacData φ₁ φ₂) <span class="lk">fun</span> _ ↦ rfl).1 hz</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> ⟨mem_slitPlane_iff_arg.2 ⟨h.sector.last ▸ h1 (Fin.last 9), h0⟩, ?_⟩</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> h2 : arg z ≠ 0 := <span class="lk">by</span> <span class="lk">simpa</span> only [tacAngle_four] using h1 4</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">rw</span> [mem_slitPlane_iff, neg_re, neg_im, neg_pos, neg_ne_zero]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  by_contra! h3</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">exact</span> h2 (arg_eq_zero_iff.2 h3)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a><span class="lc">/-! ### Determinant and uniqueness -/</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a><span class="lc">/-- **Determinant one and uniqueness.** -/</span></span>
+<span class="ln" id="L108"><a id="tac_admissible"></a><a class="no" href="#L108">108</a><span class="lk">theorem</span> tac_admissible (h : IsTacAngles φ₁ φ₂) (r₁ r₂ : ℝ) (s₁ s₂ l : ℂ) :</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    (tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ l).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">refine</span> .of_isBigO_one (F := <span class="lk">fun</span> _ ↦ 1) h.sector.disjoint</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    (basePoints_of_angles (θ := tacAngle φ₁ φ₂) <span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> k _ ↦ det_tacJump k)</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    (<span class="lk">fun</span> _ ↦ rfl) ?_ (<span class="lk">fun</span> _ ↦ rfl) one_pos (<span class="lk">fun</span> Ψ hΨ ↦ ?_) (.of_forall <span class="lk">fun</span> _ ↦ Matrix.det_one)</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  · filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    <span class="lk">have</span> hz' : z ∈ (tacData φ₁ φ₂).contourᶜ := hz</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    <span class="lk">have</span> h0 := slitPlane_ne_zero (tac_mem_slitPlane h hz').1</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    <span class="lk">simp</span> only [tacRHP]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">exact</span> det_tacGauge h0</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  · <span class="lk">simp</span> only [inv_one, Matrix.mul_one]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    <span class="lk">exact</span> hΨ</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lc">/-! ### Decay of the jumps -/</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a><span class="lc">/-- Near a ray from the origin off the real axis, the imaginary part has the sign of the</span></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a><span class="lc">direction. -/</span></span>
+<span class="ln" id="L125"><a id="Ray.eventually_im_pos"></a><a class="no" href="#L125">125</a><span class="lk">theorem</span> Ray.eventually_im_pos {γ : Ray} (h0 : γ.base = 0) (ρ : ℝ) :</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    (0 &lt; γ.dir.im → ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening ρ γ.carrier), 0 &lt; w.im) ∧</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>      (γ.dir.im &lt; 0 → ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening ρ γ.carrier), w.im &lt; 0) := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> key : ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening ρ γ.carrier),</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>      ∃ r : ℝ, ‖w‖ - ρ ≤ r ∧ |w.im - r * γ.dir.im| ≤ ρ := <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">obtain</span> ⟨x, ⟨r, hr, rfl⟩, hx⟩ := mem_thickening_iff.1 hw</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">rw</span> [h0, zero_add, dist_eq_norm] at hx</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">refine</span> ⟨r, ?_, ?_⟩</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    · <span class="lk">have</span> h1 := norm_sub_norm_le w (r * γ.dir)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      <span class="lk">rw</span> [norm_mul, γ.norm_dir, mul_one, norm_real, Real.norm_of_nonneg hr.le] at h1</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      linarith</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    · <span class="lk">have</span> h1 := abs_im_le_norm (w - r * γ.dir)</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      <span class="lk">rw</span> [sub_im, im_ofReal_mul] at h1</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      <span class="lk">exact</span> h1.trans hx.le</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> hn : ∀ M : ℝ, ∀ᶠ w : ℂ <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening ρ γ.carrier), M &lt; ‖w‖ := <span class="lk">fun</span> M ↦</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    (tendsto_norm_cobounded_atTop.eventually_gt_atTop M).filter_mono inf_le_left</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  constructor</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  · intro hd</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    filter_upwards [key, hn (ρ + ρ / γ.dir.im)] <span class="lk">with</span> w ⟨r, h1, h2⟩ h3</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    <span class="lk">have</span> h4 : ρ / γ.dir.im &lt; r := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">rw</span> [div_lt_iff₀ hd] at h4</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    linarith [(abs_le.1 h2).1]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  · intro hd</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    filter_upwards [key, hn (ρ + ρ / (-γ.dir.im))] <span class="lk">with</span> w ⟨r, h1, h2⟩ h3</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">have</span> h4 : ρ / (-γ.dir.im) &lt; r := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">rw</span> [div_lt_iff₀ (neg_pos.2 hd)] at h4</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    linarith [(abs_le.1 h2).2]</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a></span>
+<span class="ln" id="L154"><a id="neg_cpow_half"></a><a class="no" href="#L154">154</a><span class="lk">theorem</span> neg_cpow_half {w : ℂ} (h : w.im ≠ 0) :</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    (-w) ^ (1 / 2 : ℂ) = (<span class="lk">if</span> 0 &lt; w.im <span class="lk">then</span> -I <span class="lk">else</span> I) * w ^ (1 / 2 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">have</span> h0 : w ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">exact</span> h rfl</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">rw</span> [cpow_def_of_ne_zero (neg_ne_zero.2 h0), cpow_def_of_ne_zero h0, log, log, norm_neg]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  split_ifs <span class="lk">with</span> h1</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  · <span class="lk">rw</span> [arg_neg_eq_arg_sub_pi_of_im_pos h1, ← exp_neg_pi_div_two_mul_I, ← exp_add]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    congr 1; push_cast; ring</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  · <span class="lk">rw</span> [arg_neg_eq_arg_add_pi_of_im_neg (lt_of_le_of_ne (not_lt.1 h1) h)]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    nth_rw 2 [← exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">rw</span> [← exp_add]</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    congr 1; push_cast; ring</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a><span class="lc">/-- The combinations of the exponents which occur in the jumps are damped along a ray, if the</span></span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a><span class="lc">leading coefficient has the right sign. -/</span></span>
+<span class="ln" id="L168"><a id="tac_re_le"></a><a class="no" href="#L168">168</a><span class="lk">theorem</span> tac_re_le {φ : ℝ} (hφ : φ ∈ Ioo (-π) π) (hφ0 : φ ≠ 0) (a b : ℝ) (m : ℂ)</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    (h : b * r₂ * Real.cos (3 / 2 * |φ|) &lt; a * r₁ * Real.sin (3 / 2 * |φ|)) :</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier),</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>      (a * sqrtPhase (tacP r₁ s₁) t (-w) + b * sqrtPhase (tacP r₂ s₂) t w + m * w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> h1 : arg (exp (φ * I)) = φ := <span class="lk">by</span></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    <span class="lk">rw</span> [arg_exp_mul_I, toIocMod_eq_self]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">exact</span> ⟨hφ.1, <span class="lk">by</span> linarith [hφ.2]⟩</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> hsl : (Ray.ofAngle φ).dir ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [Ray.dir_ofAngle]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [h1]; <span class="lk">exact</span> hφ.2.ne, exp_ne_zero _⟩</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">have</span> hpow : (Ray.ofAngle φ).dir ^ ((3 / 2 : ℝ) : ℂ) = exp ((3 / 2 * φ : ℝ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    <span class="lk">have</span> h2 : log (exp (φ * I)) = φ * I := <span class="lk">by</span></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>      <span class="lk">rw</span> [log_exp] &lt;;&gt; <span class="lk">simp</span> [hφ.1, hφ.2.le]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    <span class="lk">rw</span> [Ray.dir_ofAngle, cpow_def_of_ne_zero (exp_ne_zero _), h2]</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    congr 1; push_cast; ring</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">have</span> him : (Ray.ofAngle φ).dir.im = Real.sin φ := <span class="lk">by</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    <span class="lk">rw</span> [Ray.dir_ofAngle, exp_ofReal_mul_I_im]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">obtain</span> ⟨ε, hε, hc⟩ : ∃ ε : ℂ, (∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>      𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier), (-w) ^ (1 / 2 : ℂ) = ε * w ^ (1 / 2 : ℂ)) ∧</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>      ((2 / 3 * (-ε * (a * r₁) + b * r₂)) * exp ((3 / 2 * φ : ℝ) * I)).re &lt; 0 := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    rcases hφ0.lt_or_gt <span class="lk">with</span> h0 | h0</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    · <span class="lk">refine</span> ⟨I, ?_, ?_⟩</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      · filter_upwards [(Ray.eventually_im_pos (Ray.base_ofAngle φ) (2 * 1)).2</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>          (<span class="lk">by</span> <span class="lk">rw</span> [him]; <span class="lk">exact</span> Real.sin_neg_of_neg_of_neg_pi_lt h0 hφ.1)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>        <span class="lk">rw</span> [neg_cpow_half hw.ne, ite_eq_right hw.not_gt]</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      · <span class="lk">rw</span> [abs_of_neg h0, mul_neg, Real.cos_neg, Real.sin_neg] at h</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>        <span class="lk">rw</span> [<span class="lk">show</span> (2 / 3 * (-I * (a * r₁) + b * r₂) : ℂ) =</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>          ((2 / 3 * (b * r₂) : ℝ) : ℂ) + ((-(2 / 3 * (a * r₁)) : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>          mul_re, exp_ofReal_mul_I_re, exp_ofReal_mul_I_im]</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>        <span class="lk">simp</span> only [add_re, add_im, re_ofReal_mul, im_ofReal_mul, ofReal_re, ofReal_im, I_re, I_im]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>        linarith</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    · <span class="lk">refine</span> ⟨-I, ?_, ?_⟩</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      · filter_upwards [(Ray.eventually_im_pos (Ray.base_ofAngle φ) (2 * 1)).1</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>          (<span class="lk">by</span> <span class="lk">rw</span> [him]; <span class="lk">exact</span> Real.sin_pos_of_pos_of_lt_pi h0 hφ.2)] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>        <span class="lk">rw</span> [neg_cpow_half hw.ne', ite_eq_left hw]</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      · <span class="lk">rw</span> [abs_of_pos h0] at h</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>        <span class="lk">rw</span> [<span class="lk">show</span> (2 / 3 * (-(-I) * (a * r₁) + b * r₂) : ℂ) =</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>          ((2 / 3 * (b * r₂) : ℝ) : ℂ) + ((2 / 3 * (a * r₁) : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>          mul_re, exp_ofReal_mul_I_re, exp_ofReal_mul_I_im]</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>        <span class="lk">simp</span> only [add_re, add_im, re_ofReal_mul, im_ofReal_mul, ofReal_re, ofReal_im, I_re, I_im]</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>        linarith</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> hpo : ∀ {x y : ℝ}, x &lt; y → (<span class="lk">fun</span> w : ℂ ↦ ‖w‖ ^ x) =o[cobounded ℂ] <span class="lk">fun</span> w ↦ ‖w‖ ^ y :=</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">fun</span> hxy ↦ isLittleO_norm_rpow hxy le_rfl</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> hg : (<span class="lk">fun</span> w : ℂ ↦ w ^ (1 / 2 : ℂ) * (ε * a * (2 * s₁ t) + b * (2 * s₂ t)) + m * w)</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      =o[cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier)]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      <span class="lk">fun</span> w ↦ ‖w‖ ^ (3 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    <span class="lk">have</span> h3 : (<span class="lk">fun</span> w : ℂ ↦ w ^ (1 / 2 : ℂ)) =O[cobounded ℂ] <span class="lk">fun</span> w ↦ ‖w‖ ^ (1 / 2 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>      <span class="lk">refine</span> IsBigO.of_bound 1 (.of_forall <span class="lk">fun</span> w ↦ ?_)</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>      <span class="lk">have</span> := norm_cpow_real w (1 / 2)</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      push_cast at this</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      <span class="lk">rw</span> [this, one_mul]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>      <span class="lk">exact</span> le_abs_self _</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    <span class="lk">have</span> h4 : (<span class="lk">fun</span> w : ℂ ↦ w) =O[cobounded ℂ] <span class="lk">fun</span> w ↦ ‖w‖ ^ (1 : ℝ) :=</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      IsBigO.of_bound 1 (.of_forall <span class="lk">fun</span> w ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    <span class="lk">refine</span> IsLittleO.mono (.add ?_ ?_) inf_le_left</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    · <span class="lk">have</span> := (h3.trans_isLittleO (hpo (<span class="lk">show</span> (1 / 2 : ℝ) &lt; 3 / 2 <span class="lk">by</span> norm_num))).const_mul_left</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>        (ε * a * (2 * s₁ t) + b * (2 * s₂ t))</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>      <span class="lk">exact</span> this.congr_left <span class="lk">fun</span> w ↦ mul_comm _ _</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    · <span class="lk">exact</span> (h4.trans_isLittleO (hpo (<span class="lk">by</span> norm_num))).const_mul_left m</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> key := Ray.re_le_of_isLittleO (Ray.base_ofAngle φ) 1 hsl (r := 3 / 2) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    (c := 2 / 3 * (-ε * (a * r₁) + b * r₂)) (<span class="lk">by</span> <span class="lk">rw</span> [hpow]; <span class="lk">exact</span> hc) hg</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  filter_upwards [key, hε, Ray.eventually_slitPlane (Ray.base_ofAngle φ) 1 hsl]</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    <span class="lk">with</span> w hw hw1 hw0</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  convert hw using 2</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">rw</span> [sqrtPhase, sqrtPhase, hw1, tacP, tacP,</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>    <span class="lk">show</span> ((3 / 2 : ℝ) : ℂ) = 1 / 2 + 1 <span class="lk">by</span> push_cast; ring, cpow_add _ _ (slitPlane_ne_zero hw0),</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    cpow_one]</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  ring</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a><span class="lc">/-! ### The conditions for the Lax pair -/</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a></span>
+<span class="ln" id="L239"><a id="tacJump_inv_sub_one"></a><a class="no" href="#L239">239</a><span class="lk">theorem</span> tacJump_inv_sub_one {k : Fin 10} (h4 : k ≠ 4) (h9 : k ≠ 9) :</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    (tacJump k)⁻¹ - 1 = -(tacJump k - 1) := <span class="lk">by</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">have</span> h : tacJump k * (1 - (tacJump k - 1)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    ext i j</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    fin_cases k &lt;;&gt; first</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>      | <span class="lk">exact</span> absurd rfl h4</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      | <span class="lk">exact</span> absurd rfl h9</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      | (fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacJump, Matrix.mul_apply, Fin.sum_univ_four])</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">rw</span> [Matrix.inv_eq_right_inv h]; abel</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a></span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a><span class="lc">/-- The entries of the jumps off the real axis. -/</span></span>
+<span class="ln" id="L250"><a id="tacJump_support"></a><a class="no" href="#L250">250</a><span class="lk">theorem</span> tacJump_support {k : Fin 10} (h4 : k ≠ 4) (h9 : k ≠ 9) {i j : Fin 4}</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    (h : (tacJump k - 1) i j ≠ 0 ∨ ((tacJump k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    ((k = 3 ∨ k = 5) ∧ i = 2 ∧ j = 0) ∨</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>      ((k = 2 ∨ k = 6) ∧ (i = 1 ∧ j = 0 ∨ i = 2 ∧ j = 3)) ∨</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>      ((k = 1 ∨ k = 7) ∧ (i = 0 ∧ j = 1 ∨ i = 3 ∧ j = 2)) ∨</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      ((k = 0 ∨ k = 8) ∧ i = 3 ∧ j = 1) := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">rw</span> [tacJump_inv_sub_one h4 h9, Matrix.neg_apply, neg_ne_zero, or_self] at h</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  revert h</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  fin_cases k &lt;;&gt; first</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    | <span class="lk">exact</span> absurd rfl h4</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    | <span class="lk">exact</span> absurd rfl h9</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    | (fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacJump])</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a><span class="lc">/-- The rays off the real axis. -/</span></span>
+<span class="ln" id="L264"><a id="tacAngle_off"></a><a class="no" href="#L264">264</a><span class="lk">theorem</span> tacAngle_off (h : IsTacAngles φ₁ φ₂) {k : Fin 10} (h4 : k ≠ 4) (h9 : k ≠ 9) :</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    tacAngle φ₁ φ₂ k ∈ Ioo (-π) π ∧ tacAngle φ₁ φ₂ k ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">have</span> h1 := h.sector</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">exact</span> ⟨⟨(h1.mem k).1, h1.last ▸ h1.strictMono (lt_of_le_of_ne (Fin.le_last k) h9)⟩,</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    <span class="lk">fun</span> h2 ↦ h4 (h1.strictMono.injective (h2.trans tacAngle_four.symm))⟩</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a></span>
+<span class="ln" id="L270"><a id="tac_damped"></a><a class="no" href="#L270">270</a><span class="lk">theorem</span> tac_damped (h : IsTacAngles φ₁ φ₂) (hr₁ : 0 &lt; r₁) (hr₂ : 0 &lt; r₂) {k : Fin 10}</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>    (h4 : k ≠ 4) (h9 : k ≠ 9) (i j : Fin 4)</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    (hij : (tacJump k - 1) i j ≠ 0 ∨ ((tacJump k)⁻¹ - 1) i j ≠ 0) :</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    ∀ᶠ w <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle (tacAngle φ₁ φ₂ k)).carrier),</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      (tacPhase (tacP r₁ s₁) (tacP r₂ s₂) l i t w -</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>        tacPhase (tacP r₁ s₁) (tacP r₂ s₂) l j t w).re ≤ -‖w‖ := <span class="lk">by</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">obtain</span> ⟨h1, h2, h3⟩ := h</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> key := tac_re_le (r₁ := r₁) (r₂ := r₂) (s₁ := s₁) (s₂ := s₂) (t := t)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    (tacAngle_off ⟨h1, h2, h3⟩ h4 h9).1 (tacAngle_off ⟨h1, h2, h3⟩ h4 h9).2</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> a₁ : k = 3 ∨ k = 5 → |tacAngle φ₁ φ₂ k| = φ₁ := <span class="lk">by</span></span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    rintro (rfl | rfl)</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    · change |-φ₁| = _; <span class="lk">rw</span> [abs_neg, abs_of_pos h1]</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    · change |φ₁| = _; <span class="lk">rw</span> [abs_of_pos h1]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">have</span> a₂ : k = 2 ∨ k = 6 → |tacAngle φ₁ φ₂ k| = φ₂ := <span class="lk">by</span></span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    rintro (rfl | rfl)</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    · change |-φ₂| = _; <span class="lk">rw</span> [abs_neg, abs_of_pos (h1.trans h2)]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    · change |φ₂| = _; <span class="lk">rw</span> [abs_of_pos (h1.trans h2)]</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  <span class="lk">have</span> a₃ : k = 1 ∨ k = 7 → |tacAngle φ₁ φ₂ k| = π - φ₂ := <span class="lk">by</span></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    rintro (rfl | rfl)</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>    · change |-π + φ₂| = _; <span class="lk">rw</span> [abs_of_neg (<span class="lk">by</span> linarith)]; ring</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>    · change |π - φ₂| = _; <span class="lk">rw</span> [abs_of_pos (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">have</span> a₄ : k = 0 ∨ k = 8 → |tacAngle φ₁ φ₂ k| = π - φ₁ := <span class="lk">by</span></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    rintro (rfl | rfl)</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    · change |-π + φ₁| = _; <span class="lk">rw</span> [abs_of_neg (<span class="lk">by</span> linarith)]; ring</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    · change |π - φ₁| = _; <span class="lk">rw</span> [abs_of_pos (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> hcos : ∀ x : ℝ, Real.cos (3 / 2 * (π - x)) = -Real.sin (3 / 2 * x) := <span class="lk">fun</span> x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    <span class="lk">rw</span> [<span class="lk">show</span> 3 / 2 * (π - x) = π - 3 / 2 * x + π / 2 <span class="lk">by</span> ring, Real.cos_add_pi_div_two,</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      Real.sin_pi_sub]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> hsin : ∀ x : ℝ, Real.sin (3 / 2 * (π - x)) = -Real.cos (3 / 2 * x) := <span class="lk">fun</span> x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">rw</span> [<span class="lk">show</span> 3 / 2 * (π - x) = π - 3 / 2 * x + π / 2 <span class="lk">by</span> ring, Real.sin_add_pi_div_two,</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>      Real.cos_pi_sub]</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">have</span> hs : ∀ x, 0 &lt; x → x &lt; π / 3 → 0 &lt; Real.sin (3 / 2 * x) ∧ 0 &lt; Real.cos (3 / 2 * x) :=</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">fun</span> x hx hx' ↦ ⟨Real.sin_pos_of_pos_of_lt_pi (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith),</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      Real.cos_pos_of_mem_Ioo ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩⟩</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">obtain</span> ⟨b₁, b₂⟩ := hs φ₁ h1 (h2.trans h3)</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">obtain</span> ⟨b₃, b₄⟩ := hs φ₂ (h1.trans h2) h3</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">have</span> c₁ := mul_pos hr₁ b₁</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">have</span> c₂ := mul_pos hr₂ b₁</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> c₃ := mul_pos hr₁ b₃</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> c₄ := mul_pos hr₂ b₄</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  <span class="lk">have</span> c₅ := mul_pos hr₁ b₄</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">have</span> c₆ := mul_pos hr₂ b₃</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  rcases tacJump_support h4 h9 hij <span class="lk">with</span> ⟨hk, rfl, rfl⟩ | ⟨hk, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ |</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    ⟨hk, ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩⟩ | ⟨hk, rfl, rfl⟩</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  · <span class="lk">refine</span> (key 2 0 0 (<span class="lk">by</span> <span class="lk">rw</span> [a₁ hk]; linarith)).mono <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    convert hw using 2; <span class="lk">simp</span> [tacPhase]; ring</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  · <span class="lk">refine</span> (key 1 (-1) (-2 * l t) (<span class="lk">by</span> <span class="lk">rw</span> [a₂ hk]; linarith)).mono <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    convert hw using 2; <span class="lk">simp</span> [tacPhase]; ring</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  · <span class="lk">refine</span> (key 1 (-1) (2 * l t) (<span class="lk">by</span> <span class="lk">rw</span> [a₂ hk]; linarith)).mono <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    convert hw using 2; <span class="lk">simp</span> [tacPhase]; ring</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  · <span class="lk">refine</span> (key (-1) 1 (2 * l t) (<span class="lk">by</span> <span class="lk">rw</span> [a₃ hk, hcos, hsin]; linarith)).mono <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    convert hw using 2; <span class="lk">simp</span> [tacPhase]; ring</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  · <span class="lk">refine</span> (key (-1) 1 (-2 * l t) (<span class="lk">by</span> <span class="lk">rw</span> [a₃ hk, hcos, hsin]; linarith)).mono <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    convert hw using 2; <span class="lk">simp</span> [tacPhase]; ring</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  · <span class="lk">refine</span> (key 0 2 0 (<span class="lk">by</span> <span class="lk">rw</span> [a₄ hk, hcos, hsin]; linarith)).mono <span class="lk">fun</span> w hw ↦ ?_</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    convert hw using 2; <span class="lk">simp</span> [tacPhase]; ring</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a></span>
+<span class="ln" id="L328"><a id="hasDerivAt_tacP"></a><a class="no" href="#L328">328</a><span class="lk">theorem</span> hasDerivAt_tacP (r : ℝ) (s : ℂ → ℂ) (t z : ℂ) :</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>    HasDerivAt (tacP r s t) (2 / 3 * r) z := <span class="lk">by</span></span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  <span class="lk">exact</span> (((hasDerivAt_id' z).const_mul (2 / 3 * r : ℂ)).add_const (2 * s t)).congr_deriv (mul_one _)</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a></span>
+<span class="ln" id="L332"><a id="hasDerivAt_tacP_param"></a><a class="no" href="#L332">332</a><span class="lk">theorem</span> hasDerivAt_tacP_param (r : ℝ) {s g : ℂ → ℂ} (hs : ∀ t, HasDerivAt s (g t) t) (t z : ℂ) :</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    HasDerivAt (<span class="lk">fun</span> t ↦ tacP r s t z) (2 * g t) t :=</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  ((hs t).const_mul 2).const_add (2 / 3 * r * z)</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a id="continuous_tacP"></a><a class="no" href="#L336">336</a><span class="lk">theorem</span> continuous_tacP (r : ℝ) {s : ℂ → ℂ} (hs : Continuous s) :</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>    Continuous <span class="lk">fun</span> q : ℂ × ℂ ↦ tacP r s q.1 q.2 := <span class="lk">by</span></span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">simp</span> only [tacP]; fun_prop</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a><span class="lc">/-- The gauge conditions on the ten rays. -/</span></span>
+<span class="ln" id="L341"><a id="exists_rayGauge_tac"></a><a class="no" href="#L341">341</a><span class="lk">theorem</span> exists_rayGauge_tac (h : IsTacAngles φ₁ φ₂) (hr₁ : 0 &lt; r₁) (hr₂ : 0 &lt; r₂) (t : ℂ) (N : ℝ)</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    (k : Fin 10) : ∃ Rr Rl, RayGauge ((tacData φ₁ φ₂).ray k)</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>      (tacGauge (tacP r₁ s₁) (tacP r₂ s₂) l t) (tacJump k) 1 N Rr Rl := <span class="lk">by</span></span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">have</span> d₁ := hasDerivAt_tacP r₁ s₁</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">have</span> d₂ := hasDerivAt_tacP r₂ s₂</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  by_cases h4 : k = 4</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  · subst h4</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">have</span> e : tacJump 4 = tacBlock !![0, 1; -1, 0] 1 := <span class="lk">by</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>      ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacJump, tacBlock]</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>    <span class="lk">exact</span> rayGauge_tacGauge_zero d₁ d₂ N t</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  by_cases h9 : k = 9</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  · subst h9</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">have</span> e : tacJump 9 = tacBlock 1 !![0, -1; 1, 0] := <span class="lk">by</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [tacJump, tacBlock]</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>    <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    <span class="lk">exact</span> rayGauge_tacGauge_pi d₁ d₂ N t</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">obtain</span> ⟨⟨h1, h2⟩, h3⟩ := tacAngle_off h h4 h9</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  <span class="lk">refine</span> ⟨_, _, rayGauge_tacGauge d₁ d₂ (Ray.base_ofAngle _) ?_ N</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    (tac_damped h hr₁ hr₂ h4 h9)⟩</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  <span class="lk">rw</span> [Ray.dir_ofAngle, exp_ofReal_mul_I_im]</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">exact</span> <span class="lk">fun</span> h5 ↦ h3 ((Real.sin_eq_zero_iff_of_lt_of_lt h1 h2).1 h5)</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a><span class="lc">/-- **The conditions for the Lax pair**, along a curve `t ↦ (s₁ t, s₂ t, l t)`. -/</span></span>
+<span class="ln" id="L365"><a id="isLaxProblem_tac"></a><a class="no" href="#L365">365</a><span class="lk">theorem</span> isLaxProblem_tac (h : IsTacAngles φ₁ φ₂) (hr₁ : 0 &lt; r₁) (hr₂ : 0 &lt; r₂) {U : Set ℂ}</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    (hU : IsOpen U) (hs₁ : ∀ t, HasDerivAt s₁ (g₁ t) t) (hs₂ : ∀ t, HasDerivAt s₂ (g₂ t) t)</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    (hl : ∀ t, HasDerivAt l (g₃ t) t) :</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    IsLaxProblem (<span class="lk">fun</span> t ↦ tacRHP φ₁ φ₂ r₁ r₂ (s₁ t) (s₂ t) (l t)) (tacData φ₁ φ₂) tacJump U</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>      (tacQ (tacP r₁ s₁) (tacP r₂ s₂) (<span class="lk">fun</span> _ _ ↦ 2 / 3 * r₁) (<span class="lk">fun</span> _ _ ↦ 2 / 3 * r₂) l)</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      (tacQs (<span class="lk">fun</span> t _ ↦ 2 * g₁ t) (<span class="lk">fun</span> t _ ↦ 2 * g₂ t) g₃) := <span class="lk">by</span></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">have</span> hc₁ : Continuous s₁ := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (hs₁ t).continuousAt</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> hc₂ : Continuous s₂ := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (hs₂ t).continuousAt</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> hc₃ : Continuous l := continuous_iff_continuousAt.2 <span class="lk">fun</span> t ↦ (hl t).continuousAt</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">have</span> hoff : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (tacData φ₁ φ₂).contourᶜ, z ∈ slitPlane ∧ -z ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> z hz using tac_mem_slitPlane h hz</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">refine</span> ⟨hU, <span class="lk">fun</span> _ ↦ rfl, <span class="lk">fun</span> t _ ↦ tac_admissible h _ _ _ _ _,</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    .of_const (<span class="lk">fun</span> _ _ ↦ rfl) det_tacJump, <span class="lk">fun</span> _ _ ↦ rfl, <span class="lk">fun</span> _ _ ↦ rfl,</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    JumpData.separated_of_base_zero (<span class="lk">fun</span> _ ↦ rfl) h.sector.disjoint 1, <span class="lk">fun</span> t _ N k ↦ ?_, ?_, ?_, ?_,</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    ?_, <span class="lk">fun</span> t₀ _ ↦ ?_⟩</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>  · <span class="lk">exact</span> exists_rayGauge_tac h hr₁ hr₂ t N k</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz t _</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    <span class="lk">rw</span> [tacRHP_rightFactor]; <span class="lk">exact</span> det_tacGauge (slitPlane_ne_zero hz.1)</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz t _</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">rw</span> [tacRHP_rightFactor]</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>    <span class="lk">exact</span> hasDerivAt_tacGauge (hasDerivAt_tacP r₁ s₁) (hasDerivAt_tacP r₂ s₂) hz.1 hz.2</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz t _</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    <span class="lk">simp</span> only [tacRHP_rightFactor]</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    <span class="lk">exact</span> hasDerivAt_tacGauge_param (hasDerivAt_tacP_param r₁ hs₁) (hasDerivAt_tacP_param r₂ hs₂) hl</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      (slitPlane_ne_zero hz.1) t</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>  · filter_upwards [hoff] <span class="lk">with</span> z hz t _</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    <span class="lk">simp</span> only [tacRHP_rightFactor]</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    <span class="lk">exact</span> continuousAt_tacGauge (continuous_tacP r₁ hc₁) (continuous_tacP r₂ hc₂) hc₃ hz.1 hz.2</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  · <span class="lk">simp</span> only [tacRHP_rightFactor]</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    <span class="lk">obtain</span> ⟨h1, h2⟩ := isBigO_tacLeft (F := cobounded ℂ ⊓ 𝓟 (tacData φ₁ φ₂).contourᶜ) inf_le_left</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    <span class="lk">exact</span> exists_ratio_bound (P := tacLeft) (φ := tacPhase (tacP r₁ s₁) (tacP r₂ s₂) l)</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>      (<span class="lk">by</span> norm_num) tacGauge_diag h1 h2</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>      (exists_tacPhase_bound (continuous_tacP r₁ hc₁) (continuous_tacP r₂ hc₂) hc₃ t₀)</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a><span class="lc">/-- The logarithmic derivative of a solution is bounded at the origin. -/</span></span>
+<span class="ln" id="L400"><a id="isBigO_logDeriv_tac"></a><a class="no" href="#L400">400</a><span class="lk">theorem</span> isBigO_logDeriv_tac (h : IsTacAngles φ₁ φ₂) {s₁ s₂ l : ℂ}</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ} (hΨ : (tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ l).IsSolution Ψ) :</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    (<span class="lk">fun</span> z ↦ deriv Ψ z * (Ψ z)⁻¹) =O[𝓝[(tacData φ₁ φ₂).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>  isBigO_logDeriv_of_bounded (n := 8) h.sector (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> _ _ ↦ rfl) det_tacJump</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    tacJump_cyclic hΨ.differentiableOn hΨ.hasJump hΨ.localBehavior</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    ((tac_admissible h _ _ _ _ _).det_eq_one hΨ)</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a><span class="lc">/-! ### The problem with a shift -/</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a></span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a><span class="lc">/-- The problem with the exponents of the literature,</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a><span class="lc">`θ₁, θ₃ = ± (2/3 r₁ (-ζ)^(3/2) + 2 s₁ (-ζ)^(1/2)) - r₁² τ ζ` and</span></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a><span class="lc">`θ₂, θ₄ = ± (2/3 r₂ ζ^(3/2) + 2 s₂ ζ^(1/2)) + r₂² τ ζ`. -/</span></span>
+<span class="ln" id="L412"><a id="tacShiftRHP"></a><a class="no" href="#L412">412</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacShiftRHP (φ₁ φ₂ r₁ r₂ : ℝ) (s₁ s₂ τ : ℂ) : ModelRHP (Fin 4) (Fin 10) <span class="lk">where</span></span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  toJumpData := tacData φ₁ φ₂</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  localBehavior Ψ := Ψ =O[𝓝[(tacData φ₁ φ₂).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ)</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  leftFactor _ := 1</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  rightFactor z := tacLeft z * Matrix.diagonal <span class="lk">fun</span> i ↦ exp (-(</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    ![2 / 3 * r₁ * (-z) ^ (3 / 2 : ℂ) + 2 * s₁ * (-z) ^ (1 / 2 : ℂ) - r₁ ^ 2 * τ * z,</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>      2 / 3 * r₂ * z ^ (3 / 2 : ℂ) + 2 * s₂ * z ^ (1 / 2 : ℂ) + r₂ ^ 2 * τ * z,</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>      -(2 / 3 * r₁ * (-z) ^ (3 / 2 : ℂ)) - 2 * s₁ * (-z) ^ (1 / 2 : ℂ) - r₁ ^ 2 * τ * z,</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>      -(2 / 3 * r₂ * z ^ (3 / 2 : ℂ)) - 2 * s₂ * z ^ (1 / 2 : ℂ) + r₂ ^ 2 * τ * z] i))</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  expansion _ := 1</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  decay := 1</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a></span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a><span class="lc">/-- The scalar factor between the two problems. -/</span></span>
+<span class="ln" id="L425"><a id="tacScalar"></a><a class="no" href="#L425">425</a><span class="lk">noncomputable</span> <span class="lk">def</span> tacScalar (r₁ r₂ : ℝ) (τ z : ℂ) : ℂ := exp ((r₁ ^ 2 - r₂ ^ 2) * τ / 2 * z)</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a></span>
+<span class="ln" id="L427"><a id="tacShiftRHP_rightFactor"></a><a class="no" href="#L427">427</a><span class="lk">theorem</span> tacShiftRHP_rightFactor {s₁ s₂ τ : ℂ} (hz : z ≠ 0) :</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    (tacShiftRHP φ₁ φ₂ r₁ r₂ s₁ s₂ τ).rightFactor z = tacScalar r₁ r₂ τ z •</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>      (tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) * τ / 2)).rightFactor z := <span class="lk">by</span></span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>  <span class="lk">have</span> h32 : ∀ {w : ℂ}, w ≠ 0 → w ^ (3 / 2 : ℂ) = w ^ (1 / 2 : ℂ) * w := <span class="lk">fun</span> hw ↦ <span class="lk">by</span></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    <span class="lk">rw</span> [<span class="lk">show</span> (3 / 2 : ℂ) = 1 / 2 + 1 <span class="lk">by</span> norm_num, cpow_add _ _ hw, cpow_one]</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  <span class="lk">simp</span> only [tacShiftRHP, tacRHP]</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  <span class="lk">rw</span> [tacGauge_diag, ← Matrix.mul_smul, ← Matrix.diagonal_smul]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  congr 2</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  ext i</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>  <span class="lk">rw</span> [Pi.smul_apply, smul_eq_mul, tacScalar, ← exp_add]</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  congr 1</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>  fin_cases i &lt;;&gt; <span class="lk">simp</span> [tacPhase, sqrtPhase, tacP, h32 hz, h32 (neg_ne_zero.2 hz)] &lt;;&gt; ring</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a></span>
+<span class="ln" id="L440"><a id="matrix_inv_smul"></a><a class="no" href="#L440">440</a><span class="lk">theorem</span> matrix_inv_smul {n : Type*} [Fintype n] [DecidableEq n] {c : ℂ} (hc : c ≠ 0)</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    (A : Matrix n n ℂ) : (c • A)⁻¹ = c⁻¹ • A⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  by_cases h : IsUnit A.det</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  · <span class="lk">refine</span> Matrix.inv_eq_right_inv ?_</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    <span class="lk">rw</span> [Matrix.smul_mul, Matrix.mul_smul, smul_smul, mul_inv_cancel₀ hc, one_smul,</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>      Matrix.mul_nonsing_inv _ h]</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>  · <span class="lk">have</span> h' : ¬IsUnit (c • A).det := <span class="lk">by</span></span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      <span class="lk">rw</span> [Matrix.det_smul, isUnit_iff_ne_zero, not_not]</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>      <span class="lk">rw</span> [isUnit_iff_ne_zero, not_not] at h</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>      <span class="lk">rw</span> [h, mul_zero]</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>    <span class="lk">rw</span> [Matrix.nonsing_inv_apply_not_isUnit _ h, Matrix.nonsing_inv_apply_not_isUnit _ h',</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>      smul_zero]</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a></span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a><span class="lc">/-- Multiplication of a solution by an entire scalar function without zeros. -/</span></span>
+<span class="ln" id="L454"><a id="ModelRHP.IsSolution.smul"></a><a class="no" href="#L454">454</a><span class="lk">theorem</span> ModelRHP.IsSolution.smul {n ι : Type*} [Fintype n] [DecidableEq n] {R R' : ModelRHP n ι}</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    {Ψ : ℂ → Matrix n n ℂ} (h : R.IsSolution Ψ) {e : ℂ → ℂ} (he : Differentiable ℂ e)</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    (he0 : ∀ z, e z ≠ 0) (hD : R'.toJumpData = R.toJumpData)</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>    (hL : ∀ z, R'.leftFactor z = R.leftFactor z)</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    (hR : ∀ᶠ z <span class="lk">in</span> R.atInfinity, R'.rightFactor z = e z • R.rightFactor z)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    (hE : ∀ z, R'.expansion z = R.expansion z) (hdec : R'.decay = R.decay)</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    (hloc : R'.localBehavior <span class="lk">fun</span> z ↦ e z • Ψ z) : R'.IsSolution <span class="lk">fun</span> z ↦ e z • Ψ z <span class="lk">where</span></span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  differentiableOn := <span class="lk">by</span> <span class="lk">rw</span> [hD]; <span class="lk">exact</span> he.differentiableOn.smul h.differentiableOn</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  hasJump := <span class="lk">by</span></span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    <span class="lk">rw</span> [hD]</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    intro k z hz hz'</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    <span class="lk">obtain</span> ⟨A, h1, h2⟩ := h.hasJump k z hz hz'</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>    <span class="lk">have</span> h3 : ∀ S : Set ℂ, Tendsto e (𝓝[S] z) (𝓝 (e z)) := <span class="lk">fun</span> S ↦</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      (he z).continuousAt.tendsto.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    <span class="lk">exact</span> ⟨e z • A, (h3 _).smul h1, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.smul_mul]; <span class="lk">exact</span> (h3 _).smul h2⟩</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  localBehavior := hloc</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>  isBigO := <span class="lk">by</span></span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    <span class="lk">have</span> e1 : R'.atInfinity = R.atInfinity := <span class="lk">by</span> <span class="lk">rw</span> [ModelRHP.atInfinity, hD]; rfl</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>    <span class="lk">rw</span> [e1, hdec]</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    <span class="lk">refine</span> h.isBigO.congr' ?_ .rfl</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    filter_upwards [hR] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>    <span class="lk">rw</span> [hL, hE, hz, matrix_inv_smul (he0 z), Matrix.mul_smul, Matrix.mul_smul, Matrix.smul_mul,</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>      smul_smul, inv_mul_cancel₀ (he0 z), one_smul]</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a></span>
+<span class="ln" id="L478"><a id="tacScalar_ne_zero"></a><a class="no" href="#L478">478</a><span class="lk">theorem</span> tacScalar_ne_zero (r₁ r₂ : ℝ) (τ z : ℂ) : tacScalar r₁ r₂ τ z ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a></span>
+<span class="ln" id="L480"><a id="differentiable_tacScalar"></a><a class="no" href="#L480">480</a><span class="lk">theorem</span> differentiable_tacScalar (r₁ r₂ : ℝ) (τ : ℂ) : Differentiable ℂ (tacScalar r₁ r₂ τ) := <span class="lk">by</span></span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>  unfold tacScalar; fun_prop</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a></span>
+<span class="ln" id="L483"><a id="isBigO_smul"></a><a class="no" href="#L483">483</a><span class="lk">private</span> <span class="lk">theorem</span> isBigO_smul {l : Filter ℂ} (hl : l ≤ 𝓝 0) {e : ℂ → ℂ} (he : Differentiable ℂ e)</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ} (h : Ψ =O[l] <span class="lk">fun</span> _ ↦ (1 : ℝ)) :</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    (<span class="lk">fun</span> z ↦ e z • Ψ z) =O[l] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">simpa</span> using ((he.continuous.tendsto 0).mono_left hl).isBigO_one ℝ |&gt;.smul h</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a></span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a><span class="lc">/-- **The two problems are equivalent.** -/</span></span>
+<span class="ln" id="L489"><a id="tacShift_isSolution_iff"></a><a class="no" href="#L489">489</a><span class="lk">theorem</span> tacShift_isSolution_iff {s₁ s₂ τ : ℂ} {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ} :</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>    (tacShiftRHP φ₁ φ₂ r₁ r₂ s₁ s₂ τ).IsSolution (<span class="lk">fun</span> z ↦ tacScalar r₁ r₂ τ z • Ψ z) ↔</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>      (tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) * τ / 2)).IsSolution Ψ := <span class="lk">by</span></span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  <span class="lk">have</span> he := differentiable_tacScalar r₁ r₂ τ</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>  <span class="lk">have</span> h0 := tacScalar_ne_zero r₁ r₂ τ</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>  <span class="lk">have</span> hz : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (tacData φ₁ φ₂).contourᶜ, z ≠ 0 :=</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    (eventually_ne_cobounded (0 : ℂ)).filter_mono inf_le_left</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  constructor</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>  · intro h</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>    <span class="lk">have</span> h1 := h.smul (R' := tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) * τ / 2))</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>      (e := <span class="lk">fun</span> z ↦ (tacScalar r₁ r₂ τ z)⁻¹) (he.inv h0) (<span class="lk">fun</span> z ↦ inv_ne_zero (h0 z)) rfl</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>      (<span class="lk">fun</span> _ ↦ rfl) (hz.mono <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>        <span class="lk">rw</span> [tacShiftRHP_rightFactor hz, smul_smul, inv_mul_cancel₀ (h0 z), one_smul])</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>      (<span class="lk">fun</span> _ ↦ rfl) rfl (isBigO_smul nhdsWithin_le_nhds (he.inv h0) h.localBehavior)</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>    <span class="lk">simpa</span> only [smul_smul, inv_mul_cancel₀ (h0 _), one_smul] using h1</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>  · intro h</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>    <span class="lk">exact</span> h.smul he h0 rfl (<span class="lk">fun</span> _ ↦ rfl) (hz.mono <span class="lk">fun</span> z hz ↦ tacShiftRHP_rightFactor hz)</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>      (<span class="lk">fun</span> _ ↦ rfl) rfl (isBigO_smul nhdsWithin_le_nhds he h.localBehavior)</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a></span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a><span class="lc">/-- Every solution of the problem with a shift comes from a solution of `tacRHP`. -/</span></span>
+<span class="ln" id="L509"><a id="tacShift_isSolution"></a><a class="no" href="#L509">509</a><span class="lk">theorem</span> tacShift_isSolution {s₁ s₂ τ : ℂ} {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    (h : (tacShiftRHP φ₁ φ₂ r₁ r₂ s₁ s₂ τ).IsSolution Ψ) :</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    (tacRHP φ₁ φ₂ r₁ r₂ s₁ s₂ ((r₁ ^ 2 + r₂ ^ 2) * τ / 2)).IsSolution</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>      <span class="lk">fun</span> z ↦ (tacScalar r₁ r₂ τ z)⁻¹ • Ψ z := <span class="lk">by</span></span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>  <span class="lk">rw</span> [← tacShift_isSolution_iff]</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">simpa</span> only [smul_smul, mul_inv_cancel₀ (tacScalar_ne_zero _ _ _ _), one_smul] using h</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a></span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a><span class="lc">/-- **The determinant**: `det M = exp (2 (r₁² - r₂²) τ ζ)`. -/</span></span>
+<span class="ln" id="L517"><a id="tacShift_det"></a><a class="no" href="#L517">517</a><span class="lk">theorem</span> tacShift_det (hφ : IsTacAngles φ₁ φ₂) {s₁ s₂ τ : ℂ} {Ψ : ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>    (h : (tacShiftRHP φ₁ φ₂ r₁ r₂ s₁ s₂ τ).IsSolution Ψ) {z : ℂ}</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>    (hz : z ∈ (tacData φ₁ φ₂).contourᶜ) :</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>    (Ψ z).det = exp (2 * (r₁ ^ 2 - r₂ ^ 2) * τ * z) := <span class="lk">by</span></span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>  <span class="lk">have</span> h1 := (tac_admissible hφ _ _ _ _ _).det_eq_one (tacShift_isSolution h) z hz</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>  <span class="lk">rw</span> [Matrix.det_smul, Fintype.card_fin, inv_pow,</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>    inv_mul_eq_one₀ (pow_ne_zero _ (tacScalar_ne_zero _ _ _ _)), tacScalar, ← exp_natCast_mul] at h1</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  <span class="lk">rw</span> [← h1]; congr 1; push_cast; ring</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a></span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a><span class="lc">/-- **Uniqueness** for the problem with a shift. -/</span></span>
+<span class="ln" id="L527"><a id="tacShift_unique"></a><a class="no" href="#L527">527</a><span class="lk">theorem</span> tacShift_unique (hφ : IsTacAngles φ₁ φ₂) {s₁ s₂ τ : ℂ}</span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a>    {Ψ Ψ' : ℂ → Matrix (Fin 4) (Fin 4) ℂ}</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>    (h : (tacShiftRHP φ₁ φ₂ r₁ r₂ s₁ s₂ τ).IsSolution Ψ)</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>    (h' : (tacShiftRHP φ₁ φ₂ r₁ r₂ s₁ s₂ τ).IsSolution Ψ') : EqOn Ψ Ψ'</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>    (tacData φ₁ φ₂).contourᶜ := <span class="lk">by</span></span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>  intro z hz</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>  <span class="lk">have</span> h1 := (tac_admissible hφ _ _ _ _ _).unique (tacShift_isSolution h) (tacShift_isSolution h')</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>    z hz</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>  <span class="lk">exact</span> smul_right_injective _ (inv_ne_zero (tacScalar_ne_zero r₁ r₂ τ z)) h1</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a></span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

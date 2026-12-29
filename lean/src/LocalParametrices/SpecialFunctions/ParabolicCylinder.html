@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/ParabolicCylinder.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/ParabolicCylinder.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/ParabolicCylinder.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Calculus.Deriv.Star</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Kummer</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.GaussLaplace</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Powers</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.Complex.TaylorSeries</span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">/-!</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc"># Parabolic cylinder functions</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `parabolicU a z`: Weber's parabolic cylinder function `U(a, z)` [DLMF 12.2], for all complex `a`</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  and `z`. It is entire in `z`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `weberH s z = exp (z² / 4) U(s - 1/2, z)`: the same function without its exponential factor. It</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  solves `y'' = z y' + s y`, it is a polynomial if `-s` is a natural number, and it is the more</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  convenient form in Riemann-Hilbert problems.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">* `weberH_connection`: the connection formula [DLMF 12.2.19].</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `hasDerivAt_weberH`, `weberH_recurrence`: the derivative and the recurrence [DLMF 12.8].</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `exists_weberH_asymptotics`: the expansion at infinity, uniformly in `|arg z| ≤ 13 π / 24`</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">  [DLMF 12.9.1].</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">-/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> Filter Topology Set</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### The equation `y'' = z y' + s y` -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- `y` is a solution of `y'' = z y' + s y` on the whole plane, with derivative `y'`. -/</span></span>
+<span class="ln" id="L33"><a id="IsWeber"></a><a class="no" href="#L33">33</a><span class="lk">def</span> IsWeber (s : ℂ) (y y' : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  (∀ z, HasDerivAt y (y' z) z) ∧ ∀ z, HasDerivAt y' (z * y' z + s * y z) z</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lk">namespace</span> IsWeber</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lk">variable</span> {s : ℂ} {y y' u u' : ℂ → ℂ}</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a id="derivative"></a><a class="no" href="#L40">40</a><span class="lk">theorem</span> derivative (h : IsWeber s y y') : IsWeber (s + 1) y' <span class="lk">fun</span> z ↦ z * y' z + s * y z := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">refine</span> ⟨h.2, <span class="lk">fun</span> z ↦ ?_⟩</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">refine</span> (((hasDerivAt_id z).mul (h.2 z)).add ((h.1 z).const_mul s)).congr_deriv ?_</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">simp</span> only [id]; ring</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a id="add"></a><a class="no" href="#L45">45</a><span class="lk">theorem</span> add (h : IsWeber s y y') (hu : IsWeber s u u') :</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    IsWeber s (<span class="lk">fun</span> z ↦ y z + u z) <span class="lk">fun</span> z ↦ y' z + u' z :=</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  ⟨<span class="lk">fun</span> z ↦ (h.1 z).add (hu.1 z), <span class="lk">fun</span> z ↦ ((h.2 z).add (hu.2 z)).congr_deriv (<span class="lk">by</span> ring)⟩</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a id="const_mul"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> const_mul (h : IsWeber s y y') (c : ℂ) :</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    IsWeber s (<span class="lk">fun</span> z ↦ c * y z) <span class="lk">fun</span> z ↦ c * y' z :=</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  ⟨<span class="lk">fun</span> z ↦ (h.1 z).const_mul c, <span class="lk">fun</span> z ↦ ((h.2 z).const_mul c).congr_deriv (<span class="lk">by</span> ring)⟩</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a></span>
+<span class="ln" id="L53"><a id="iteratedDeriv_zero"></a><a class="no" href="#L53">53</a><span class="lk">private</span> <span class="lk">theorem</span> iteratedDeriv_zero (n : ℕ) : ∀ (s : ℂ) (y y' : ℂ → ℂ), IsWeber s y y' → y 0 = 0 →</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    y' 0 = 0 → iteratedDeriv n y 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  induction n <span class="lk">with</span></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  | zero =&gt; intro s y y' _ h0 _; <span class="lk">simpa</span> using h0</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  | succ n ih =&gt;</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    intro s y y' h h0 h1</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">have</span> e : deriv y = y' := funext <span class="lk">fun</span> z ↦ (h.1 z).deriv</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">rw</span> [iteratedDeriv_succ', e]</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    <span class="lk">exact</span> ih _ _ _ h.derivative h1 (<span class="lk">by</span> <span class="lk">simp</span> [h0])</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a><span class="lc">/-- A solution is determined by its value and its derivative at the origin. -/</span></span>
+<span class="ln" id="L64"><a id="unique"></a><a class="no" href="#L64">64</a><span class="lk">theorem</span> unique (h : IsWeber s y y') (hu : IsWeber s u u') (h0 : y 0 = u 0) (h1 : y' 0 = u' 0) :</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    y = u := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> h2 := h.add (hu.const_mul (-1))</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> hd : Differentiable ℂ <span class="lk">fun</span> z ↦ y z + -1 * u z := <span class="lk">fun</span> z ↦ (h2.1 z).differentiableAt</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  funext z</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> h3 := taylorSeries_eq_of_entire' (c := 0) (z := z) hd</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">simp</span> only [iteratedDeriv_zero _ s _ _ h2 (<span class="lk">by</span> <span class="lk">simp</span> [h0]) (<span class="lk">by</span> <span class="lk">simp</span> [h1]), mul_zero, zero_mul,</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    tsum_zero] at h3</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  linear_combination -h3</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a><span class="lk">end</span> IsWeber</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lc">/-! ### The function `weberH` -/</span></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a><span class="lc">/-- The entire function `exp (z² / 4) U(s - 1/2, z)`, where `U` is Weber's parabolic cylinder</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lc">function. If `s = -n` it is the probabilists' Hermite polynomial of degree `n`. -/</span></span>
+<span class="ln" id="L80"><a id="weberH"></a><a class="no" href="#L80">80</a><span class="lk">noncomputable</span> <span class="lk">def</span> weberH (s z : ℂ) : ℂ :=</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  π * 2 ^ (-(s / 2)) * (Gamma ((s + 1) / 2))⁻¹ * regularizedHGFun {s / 2} {1 / 2} (z ^ 2 / 2) +</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    -(π * 2 ^ (-(s / 2)) * (√2 : ℂ)⁻¹ * (Gamma (s / 2))⁻¹) *</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>      (z * regularizedHGFun {(s + 1) / 2} {3 / 2} (z ^ 2 / 2))</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a><span class="lc">/-- **Weber's parabolic cylinder function** `U(a, z)` [DLMF 12.2]. -/</span></span>
+<span class="ln" id="L86"><a id="parabolicU"></a><a class="no" href="#L86">86</a><span class="lk">noncomputable</span> <span class="lk">def</span> parabolicU (a z : ℂ) : ℂ := exp (-z ^ 2 / 4) * weberH (a + 1 / 2) z</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a><span class="lc">/-- **Whittaker's parabolic cylinder function** `D_α(z) = U(-1/2 - α, z)` [DLMF 12.2.5]. -/</span></span>
+<span class="ln" id="L89"><a id="whittakerD"></a><a class="no" href="#L89">89</a><span class="lk">noncomputable</span> <span class="lk">def</span> whittakerD (α z : ℂ) : ℂ := parabolicU (-1 / 2 - α) z</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a id="weberH_eq_parabolicU"></a><a class="no" href="#L91">91</a><span class="lk">theorem</span> weberH_eq_parabolicU (a z : ℂ) :</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    weberH (a + 1 / 2) z = exp (z ^ 2 / 4) * parabolicU a z := <span class="lk">by</span></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">rw</span> [parabolicU, ← mul_assoc, ← exp_add]; ring_nf; <span class="lk">simp</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a></span>
+<span class="ln" id="L95"><a id="sqrt_pi_mul_self"></a><a class="no" href="#L95">95</a><span class="lk">theorem</span> sqrt_pi_mul_self : (√π : ℂ) * √π = π := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt Real.pi_pos.le]</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a></span>
+<span class="ln" id="L98"><a id="sqrt_pi_ne_zero"></a><a class="no" href="#L98">98</a><span class="lk">theorem</span> sqrt_pi_ne_zero : (√π : ℂ) ≠ 0 :=</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  ofReal_ne_zero.2 (Real.sqrt_pos.2 Real.pi_pos).ne'</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a id="Gamma_half"></a><a class="no" href="#L101">101</a><span class="lk">theorem</span> Gamma_half : Gamma (1 / 2) = (√π : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">rw</span> [Gamma_one_half_eq, Real.sqrt_eq_rpow, ofReal_cpow Real.pi_pos.le]; norm_num</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a id="Gamma_three_halves"></a><a class="no" href="#L104">104</a><span class="lk">theorem</span> Gamma_three_halves : Gamma (3 / 2) = (√π : ℂ) / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">rw</span> [<span class="lk">show</span> (3 / 2 : ℂ) = 1 / 2 + 1 <span class="lk">by</span> norm_num, Gamma_add_one _ (<span class="lk">by</span> norm_num), Gamma_half]; ring</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a></span>
+<span class="ln" id="L107"><a id="isWeber_even"></a><a class="no" href="#L107">107</a><span class="lk">private</span> <span class="lk">theorem</span> isWeber_even (s : ℂ) :</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    IsWeber s (<span class="lk">fun</span> z ↦ regularizedHGFun {s / 2} {1 / 2} (z ^ 2 / 2))</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>      <span class="lk">fun</span> z ↦ z * (s / 2 * regularizedHGFun {s / 2 + 1} {1 / 2 + 1} (z ^ 2 / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">have</span> hx : ∀ z : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ z ^ 2 / 2) z z := <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    ((hasDerivAt_pow 2 z).div_const 2).congr_deriv (<span class="lk">by</span> push_cast; ring)</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ ?_, <span class="lk">fun</span> z ↦ ?_⟩</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  · <span class="lk">refine</span> ((hasDerivAt_kummer (s / 2) (1 / 2) (z ^ 2 / 2)).comp z (hx z)).congr_deriv ?_</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    ring</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  · <span class="lk">refine</span> ((hasDerivAt_id z).mul</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>      ((hasDerivAt_kummer_deriv (s / 2) (1 / 2) (z ^ 2 / 2)).comp z (hx z))).congr_deriv ?_</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    <span class="lk">have</span> h := kummer_contiguous (s / 2) (1 / 2) (z ^ 2 / 2)</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    <span class="lk">simp</span> only [id, Function.comp]</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    linear_combination -s * h</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a id="isWeber_odd"></a><a class="no" href="#L121">121</a><span class="lk">private</span> <span class="lk">theorem</span> isWeber_odd (s : ℂ) :</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    IsWeber s (<span class="lk">fun</span> z ↦ z * regularizedHGFun {(s + 1) / 2} {3 / 2} (z ^ 2 / 2))</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      <span class="lk">fun</span> z ↦ regularizedHGFun {(s + 1) / 2} {3 / 2} (z ^ 2 / 2) +</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>        z ^ 2 * ((s + 1) / 2 * regularizedHGFun {(s + 1) / 2 + 1} {3 / 2 + 1} (z ^ 2 / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">have</span> hx : ∀ z : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ z ^ 2 / 2) z z := <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    ((hasDerivAt_pow 2 z).div_const 2).congr_deriv (<span class="lk">by</span> push_cast; ring)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> h1 := <span class="lk">fun</span> z ↦ (hasDerivAt_kummer ((s + 1) / 2) (3 / 2) (z ^ 2 / 2)).comp z (hx z)</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> h2 := <span class="lk">fun</span> z ↦ (hasDerivAt_kummer_deriv ((s + 1) / 2) (3 / 2) (z ^ 2 / 2)).comp z (hx z)</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ ?_, <span class="lk">fun</span> z ↦ ?_⟩</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  · <span class="lk">refine</span> ((hasDerivAt_id z).mul (h1 z)).congr_deriv ?_</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">simp</span> only [id, Function.comp]; ring</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  · <span class="lk">refine</span> ((h1 z).add ((hasDerivAt_pow 2 z).mul (h2 z))).congr_deriv ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">have</span> h := kummer_contiguous ((s + 1) / 2) (3 / 2) (z ^ 2 / 2)</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">simp</span> only [Function.comp]</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    push_cast</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    linear_combination -(s + 1) * z * h</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a></span>
+<span class="ln" id="L138"><a id="weberH_zero"></a><a class="no" href="#L138">138</a><span class="lk">theorem</span> weberH_zero (s : ℂ) : weberH s 0 = (√π : ℂ) * 2 ^ (-(s / 2)) * (Gamma ((s + 1) / 2))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> h := sqrt_pi_mul_self</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  <span class="lk">have</span> h0 := sqrt_pi_ne_zero</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  <span class="lk">simp</span> only [weberH, zero_mul, mul_zero, add_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    zero_pow, zero_div, kummer_zero, Gamma_half, ← h]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  field_simp</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a></span>
+<span class="ln" id="L145"><a id="exists_isWeber"></a><a class="no" href="#L145">145</a><span class="lk">private</span> <span class="lk">theorem</span> exists_isWeber (s : ℂ) : ∃ y', IsWeber s (weberH s) y' ∧</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    y' 0 = -((√2 : ℂ) * √π * 2 ^ (-(s / 2)) * (Gamma (s / 2))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  <span class="lk">refine</span> ⟨_, ((isWeber_even s).const_mul _).add ((isWeber_odd s).const_mul _), ?_⟩</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> h := sqrt_pi_mul_self</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> h0 := sqrt_pi_ne_zero</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> h2 : (√2 : ℂ) * √2 = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> h3 : (√2 : ℂ) ≠ 0 := <span class="lk">by</span> intro h; <span class="lk">simp</span> [h] at h2</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">simp</span> only [zero_mul, mul_zero, add_zero, zero_add, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true,</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    zero_pow, zero_div, kummer_zero, Gamma_three_halves, ← h]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  field_simp</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  linear_combination (Gamma (s / 2))⁻¹ * h2</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a></span>
+<span class="ln" id="L158"><a id="two_cpow_half_add"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> two_cpow_half_add (s : ℂ) : (2 : ℂ) ^ (-((s + 1) / 2)) * √2 = 2 ^ (-(s / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  <span class="lk">have</span> h : (√2 : ℂ) = 2 ^ (1 / 2 : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">rw</span> [Real.sqrt_eq_rpow, ofReal_cpow (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  <span class="lk">rw</span> [h, ← cpow_add _ _ two_ne_zero]; congr 1; ring</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a></span>
+<span class="ln" id="L163"><a id="inv_Gamma_half"></a><a class="no" href="#L163">163</a><span class="lk">private</span> <span class="lk">theorem</span> inv_Gamma_half (s : ℂ) :</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    (Gamma (s / 2))⁻¹ = s / 2 * (Gamma ((s + 1 + 1) / 2))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">rw</span> [one_div_Gamma_eq_self_mul_one_div_Gamma_add_one]; congr 3; ring</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a></span>
+<span class="ln" id="L167"><a id="deriv_eq"></a><a class="no" href="#L167">167</a><span class="lk">private</span> <span class="lk">theorem</span> deriv_eq (s : ℂ) {y' : ℂ → ℂ} (h : IsWeber s (weberH s) y')</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    (h0 : y' 0 = -((√2 : ℂ) * √π * 2 ^ (-(s / 2)) * (Gamma (s / 2))⁻¹)) :</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    y' = <span class="lk">fun</span> z ↦ -s * weberH (s + 1) z := <span class="lk">by</span></span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">obtain</span> ⟨u', hu, hu0⟩ := exists_isWeber (s + 1)</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> h2 : (√2 : ℂ) * √2 = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">have</span> e := two_cpow_half_add s</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">refine</span> h.derivative.unique (hu.const_mul (-s)) ?_ ?_</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  · <span class="lk">rw</span> [h0, weberH_zero, inv_Gamma_half, ← e]</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    linear_combination (-(s / 2) * √π * 2 ^ (-((s + 1) / 2)) * (Gamma ((s + 1 + 1) / 2))⁻¹) * h2</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  · <span class="lk">simp</span> only [zero_mul, zero_add]</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">rw</span> [hu0, weberH_zero, ← e]; ring</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a></span>
+<span class="ln" id="L180"><a id="isWeber_weberH"></a><a class="no" href="#L180">180</a><span class="lk">theorem</span> isWeber_weberH (s : ℂ) : IsWeber s (weberH s) <span class="lk">fun</span> z ↦ -s * weberH (s + 1) z := <span class="lk">by</span></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">obtain</span> ⟨y', h, h0⟩ := exists_isWeber s</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  rwa [deriv_eq s h h0] at h</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a></span>
+<span class="ln" id="L184"><a id="conj_two_cpow"></a><a class="no" href="#L184">184</a><span class="lk">theorem</span> conj_two_cpow (a : ℂ) :</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    (starRingEnd ℂ) ((2 : ℂ) ^ a) = 2 ^ (starRingEnd ℂ) a := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">have</span> h2 : arg 2 ≠ π := <span class="lk">by</span></span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">rw</span> [<span class="lk">show</span> (2 : ℂ) = ((2 : ℝ) : ℂ) <span class="lk">by</span> <span class="lk">simp</span>, arg_ofReal_of_nonneg (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">exact</span> Real.pi_ne_zero.symm</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">rw</span> [cpow_conj _ _ h2, map_ofNat]</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a></span>
+<span class="ln" id="L191"><a id="weberH_conj"></a><a class="no" href="#L191">191</a><span class="lk">theorem</span> weberH_conj (s z : ℂ) : (starRingEnd ℂ) (weberH s ((starRingEnd ℂ) z)) =</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    weberH ((starRingEnd ℂ) s) z := <span class="lk">by</span></span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">have</span> h := isWeber_weberH s</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">have</span> h0 : ∀ s : ℂ, (starRingEnd ℂ) (weberH s 0) = weberH ((starRingEnd ℂ) s) 0 := <span class="lk">by</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    intro s</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">simp</span> only [weberH_zero, map_mul, map_inv₀, conj_ofReal, ← Gamma_conj, conj_two_cpow,</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      map_neg, map_div₀, map_add, map_one, map_ofNat]</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">have</span> hc : IsWeber ((starRingEnd ℂ) s) (<span class="lk">fun</span> z ↦ (starRingEnd ℂ) (weberH s ((starRingEnd ℂ) z)))</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      <span class="lk">fun</span> z ↦ (starRingEnd ℂ) (-s * weberH (s + 1) ((starRingEnd ℂ) z)) := <span class="lk">by</span></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    constructor</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    · intro z</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      <span class="lk">have</span> := (h.1 ((starRingEnd ℂ) z)).conj_conj</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>      rwa [conj_conj] at this</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    · intro z</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>      <span class="lk">have</span> := (h.2 ((starRingEnd ℂ) z)).conj_conj</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      <span class="lk">rw</span> [conj_conj] at this</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      <span class="lk">exact</span> this.congr_deriv (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  <span class="lk">refine</span> congrFun (hc.unique (isWeber_weberH _) (<span class="lk">by</span> <span class="lk">simp</span> [h0]) ?_) z</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">simp</span> only [map_zero, map_mul, map_neg, h0, map_add, map_one]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a></span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a><span class="lc">/-- The derivative [DLMF 12.8.9]. -/</span></span>
+<span class="ln" id="L212"><a id="hasDerivAt_weberH"></a><a class="no" href="#L212">212</a><span class="lk">theorem</span> hasDerivAt_weberH (s z : ℂ) : HasDerivAt (weberH s) (-s * weberH (s + 1) z) z :=</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  (isWeber_weberH s).1 z</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a></span>
+<span class="ln" id="L215"><a id="differentiable_weberH"></a><a class="no" href="#L215">215</a><span class="lk">theorem</span> differentiable_weberH (s : ℂ) : Differentiable ℂ (weberH s) := <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  (hasDerivAt_weberH s z).differentiableAt</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a></span>
+<span class="ln" id="L218"><a id="weberH_zero_left"></a><a class="no" href="#L218">218</a>@[<span class="lk">simp</span>] <span class="lk">theorem</span> weberH_zero_left (z : ℂ) : weberH 0 z = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">have</span> h : IsWeber 0 (<span class="lk">fun</span> _ ↦ (1 : ℂ)) <span class="lk">fun</span> _ ↦ 0 :=</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    ⟨<span class="lk">fun</span> z ↦ hasDerivAt_const z _, <span class="lk">fun</span> z ↦ (hasDerivAt_const z _).congr_deriv (<span class="lk">by</span> <span class="lk">simp</span>)⟩</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">refine</span> congrFun ((isWeber_weberH 0).unique h ?_ (<span class="lk">by</span> <span class="lk">simp</span>)) z</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">rw</span> [weberH_zero, zero_div, neg_zero, cpow_zero, zero_add, Gamma_half]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  field_simp [sqrt_pi_ne_zero]</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a></span>
+<span class="ln" id="L225"><a id="recurrence_aux"></a><a class="no" href="#L225">225</a><span class="lk">private</span> <span class="lk">theorem</span> recurrence_aux {s : ℂ} (hs : s ≠ 0) (z : ℂ) :</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    weberH s z = z * weberH (s + 1) z + (s + 1) * weberH (s + 2) z := <span class="lk">by</span></span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> h1 := (isWeber_weberH s).2 z</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> h2 := (hasDerivAt_weberH (s + 1) z).const_mul (-s)</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> h3 := h1.unique h2</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">rw</span> [<span class="lk">show</span> s + 1 + 1 = s + 2 <span class="lk">by</span> ring] at h3</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">refine</span> mul_left_cancel₀ hs ?_</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  linear_combination h3</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a></span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a><span class="lc">/-- The three-term recurrence [DLMF 12.8.1]. -/</span></span>
+<span class="ln" id="L235"><a id="weberH_recurrence"></a><a class="no" href="#L235">235</a><span class="lk">theorem</span> weberH_recurrence (s z : ℂ) :</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    weberH s z = z * weberH (s + 1) z + (s + 1) * weberH (s + 2) z := <span class="lk">by</span></span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  rcases eq_or_ne s 0 <span class="lk">with</span> rfl | hs</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  · <span class="lk">have</span> hd : ∀ z, HasDerivAt (<span class="lk">fun</span> z ↦ z * weberH (0 + 1) z + (0 + 1) * weberH (0 + 2) z) 0 z := <span class="lk">by</span></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>      intro z</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      <span class="lk">refine</span> (((hasDerivAt_id z).mul (hasDerivAt_weberH (0 + 1) z)).add</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>        ((hasDerivAt_weberH (0 + 2) z).const_mul (0 + 1))).congr_deriv ?_</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>      <span class="lk">have</span> h := recurrence_aux one_ne_zero z</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      norm_num at h ⊢</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>      linear_combination h</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    <span class="lk">have</span> h1 := is_const_of_deriv_eq_zero (<span class="lk">fun</span> z ↦ (hd z).differentiableAt)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      (<span class="lk">fun</span> z ↦ (hd z).deriv) z 0</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    <span class="lk">rw</span> [weberH_zero_left, h1, zero_mul, zero_add, weberH_zero,</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      <span class="lk">show</span> ((0 + 2 + 1) / 2 : ℂ) = 3 / 2 <span class="lk">by</span> norm_num, Gamma_three_halves,</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>      <span class="lk">show</span> (-((0 + 2) / 2) : ℂ) = -1 <span class="lk">by</span> norm_num, cpow_neg_one]</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    field_simp [sqrt_pi_ne_zero]</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    norm_num</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  · <span class="lk">exact</span> recurrence_aux hs z</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a></span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a><span class="lc">/-! ### The connection formula -/</span></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a></span>
+<span class="ln" id="L256"><a id="inv_Gamma_duplication"></a><a class="no" href="#L256">256</a><span class="lk">private</span> <span class="lk">theorem</span> inv_Gamma_duplication (s : ℂ) : (Gamma (s / 2))⁻¹ * (Gamma ((s + 1) / 2))⁻¹ * √π =</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    (Gamma s)⁻¹ * (2 ^ (-(s / 2)))⁻¹ * (2 ^ (-(s / 2)))⁻¹ / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">have</span> h := congrArg Inv.inv (Gamma_mul_Gamma_add_half (s / 2))</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">rw</span> [<span class="lk">show</span> s / 2 + 1 / 2 = (s + 1) / 2 <span class="lk">by</span> ring, <span class="lk">show</span> 2 * (s / 2) = s <span class="lk">by</span> ring, mul_inv, mul_inv,</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    mul_inv, ← cpow_neg] at h</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  <span class="lk">have</span> h1 : (2 : ℂ) ^ (-(1 - s)) = (2 ^ (-(s / 2)))⁻¹ * (2 ^ (-(s / 2)))⁻¹ / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    <span class="lk">rw</span> [← cpow_neg, ← cpow_add _ _ two_ne_zero, <span class="lk">show</span> -(1 - s) = - -(s / 2) + - -(s / 2) - 1 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      cpow_sub _ _ two_ne_zero, cpow_one]</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>  <span class="lk">rw</span> [h, h1]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  field_simp [sqrt_pi_ne_zero]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a></span>
+<span class="ln" id="L267"><a id="inv_Gamma_reflection"></a><a class="no" href="#L267">267</a><span class="lk">private</span> <span class="lk">theorem</span> inv_Gamma_reflection (s : ℂ) :</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    π * (Gamma (s / 2))⁻¹ * (Gamma ((1 - s + 1) / 2))⁻¹ = sin (π * (s / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  <span class="lk">have</span> h := congrArg Inv.inv (Gamma_mul_Gamma_one_sub (s / 2))</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">rw</span> [mul_inv, inv_div, <span class="lk">show</span> 1 - s / 2 = (1 - s + 1) / 2 <span class="lk">by</span> ring] at h</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  <span class="lk">rw</span> [mul_assoc, h, mul_div_cancel₀ _ (ofReal_ne_zero.2 Real.pi_ne_zero)]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a></span>
+<span class="ln" id="L273"><a id="connection_zero"></a><a class="no" href="#L273">273</a><span class="lk">private</span> <span class="lk">theorem</span> connection_zero (s : ℂ) : weberH s 0 * (1 - exp (π * s * I)) =</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    √2 * √π * (Gamma s)⁻¹ * exp (π * (s - 1) / 2 * I) * weberH (1 - s) 0 := <span class="lk">by</span></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">have</span> hs : sin (π * (s / 2)) = (exp (-(π * s / 2 * I)) - exp (π * s / 2 * I)) * I / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    <span class="lk">rw</span> [sin]; congr 5 &lt;;&gt; ring_nf</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  <span class="lk">have</span> e1 : exp (π * s * I) = exp (π * s / 2 * I) * exp (π * s / 2 * I) := <span class="lk">by</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  <span class="lk">have</span> e2 : exp (-(π * s / 2 * I)) * exp (π * s / 2 * I) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>  <span class="lk">have</span> e3 : exp (π * (s - 1) / 2 * I) = -I * exp (π * s / 2 * I) := <span class="lk">by</span></span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    <span class="lk">rw</span> [<span class="lk">show</span> π * (s - 1) / 2 * I = -(π / 2 * I) + π * s / 2 * I <span class="lk">by</span> ring, exp_add, exp_neg,</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      exp_pi_div_two_mul_I, inv_I]</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">have</span> hr := inv_Gamma_reflection s</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">have</span> hd := inv_Gamma_duplication s</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> hp := sqrt_pi_mul_self</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> e4 : (2 : ℂ) ^ (-((1 - s) / 2)) * √2 = (2 ^ (-(s / 2)))⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    <span class="lk">have</span> := two_cpow_half_add (-s)</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">rw</span> [<span class="lk">show</span> (-s + 1) / 2 = (1 - s) / 2 <span class="lk">by</span> ring] at this</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">rw</span> [this, ← cpow_neg]; congr 1; ring</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> h2 : (2 : ℂ) ^ (-(s / 2)) ≠ 0 := <span class="lk">by</span> <span class="lk">simp</span> [cpow_eq_zero_iff]</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">rw</span> [hs] at hr</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">rw</span> [weberH_zero, weberH_zero, e1, e3]</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">set</span> E := exp (π * s / 2 * I)</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">set</span> E' := exp (-(π * s / 2 * I))</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">set</span> A := (Gamma (s / 2))⁻¹</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">set</span> B := (Gamma ((s + 1) / 2))⁻¹</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">set</span> D := (Gamma s)⁻¹</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">set</span> F := (Gamma ((1 - s + 1) / 2))⁻¹</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">set</span> T := (2 : ℂ) ^ (-(s / 2))</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> h3 : √π * A * B = D * (T⁻¹ * T⁻¹) / 2 := <span class="lk">by</span> linear_combination hd</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> h4 : 1 - E * E = -2 * I * E * (π * A * F) := <span class="lk">by</span></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    <span class="lk">rw</span> [hr]; linear_combination (1 - E * E) * I_sq + e2 * I ^ 2</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">have</span> h5 : √2 * √π * D * (-I * E) * (√π * 2 ^ (-((1 - s) / 2)) * F) =</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      π * D * (-I * E) * T⁻¹ * F := <span class="lk">by</span></span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    linear_combination √π * √π * D * (-I * E) * F * e4 + D * (-I * E) * T⁻¹ * F * hp</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">rw</span> [h5, h4]</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">have</span> h6 : T * T⁻¹ = 1 := mul_inv_cancel₀ h2</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  linear_combination (-2 * I * E * π * F * T) * h3 - I * E * π * F * D * T⁻¹ * h6</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a></span>
+<span class="ln" id="L310"><a id="isWeber_neg"></a><a class="no" href="#L310">310</a><span class="lk">private</span> <span class="lk">theorem</span> isWeber_neg (s : ℂ) :</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    IsWeber s (<span class="lk">fun</span> z ↦ weberH s (-z)) <span class="lk">fun</span> z ↦ s * weberH (s + 1) (-z) := <span class="lk">by</span></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ ?_, <span class="lk">fun</span> z ↦ ?_⟩</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  · <span class="lk">refine</span> ((hasDerivAt_weberH s (-z)).comp z (hasDerivAt_neg z)).congr_deriv ?_</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    ring</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>  · <span class="lk">refine</span> (((hasDerivAt_weberH (s + 1) (-z)).comp z (hasDerivAt_neg z)).const_mul s).congr_deriv ?_</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    <span class="lk">rw</span> [<span class="lk">show</span> s + 1 + 1 = s + 2 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    linear_combination -s * weberH_recurrence s (-z)</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a></span>
+<span class="ln" id="L319"><a id="isWeber_rotate"></a><a class="no" href="#L319">319</a><span class="lk">private</span> <span class="lk">theorem</span> isWeber_rotate (s : ℂ) :</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    IsWeber s (<span class="lk">fun</span> z ↦ exp (z ^ 2 / 2) * weberH (1 - s) (I * z)) <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      exp (z ^ 2 / 2) * (z * weberH (1 - s) (I * z) +</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>        I * (-(1 - s) * weberH (1 - s + 1) (I * z))) := <span class="lk">by</span></span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  <span class="lk">have</span> hI : ∀ z : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ I * z) I z := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">simpa</span> using (hasDerivAt_id z).const_mul I</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">have</span> he : ∀ z : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ exp (z ^ 2 / 2)) (exp (z ^ 2 / 2) * z) z := <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    (((hasDerivAt_pow 2 z).div_const 2).cexp).congr_deriv (<span class="lk">by</span> push_cast; ring)</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  <span class="lk">have</span> h1 := <span class="lk">fun</span> z ↦ ((isWeber_weberH (1 - s)).1 (I * z)).comp z (hI z)</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">have</span> h2 := <span class="lk">fun</span> z ↦ ((isWeber_weberH (1 - s)).2 (I * z)).comp z (hI z)</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ ((he z).mul (h1 z)).congr_deriv ?_, <span class="lk">fun</span> z ↦</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    ((he z).mul (((hasDerivAt_id z).mul (h1 z)).add ((h2 z).const_mul I))).congr_deriv ?_⟩</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  · <span class="lk">simp</span> only [Function.comp]; ring</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  · <span class="lk">simp</span> only [Function.comp, id, Pi.add_apply, Pi.mul_apply]</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    linear_combination (exp (z ^ 2 / 2) * ((1 - s) * weberH (1 - s) (I * z) +</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      I * z * (-(1 - s) * weberH (1 - s + 1) (I * z)))) * I_sq</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a><span class="lc">/-- **The connection formula** [DLMF 12.2.19]. -/</span></span>
+<span class="ln" id="L337"><a id="weberH_connection"></a><a class="no" href="#L337">337</a><span class="lk">theorem</span> weberH_connection (s z : ℂ) : weberH s z = exp (π * s * I) * weberH s (-z) +</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    √2 * √π * (Gamma s)⁻¹ * exp (π * (s - 1) / 2 * I) *</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      (exp (z ^ 2 / 2) * weberH (1 - s) (I * z)) := <span class="lk">by</span></span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">refine</span> congrFun ((isWeber_weberH s).unique (((isWeber_neg s).const_mul _).add</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>    ((isWeber_rotate s).const_mul _)) ?_ ?_) z</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  · <span class="lk">have</span> h := connection_zero s</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>    <span class="lk">simp</span> only [neg_zero, mul_zero, ne_eq, OfNat.ofNat_ne_zero, not_false_eq_true, zero_pow,</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>      zero_div, exp_zero, one_mul]</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    linear_combination h</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  · <span class="lk">have</span> h := connection_zero (s + 1)</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">have</span> h1 := weberH_recurrence (-s) 0</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">have</span> e1 : exp (π * (s + 1) * I) = -exp (π * s * I) := <span class="lk">by</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>      <span class="lk">rw</span> [mul_add, add_mul, exp_add, mul_one, exp_pi_mul_I]; ring</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>    <span class="lk">have</span> e2 : exp (π * (s + 1 - 1) / 2 * I) = I * exp (π * (s - 1) / 2 * I) := <span class="lk">by</span></span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>      <span class="lk">rw</span> [<span class="lk">show</span> π * (s + 1 - 1) / 2 * I = π / 2 * I + π * (s - 1) / 2 * I <span class="lk">by</span> ring, exp_add,</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>        exp_pi_div_two_mul_I]</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    <span class="lk">have</span> e3 := one_div_Gamma_eq_self_mul_one_div_Gamma_add_one s</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">rw</span> [e1, e2, <span class="lk">show</span> 1 - (s + 1) = -s <span class="lk">by</span> ring, h1, <span class="lk">show</span> -s + 2 = 1 - s + 1 <span class="lk">by</span> ring] at h</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">simp</span> only [neg_zero, mul_zero, zero_mul, zero_add, ne_eq, OfNat.ofNat_ne_zero,</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>      not_false_eq_true, zero_pow, zero_div, exp_zero, one_mul]</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    <span class="lk">rw</span> [e3]</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>    linear_combination -s * h</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a><span class="lc">/-! ### Integral representation -/</span></span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a></span>
+<span class="ln" id="L362"><a id="half_cpow"></a><a class="no" href="#L362">362</a><span class="lk">theorem</span> half_cpow (a : ℂ) : (1 / 2 : ℂ) ^ (-a) = 2 ^ a := <span class="lk">by</span></span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  <span class="lk">have</span> h : arg 2 ≠ π := <span class="lk">by</span></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>    <span class="lk">rw</span> [<span class="lk">show</span> (2 : ℂ) = ((2 : ℝ) : ℂ) <span class="lk">by</span> push_cast; rfl, arg_ofReal_of_nonneg (<span class="lk">by</span> norm_num)]</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    <span class="lk">exact</span> Real.pi_pos.ne</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  <span class="lk">rw</span> [one_div, inv_cpow _ _ h, cpow_neg, inv_inv]</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a></span>
+<span class="ln" id="L368"><a id="re_exp_pos"></a><a class="no" href="#L368">368</a><span class="lk">private</span> <span class="lk">theorem</span> re_exp_pos {φ : ℝ} (h : |φ| &lt; π / 2) : 0 &lt; (exp (φ * I)).re := <span class="lk">by</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">rw</span> [exp_ofReal_mul_I_re]; <span class="lk">exact</span> Real.cos_pos_of_mem_Ioo (abs_lt.1 h)</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a></span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a><span class="lc">/-- The integral representation [DLMF 12.5.1], along the ray `arg t = φ`, for `|φ| &lt; π / 4`. -/</span></span>
+<span class="ln" id="L372"><a id="Gamma_mul_weberH"></a><a class="no" href="#L372">372</a><span class="lk">theorem</span> Gamma_mul_weberH {s : ℂ} (hs : 0 &lt; s.re) {φ : ℝ} (hφ : |φ| &lt; π / 4) (z : ℂ) :</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    Gamma s * weberH s z =</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>      exp (φ * s * I) * gaussLaplace (exp ((2 * φ : ℝ) * I)) s (exp (φ * I) * z) := <span class="lk">by</span></span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  <span class="lk">have</span> hc : 0 &lt; (exp ((2 * φ : ℝ) * I)).re := re_exp_pos (<span class="lk">by</span> <span class="lk">rw</span> [abs_mul, abs_two]; linarith)</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> hconv : ∀ w, GaussLaplaceConv (exp ((2 * φ : ℝ) * I)) w := <span class="lk">fun</span> w ↦ Or.inl hc</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>  <span class="lk">have</span> hs1 : 0 &lt; (s + 1).re := <span class="lk">by</span> <span class="lk">simp</span>; linarith</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>  <span class="lk">have</span> hl : ∀ z : ℂ, HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ exp (φ * I) * z) (exp (φ * I)) z := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    <span class="lk">simpa</span> using (hasDerivAt_id z).const_mul (exp (φ * I))</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>  <span class="lk">have</span> e2 : exp ((2 * φ : ℝ) * I) = exp (φ * I) * exp (φ * I) := <span class="lk">by</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>    <span class="lk">rw</span> [← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">have</span> hW : IsWeber s</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>      (<span class="lk">fun</span> z ↦ exp (φ * s * I) * gaussLaplace (exp ((2 * φ : ℝ) * I)) s (exp (φ * I) * z))</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>      <span class="lk">fun</span> z ↦ exp (φ * s * I) * (-(exp (φ * I) *</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>        gaussLaplace (exp ((2 * φ : ℝ) * I)) (s + 1) (exp (φ * I) * z))) := <span class="lk">by</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ ?_, <span class="lk">fun</span> z ↦ ?_⟩</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    · <span class="lk">refine</span> (((hasDerivAt_gaussLaplace (hconv _) hs).comp z (hl z)).const_mul _).congr_deriv ?_</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      ring</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    · <span class="lk">refine</span> ((((hasDerivAt_gaussLaplace (hconv _) hs1).comp z (hl z)).const_mul</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>        (exp (φ * I))).fun_neg.const_mul _).congr_deriv ?_</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>      <span class="lk">have</span> h := gaussLaplace_by_parts (hconv (exp (φ * I) * z)) hs</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>      <span class="lk">rw</span> [<span class="lk">show</span> s + 1 + 1 = s + 2 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>      nth_rw 1 [e2] at h</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      linear_combination exp (φ * s * I) * h</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  <span class="lk">have</span> hval : ∀ a : ℂ, 0 &lt; a.re → exp (φ * a * I) * gaussLaplace (exp ((2 * φ : ℝ) * I)) a 0 =</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>      1 / 2 * 2 ^ (a / 2) * Gamma (a / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    intro a ha</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>    <span class="lk">have</span> h1 : (exp ((2 * φ : ℝ) * I) / 2) ^ (-(a / 2)) = exp (-(φ * a * I)) * 2 ^ (a / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>      <span class="lk">rw</span> [div_eq_mul_one_div, exp_mul_cpow (<span class="lk">by</span> norm_num), half_cpow]</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      · congr 2; push_cast; ring</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>      · <span class="lk">have</span> h0 : arg (1 / 2 : ℂ) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>          <span class="lk">rw</span> [<span class="lk">show</span> (1 / 2 : ℂ) = ((1 / 2 : ℝ) : ℂ) <span class="lk">by</span> push_cast; rfl]</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>          <span class="lk">exact</span> arg_ofReal_of_nonneg (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>        <span class="lk">rw</span> [h0, zero_add]</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>        constructor &lt;;&gt; linarith [(abs_lt.1 hφ).1, (abs_lt.1 hφ).2]</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>    <span class="lk">have</span> h2 : exp (φ * a * I) * exp (-(φ * a * I)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>    <span class="lk">rw</span> [gaussLaplace_zero_right hc ha, h1]</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>    linear_combination (1 / 2 * 2 ^ (a / 2) * Gamma (a / 2)) * h2</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">have</span> hT : (2 : ℂ) ^ (-(s / 2)) * 2 ^ (s / 2) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    <span class="lk">rw</span> [← cpow_add _ _ two_ne_zero]; <span class="lk">simp</span></span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">have</span> hG0 : Gamma s ≠ 0 := Gamma_ne_zero_of_re_pos hs</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">have</span> hG1 : Gamma (s / 2) ≠ 0 := Gamma_ne_zero_of_re_pos (<span class="lk">by</span> <span class="lk">simpa</span> using hs)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lk">have</span> hG2 : Gamma ((s + 1) / 2) ≠ 0 := Gamma_ne_zero_of_re_pos (<span class="lk">by</span> <span class="lk">simp</span>; linarith)</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  <span class="lk">have</span> hd := Gamma_mul_Gamma_add_half (s / 2)</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">have</span> hT0 : (2 : ℂ) ^ (-(s / 2)) ≠ 0 := left_ne_zero_of_mul_eq_one hT</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  <span class="lk">have</span> e5 : (2 : ℂ) ^ (1 - s) = 2 * (2 ^ (-(s / 2)) * 2 ^ (-(s / 2))) := <span class="lk">by</span></span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">rw</span> [← cpow_add _ _ two_ne_zero, sub_eq_add_neg, cpow_add _ _ two_ne_zero, cpow_one]</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    congr 2; ring</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>  <span class="lk">rw</span> [<span class="lk">show</span> s / 2 + 1 / 2 = (s + 1) / 2 <span class="lk">by</span> ring, <span class="lk">show</span> 2 * (s / 2) = s <span class="lk">by</span> ring, e5] at hd</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">refine</span> congrFun (((isWeber_weberH s).const_mul (Gamma s)).unique hW ?_ ?_) z</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  · <span class="lk">rw</span> [mul_zero, hval s hs, weberH_zero]</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    field_simp</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    linear_combination -(2 ^ (s / 2)) * hd - 2 * Gamma s * √π * 2 ^ (-(s / 2)) * hT</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>  · <span class="lk">have</span> e6 : exp (φ * (s + 1) * I) = exp (φ * s * I) * exp (φ * I) := <span class="lk">by</span></span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">have</span> h := hval (s + 1) hs1</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    <span class="lk">have</span> e7 : (2 : ℂ) ^ ((s + 1) / 2) = 2 ^ (s / 2) * √2 := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>      <span class="lk">have</span> := two_cpow_half_add (-(s + 1))</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>      <span class="lk">rw</span> [<span class="lk">show</span> -((-(s + 1) + 1) / 2) = s / 2 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>        <span class="lk">show</span> -(-(s + 1) / 2) = (s + 1) / 2 <span class="lk">by</span> ring] at this</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>      <span class="lk">exact</span> this.symm</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>    <span class="lk">rw</span> [e6, e7] at h</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    <span class="lk">rw</span> [mul_zero, weberH_zero, <span class="lk">show</span> (s + 1 + 1) / 2 = s / 2 + 1 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>    <span class="lk">have</span> hs0' : s ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hs</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    <span class="lk">rw</span> [Gamma_add_one _ (div_ne_zero hs0' two_ne_zero)]</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>    <span class="lk">have</span> e8 := two_cpow_half_add s</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">have</span> h22 : (√2 : ℂ) * √2 = 2 := <span class="lk">by</span></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>      <span class="lk">rw</span> [← ofReal_mul, Real.mul_self_sqrt (<span class="lk">by</span> norm_num)]; norm_num</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    <span class="lk">have</span> e9 : (2 : ℂ) ^ (-((s + 1) / 2)) * 2 = 2 ^ (-(s / 2)) * √2 := <span class="lk">by</span></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>      <span class="lk">rw</span> [← e8, mul_assoc, h22]</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>    trans -(1 / 2 * (2 ^ (s / 2) * √2) * Gamma ((s + 1) / 2))</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    · field_simp</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>      linear_combination (2 ^ (s / 2) * √2) * hd - 2 * Gamma s * √π * e9 +</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>        2 * √2 * Gamma s * √π * 2 ^ (-(s / 2)) * hT</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    · <span class="lk">rw</span> [← h]; ring</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a></span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a><span class="lc">/-! ### The expansion at infinity -/</span></span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a id="norm_cpow_le_exp"></a><a class="no" href="#L450">450</a><span class="lk">theorem</span> norm_cpow_le_exp {z : ℂ} (hz : z ≠ 0) (h : |arg z| ≤ π) (s : ℂ) :</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>    ‖z ^ s‖ ≤ ‖z‖ ^ s.re * Real.exp (π * |s.im|) := <span class="lk">by</span></span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  <span class="lk">rw</span> [norm_cpow_of_ne_zero hz, div_eq_mul_inv, ← Real.exp_neg]</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>  gcongr</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  calc -(arg z * s.im) ≤ |arg z * s.im| := neg_le_abs _</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>    _ = |arg z| * |s.im| := abs_mul _ _</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>    _ ≤ _ := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a></span>
+<span class="ln" id="L458"><a id="asymptotics_of_re_pos"></a><a class="no" href="#L458">458</a><span class="lk">private</span> <span class="lk">theorem</span> asymptotics_of_re_pos {s : ℂ} (hs : 0 &lt; s.re) : ∃ C : ℝ, 0 ≤ C ∧ ∀ z : ℂ,</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    z ≠ 0 → |arg z| ≤ 13 * π / 24 →</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>      ‖z ^ s * weberH s z - (1 - s * (s + 1) / 2 * (z ^ 2)⁻¹)‖ ≤ C / ‖z‖ ^ 4 := <span class="lk">by</span></span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>  <span class="lk">obtain</span> ⟨C, hC0, hC⟩ := exists_gaussLaplace_asymptotics hs</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  <span class="lk">have</span> hG : Gamma s ≠ 0 := Gamma_ne_zero_of_re_pos hs</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>  <span class="lk">refine</span> ⟨‖(Gamma s)⁻¹‖ * Real.exp (π * |s.im|) * Real.exp (π * |s.im|) * C, <span class="lk">by</span> positivity,</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    <span class="lk">fun</span> z h0 hz ↦ ?_⟩</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">obtain</span> ⟨φ, hφ, hφ'⟩ : ∃ φ : ℝ, |φ| ≤ 5 * π / 24 ∧ |arg z + φ| ≤ π / 3 := <span class="lk">by</span></span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>    <span class="lk">rw</span> [abs_le] at hz</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    rcases le_total 0 (arg z) <span class="lk">with</span> h | h</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>    · <span class="lk">exact</span> ⟨-(5 * π / 24), <span class="lk">by</span> <span class="lk">rw</span> [abs_neg, abs_of_pos (<span class="lk">by</span> linarith)],</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>        abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩⟩</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    · <span class="lk">exact</span> ⟨5 * π / 24, <span class="lk">by</span> <span class="lk">rw</span> [abs_of_pos (<span class="lk">by</span> linarith)], abs_le.2 ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩⟩</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">have</span> hφ1 := abs_le.1 hφ</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>  <span class="lk">have</span> hφ2 := abs_le.1 hφ'</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  <span class="lk">have</span> hmem : arg z + φ ∈ Ioc (-π) π := ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  <span class="lk">have</span> hw0 : exp (φ * I) * z ≠ 0 := mul_ne_zero (exp_ne_zero _) h0</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  <span class="lk">have</span> hrep := Gamma_mul_weberH hs (φ := φ) (<span class="lk">by</span> linarith) z</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>  <span class="lk">have</span> hc : 0 ≤ (exp ((2 * φ : ℝ) * I)).re := <span class="lk">by</span></span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    <span class="lk">rw</span> [exp_ofReal_mul_I_re]</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    <span class="lk">exact</span> Real.cos_nonneg_of_mem_Icc ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  <span class="lk">have</span> hb := hC (exp ((2 * φ : ℝ) * I)) (exp (φ * I) * z) hc (norm_exp_ofReal_mul_I _).le hw0</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    (norm_le_two_mul_re (<span class="lk">by</span> rwa [arg_exp_mul h0 hmem]))</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>  <span class="lk">rw</span> [exp_mul_cpow h0 hmem, exp_mul_cpow h0 hmem, norm_mul, norm_exp_ofReal_mul_I, one_mul] at hb</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>  <span class="lk">set</span> Q := gaussLaplace (exp ((2 * φ : ℝ) * I)) s (exp (φ * I) * z)</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>  <span class="lk">have</span> e1 : exp (φ * s * I) * exp (φ * -s * I) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add]; ring_nf; <span class="lk">simp</span></span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>  <span class="lk">have</span> e2 : exp (φ * s * I) * (exp ((2 * φ : ℝ) * I) * exp (φ * -(s + 2) * I)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; push_cast; ring_nf; <span class="lk">simp</span></span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>  <span class="lk">have</span> e3 : z ^ s * z ^ (-s) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← cpow_add _ _ h0]; <span class="lk">simp</span></span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  <span class="lk">have</span> e4 : z ^ s * z ^ (-(s + 2)) = (z ^ 2)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>    <span class="lk">rw</span> [← cpow_add _ _ h0, <span class="lk">show</span> s + -(s + 2) = -((2 : ℕ) : ℂ) <span class="lk">by</span> push_cast; ring, cpow_neg,</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>      cpow_natCast]</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>  <span class="lk">have</span> hs0 : s ≠ 0 := <span class="lk">by</span> rintro rfl; <span class="lk">simp</span> at hs</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  <span class="lk">have</span> hs1 : s + 1 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>    intro h; <span class="lk">have</span> := congrArg re h; <span class="lk">simp</span> at this; linarith</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>  <span class="lk">have</span> e5 : Gamma (s + 2) = (s + 1) * (s * Gamma s) := <span class="lk">by</span></span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    <span class="lk">rw</span> [<span class="lk">show</span> s + 2 = s + 1 + 1 <span class="lk">by</span> ring, Gamma_add_one _ hs1, Gamma_add_one _ hs0]</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  <span class="lk">have</span> key : z ^ s * weberH s z - (1 - s * (s + 1) / 2 * (z ^ 2)⁻¹) =</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>      (Gamma s)⁻¹ * z ^ s * exp (φ * s * I) *</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>        (Q - (exp (φ * -s * I) * z ^ (-s) * Gamma s - exp ((2 * φ : ℝ) * I) / 2 *</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>          (exp (φ * -(s + 2) * I) * z ^ (-(s + 2)) * Gamma (s + 2)))) := <span class="lk">by</span></span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>    <span class="lk">rw</span> [e5]</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    <span class="lk">have</span> hG' : (Gamma s)⁻¹ * Gamma s = 1 := inv_mul_cancel₀ hG</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>    linear_combination (Gamma s)⁻¹ * z ^ s * hrep - z ^ s * weberH s z * hG' +</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>      (Gamma s)⁻¹ * Gamma s * z ^ s * z ^ (-s) * e1 + (Gamma s)⁻¹ * Gamma s * e3 + hG' -</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>      (Gamma s)⁻¹ * Gamma s * s * (s + 1) / 2 * (z ^ s * z ^ (-(s + 2)) * e2 + e4) -</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>      s * (s + 1) / 2 * (z ^ 2)⁻¹ * hG'</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>  <span class="lk">have</span> hexp : ‖exp (φ * s * I)‖ ≤ Real.exp (π * |s.im|) := <span class="lk">by</span></span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>    <span class="lk">rw</span> [norm_exp]</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>    <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>    <span class="lk">have</span> : (φ * s * I).re = -(φ * s.im) := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    <span class="lk">rw</span> [this]</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    calc -(φ * s.im) ≤ |φ * s.im| := neg_le_abs _</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>      _ = |φ| * |s.im| := abs_mul _ _</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>      _ ≤ _ := <span class="lk">by</span> gcongr; linarith</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">have</span> hn : 0 &lt; ‖z‖ := norm_pos_iff.2 h0</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  <span class="lk">rw</span> [key, norm_mul, norm_mul, norm_mul]</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>  calc _ ≤ ‖(Gamma s)⁻¹‖ * (‖z‖ ^ s.re * Real.exp (π * |s.im|)) * Real.exp (π * |s.im|) *</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>        (C * ‖z‖ ^ (-(s.re + 4))) := <span class="lk">by</span></span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>        gcongr</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>        <span class="lk">exact</span> norm_cpow_le_exp h0 (abs_arg_le_pi z) s</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>    _ = ‖(Gamma s)⁻¹‖ * Real.exp (π * |s.im|) * Real.exp (π * |s.im|) * C *</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>        (‖z‖ ^ s.re * ‖z‖ ^ (-(s.re + 4))) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>    _ = _ := <span class="lk">by</span></span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>        <span class="lk">rw</span> [← Real.rpow_add hn, <span class="lk">show</span> s.re + -(s.re + 4) = -((4 : ℕ) : ℝ) <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>          Real.rpow_neg hn.le, Real.rpow_natCast, div_eq_mul_inv]</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a></span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a><span class="lc">/-- **The expansion at infinity** [DLMF 12.9.1], uniformly in the sector</span></span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a><span class="lc">`|arg z| ≤ 13 π / 24`, which is larger than a half-plane, for every complex order. -/</span></span>
+<span class="ln" id="L528"><a id="exists_weberH_asymptotics"></a><a class="no" href="#L528">528</a><span class="lk">theorem</span> exists_weberH_asymptotics (s : ℂ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ z : ℂ,</span>
+<span class="ln" id="L529"><a class="no" href="#L529">529</a>    1 ≤ ‖z‖ → |arg z| ≤ 13 * π / 24 →</span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>      ‖z ^ s * weberH s z - (1 - s * (s + 1) / 2 * (z ^ 2)⁻¹)‖ ≤ C / ‖z‖ ^ 4 := <span class="lk">by</span></span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>  <span class="lk">have</span> key : ∀ (n : ℕ) (s : ℂ), -(n : ℝ) &lt; s.re → ∃ C : ℝ, 0 ≤ C ∧ ∀ z : ℂ,</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>      1 ≤ ‖z‖ → |arg z| ≤ 13 * π / 24 →</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>        ‖z ^ s * weberH s z - (1 - s * (s + 1) / 2 * (z ^ 2)⁻¹)‖ ≤ C / ‖z‖ ^ 4 := <span class="lk">by</span></span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>    intro n</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>    induction n <span class="lk">with</span></span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>    | zero =&gt;</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>      intro s hs</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>      <span class="lk">obtain</span> ⟨C, h0, h⟩ := asymptotics_of_re_pos (s := s) (<span class="lk">by</span> <span class="lk">simpa</span> using hs)</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>      <span class="lk">exact</span> ⟨C, h0, <span class="lk">fun</span> z hz ↦ h z (norm_pos_iff.1 (<span class="lk">by</span> linarith))⟩</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a>    | succ n ih =&gt;</span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a>      intro s hs</span>
+<span class="ln" id="L542"><a class="no" href="#L542">542</a>      push_cast at hs</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>      <span class="lk">obtain</span> ⟨C, hC0, hC⟩ := ih (s + 1) (<span class="lk">by</span> <span class="lk">simp</span>; linarith)</span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>      <span class="lk">obtain</span> ⟨D, hD0, hD⟩ := ih (s + 2) (<span class="lk">by</span> <span class="lk">simp</span>; linarith)</span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>      <span class="lk">refine</span> ⟨C + ‖s + 1‖ * (‖(s + 2) * (s + 2 + 1) / 2‖ + D), <span class="lk">by</span> positivity, <span class="lk">fun</span> z hz ha ↦ ?_⟩</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>      <span class="lk">have</span> h0 : z ≠ 0 := norm_pos_iff.1 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>      <span class="lk">have</span> hn : 0 &lt; ‖z‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>      <span class="lk">have</span> e1 : z ^ (s + 1) = z ^ s * z := <span class="lk">by</span> <span class="lk">rw</span> [cpow_add _ _ h0, cpow_one]</span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>      <span class="lk">have</span> e2 : z ^ (s + 2) = z ^ s * z ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>        <span class="lk">rw</span> [cpow_add _ _ h0]; congr 1; exact_mod_cast cpow_natCast z 2</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>      <span class="lk">have</span> e : z ^ s * weberH s z - (1 - s * (s + 1) / 2 * (z ^ 2)⁻¹) =</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>          (z ^ (s + 1) * weberH (s + 1) z - (1 - (s + 1) * (s + 1 + 1) / 2 * (z ^ 2)⁻¹)) +</span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>          (s + 1) * (-((s + 2) * (s + 2 + 1) / 2) * (z ^ 2)⁻¹ * (z ^ 2)⁻¹ + (z ^ 2)⁻¹ *</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>            (z ^ (s + 2) * weberH (s + 2) z - (1 - (s + 2) * (s + 2 + 1) / 2 * (z ^ 2)⁻¹))) := <span class="lk">by</span></span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>        <span class="lk">rw</span> [weberH_recurrence s z, e1, e2]</span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>        field_simp</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>        ring</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>      <span class="lk">have</span> h2 : ‖(z ^ 2)⁻¹‖ ≤ 1 := <span class="lk">by</span></span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>        <span class="lk">rw</span> [norm_inv, norm_pow]; <span class="lk">exact</span> inv_le_one_of_one_le₀ (one_le_pow₀ hz)</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>      <span class="lk">have</span> h3 : ‖(z ^ 2)⁻¹‖ * ‖(z ^ 2)⁻¹‖ = 1 / ‖z‖ ^ 4 := <span class="lk">by</span></span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>        <span class="lk">rw</span> [norm_inv, norm_pow]; field_simp</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>      <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>      <span class="lk">refine</span> (norm_add_le _ _).trans ?_</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>      <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>      calc _ ≤ C / ‖z‖ ^ 4 + ‖s + 1‖ * (‖(s + 2) * (s + 2 + 1) / 2‖ * (1 / ‖z‖ ^ 4) +</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>            1 * (D / ‖z‖ ^ 4)) := <span class="lk">by</span></span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>            <span class="lk">refine</span> add_le_add (hC z hz ha) (mul_le_mul_of_nonneg_left ?_ (norm_nonneg _))</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>            <span class="lk">refine</span> (norm_add_le _ _).trans (add_le_add ?_ ?_)</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>            · <span class="lk">rw</span> [norm_mul, norm_mul, norm_neg, mul_assoc, h3]</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>            · <span class="lk">rw</span> [norm_mul]</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>              <span class="lk">exact</span> mul_le_mul h2 (hD z hz ha) (norm_nonneg _) zero_le_one</span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>        _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>  <span class="lk">obtain</span> ⟨n, hn⟩ := exists_nat_gt (-s.re)</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>  <span class="lk">exact</span> key n s (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a></span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

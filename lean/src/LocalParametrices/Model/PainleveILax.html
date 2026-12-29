@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveILax.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveILax.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveILax.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveI</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># The Lax pair and the Painlevé I equation</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">For a family of solutions of the Painlevé I model problem which is holomorphic in `s`, with an</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">expansion `Ψ R⁻¹ = 1 + Ψ₁ / ζ + Ψ₂ / ζ² + O(ζ⁻³)` which is locally uniform in `s`, write</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`Ψ₁ = [[a₁, b₁], [c₁, -a₁]]`, `H = i b₁` and `y = -H'`. This file proves</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `pi_lax_s`, `pi_lax_zeta`: `∂_s Ψ = B Ψ` and `∂_ζ Ψ = A Ψ` with `A = 2ζ B + A₀`;</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `piY_eq`: `2 a₁ = H² - y`;</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `pi_hamiltonian`: `H = (y')² / 2 - 2 y³ - s y`;</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `pi_equation`: **the first Painlevé equation** `y'' = 6 y² + s`;</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `pi_lax_canonical`: the canonical Lax pair of `[[1, 0], [i H, 1]] Ψ`, in terms of `y` and `y'`.</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">-/</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">variable</span> {q : PIStokes} {s : ℂ} {U : Set ℂ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- A family of solutions, with an expansion to the order `ζ⁻²`. -/</span></span>
+<span class="ln" id="L30"><a id="IsPIFamily"></a><a class="no" href="#L30">30</a><span class="lk">abbrev</span> IsPIFamily (q : PIStokes) (U : Set ℂ) (Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>    (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop :=</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  IsSqrtFamily piAngle (piJump q) piPoly U 3 Ψ C</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lc">/-- **The Painlevé I function** `y = -H'`. -/</span></span>
+<span class="ln" id="L35"><a id="piY"></a><a class="no" href="#L35">35</a><span class="lk">noncomputable</span> <span class="lk">def</span> piY (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : ℂ := -deriv (sqrtH C) s</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a><span class="lc">/-- The matrix `A₀`, in terms of the derivative of `Ψ₁`. -/</span></span>
+<span class="ln" id="L38"><a id="piA₀"></a><a class="no" href="#L38">38</a><span class="lk">noncomputable</span> <span class="lk">def</span> piA₀ (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  !![-2 * deriv (C 1) s 0 0, -2 * deriv (C 1) s 0 1;</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    -(I / 2) * s - 2 * deriv (C 1) s 1 0, 2 * deriv (C 1) s 0 0]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a><span class="lc">/-- The matrix `A` of `∂_ζ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L44"><a id="piA"></a><a class="no" href="#L44">44</a><span class="lk">noncomputable</span> <span class="lk">def</span> piA (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    Matrix (Fin 2) (Fin 2) ℂ := (2 * ζ) • sqrtB C s ζ + piA₀ C s</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lk">section</span></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a><span class="lk">variable</span> (hq : q.IsCyclic) (h : IsPIFamily q U Ψ C) (hU : IsOpen U) (hs : s ∈ U)</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>include hq h hU hs</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a><span class="lc">/-- **The Lax equation in `s`.** -/</span></span>
+<span class="ln" id="L53"><a id="pi_lax_s"></a><a class="no" href="#L53">53</a><span class="lk">theorem</span> pi_lax_s : ∀ ζ ∈ (piRHP q s).contourᶜ,</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s ζ) (sqrtB C s ζ * Ψ s ζ) s :=</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  IsSqrtFamily.lax_s (N := 1) h (pi_isSqrtData hq) hU hs</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a></span>
+<span class="ln" id="L57"><a id="hasDerivAt_piH"></a><a class="no" href="#L57">57</a><span class="lk">theorem</span> hasDerivAt_piH : HasDerivAt (sqrtH C) (-piY C s) s := <span class="lk">by</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">rw</span> [piY, neg_neg]</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">exact</span> (IsSqrtFamily.hasDerivAt_H (N := 0) h (pi_isSqrtData hq) hU hs).differentiableAt.hasDerivAt</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a><span class="lc">/-- `y = H² - 2 a₁`. -/</span></span>
+<span class="ln" id="L62"><a id="piY_eq"></a><a class="no" href="#L62">62</a><span class="lk">theorem</span> piY_eq : piY C s = sqrtH C s ^ 2 - 2 * sqrtA C s := <span class="lk">by</span></span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  <span class="lk">rw</span> [piY, (IsSqrtFamily.hasDerivAt_H (N := 0) h (pi_isSqrtData hq) hU hs).deriv]</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  ring</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- `y` is holomorphic. -/</span></span>
+<span class="ln" id="L67"><a id="differentiableAt_piY"></a><a class="no" href="#L67">67</a><span class="lk">theorem</span> differentiableAt_piY : DifferentiableAt ℂ (piY C) s := <span class="lk">by</span></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> h1 := (hasDerivAt_piH hq h hU hs).differentiableAt</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> h2 := IsSqrtFamily.differentiableAt_A (N := 0) h (pi_isSqrtData hq) hU hs</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">refine</span> ((h1.pow 2).sub (h2.const_mul 2)).congr_of_eventuallyEq ?_</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  filter_upwards [hU.mem_nhds hs] <span class="lk">with</span> t ht using piY_eq hq h hU ht</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a><span class="lc">/-- `y'` is holomorphic. -/</span></span>
+<span class="ln" id="L74"><a id="differentiableAt_deriv_piY"></a><a class="no" href="#L74">74</a><span class="lk">theorem</span> differentiableAt_deriv_piY : DifferentiableAt ℂ (deriv (piY C)) s :=</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  DifferentiableOn.differentiableAt (s := U)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    (DifferentiableOn.deriv (<span class="lk">fun</span> _ ht ↦ (differentiableAt_piY hq h hU ht).differentiableWithinAt)</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>      hU) (hU.mem_nhds hs)</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a><span class="lc">/-- `b₁' = i y`. -/</span></span>
+<span class="ln" id="L80"><a id="deriv_coeff_zero_one"></a><a class="no" href="#L80">80</a><span class="lk">theorem</span> deriv_coeff_zero_one : deriv (C 1) s 0 1 = I * piY C s := <span class="lk">by</span></span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">have</span> hd := (IsSqrtFamily.hasDerivAt_coeff_one (N := 0) h (pi_isSqrtData hq) hU</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    hs).differentiableAt.hasDerivAt</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">have</span> h1 : HasDerivAt (sqrtH C) (I * deriv (C 1) s 0 1) s := (hasDerivAt_entry hd 0 1).const_mul I</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">have</span> h2 := h1.unique (hasDerivAt_piH hq h hU hs)</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  linear_combination (-I) * h2 + deriv (C 1) s 0 1 * I_sq</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a><span class="lc">/-- `2 a₁' = -2 H y - y'`. -/</span></span>
+<span class="ln" id="L88"><a id="deriv_coeff_zero_zero"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> deriv_coeff_zero_zero :</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    deriv (C 1) s 0 0 = -(sqrtH C s * piY C s) - deriv (piY C) s / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> hd := (IsSqrtFamily.hasDerivAt_coeff_one (N := 0) h (pi_isSqrtData hq) hU</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    hs).differentiableAt.hasDerivAt</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">have</span> h1 : HasDerivAt (sqrtA C) (deriv (C 1) s 0 0) s := hasDerivAt_entry hd 0 0</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  <span class="lk">have</span> h2 := hasDerivAt_piH hq h hU hs</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">have</span> h3 : HasDerivAt (piY C) (2 * sqrtH C s * -piY C s - 2 * deriv (C 1) s 0 0) s := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">refine</span> (((h2.pow 2).sub (h1.const_mul 2)).congr_of_eventuallyEq ?_).congr_deriv ?_</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    · filter_upwards [hU.mem_nhds hs] <span class="lk">with</span> t ht using piY_eq hq h hU ht</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>    · push_cast; ring</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  <span class="lk">rw</span> [h3.deriv]; ring</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a><span class="lk">end</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a><span class="lc">/-! ### The equation in `ζ` -/</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a id="piQ_expansion"></a><a class="no" href="#L104">104</a><span class="lk">theorem</span> piQ_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) (s : ℂ) :</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    HasExpansion l N (coeffs [(2 : ℂ) • sqrtLead, (2 : ℂ) • !![0, I; 0, 0],</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>      !![0, 0; -(I / 2) * s, 0], !![-(1 / 4), I * s / 2; 0, 1 / 4]])</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      <span class="lk">fun</span> z ↦ (z ^ 2)⁻¹ • sqrtQ (piPoly s z) (8 / 5 * z) z := <span class="lk">by</span></span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">refine</span> .of_list hl N 2 _ (.of_forall <span class="lk">fun</span> z hz ↦ ?_)</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  ext i j</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>    <span class="lk">simp</span> [Finset.sum_range_succ, coeffs, sqrtQ, sqrtLead, piPoly] &lt;;&gt; field_simp &lt;;&gt; ring</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a id="piA_expansion"></a><a class="no" href="#L113">113</a><span class="lk">theorem</span> piA_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) :</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    HasExpansion l N (coeffs [(2 : ℂ) • sqrtLead, (2 : ℂ) • sqrtB₀ C s, piA₀ C s])</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>      <span class="lk">fun</span> z ↦ (z ^ 2)⁻¹ • piA C s z := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">refine</span> .of_list hl N 2 _ (.of_forall <span class="lk">fun</span> z hz ↦ ?_)</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  <span class="lk">have</span> e1 : z ^ 2 * (z ^ 1)⁻¹ = z := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> e2 : z ^ 2 * (z ^ 2)⁻¹ = 1 := mul_inv_cancel₀ (pow_ne_zero 2 hz)</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">simp</span> only [piA, sqrtB_eq, List.length_cons, List.length_nil, Finset.sum_range_succ,</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>    Finset.sum_range_zero, coeffs_zero, coeffs_succ, zero_add, e1, e2]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">module</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a><span class="lc">/-- **The Lax equation in `ζ`**: `∂_ζ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L124"><a id="pi_lax_zeta"></a><a class="no" href="#L124">124</a><span class="lk">theorem</span> pi_lax_zeta (hq : q.IsCyclic) (h : IsPIFamily q U Ψ C) (hU : IsOpen U) (hs : s ∈ U) :</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    ∀ ζ ∈ (piRHP q s).contourᶜ, HasDerivAt (Ψ s) (piA C s ζ * Ψ s ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hD := pi_isSqrtData hq</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> hR := hD.isLaxProblem hU</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> h0 : C 0 s = 1 := h.coeff_zero hR hs</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> h1 := h.coeff_trace hR hs</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> hcomm := sqrt_commutator h1</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> hA₀ : piA₀ C s = !![0, 0; -(I / 2) * s, 0] - (2 : ℂ) • deriv (C 1) s := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>    <span class="lk">have</span> hd := (IsSqrtFamily.hasDerivAt_coeff_one (N := 0) h hD hU hs).differentiableAt.hasDerivAt</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">have</span> h2 : deriv (C 1) s 1 1 = -deriv (C 1) s 0 0 := <span class="lk">by</span></span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>      <span class="lk">refine</span> (hasDerivAt_entry hd 1 1).unique</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>        ((hasDerivAt_entry hd 0 0).neg.congr_of_eventuallyEq ?_)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      filter_upwards [hU.mem_nhds hs] <span class="lk">with</span> t ht using h.coeff_trace hR ht</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    ext i j</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [piA₀, h2]</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">refine</span> IsSqrtFamily.lax_zeta h hD hU hs (d := 2) (P := piA C s) ?_</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    (piA_expansion inf_le_left _) (piQ_expansion inf_le_left _ s) (<span class="lk">by</span> norm_num) ?_</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  · unfold piA; <span class="lk">simp</span> only [sqrtB_eq]; fun_prop</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  · intro k hk</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">rw</span> [defectCoeff_le (<span class="lk">by</span> omega)]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    | 0 =&gt;</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>      <span class="lk">simp</span> only [mulCoeff_zero, coeffs_zero, h0, Matrix.one_mul, Matrix.mul_one, sub_self]</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    | 1 =&gt;</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      <span class="lk">simp</span> only [mulCoeff_one, coeffs_zero, coeffs_succ, h0, ← hcomm, Matrix.one_mul,</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>        Matrix.mul_one, Matrix.mul_smul, Matrix.smul_mul]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      <span class="lk">module</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    | 2 =&gt;</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      <span class="lk">rw</span> [hA₀, (IsSqrtFamily.hasDerivAt_coeff_one (N := 0) h hD hU hs).deriv]</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      <span class="lk">simp</span> only [mulCoeff_two, coeffs_zero, coeffs_succ, h0, Matrix.one_mul, Matrix.mul_one,</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>        Matrix.mul_smul, Matrix.smul_mul]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      <span class="lk">module</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a><span class="lc">/-! ### The Hamiltonian and the equation -/</span></span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a><span class="lk">section</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a></span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a><span class="lk">variable</span> (hq : q.IsCyclic) (h : IsPIFamily q U Ψ C) (hU : IsOpen U) (hs : s ∈ U)</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>include hq h hU hs</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a><span class="lc">/-- The entries of `A` in the first row, and the diagonal. -/</span></span>
+<span class="ln" id="L165"><a id="piA_eq"></a><a class="no" href="#L165">165</a><span class="lk">theorem</span> piA_eq (ζ : ℂ) : piA C s ζ =</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    !![-2 * sqrtH C s * (ζ - piY C s) + deriv (piY C) s, 2 * I * (ζ - piY C s);</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      -2 * I * ζ * (ζ - sqrtH C s ^ 2 + piY C s) + piA₀ C s 1 0,</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      2 * sqrtH C s * (ζ - piY C s) - deriv (piY C) s] := <span class="lk">by</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> h1 := piY_eq hq h hU hs</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> h2 := deriv_coeff_zero_one hq h hU hs</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> h3 := deriv_coeff_zero_zero hq h hU hs</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">rw</span> [← Matrix.ext_iff]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">simp</span> only [piA, piA₀, sqrtB, h2, h3, Fin.forall_fin_two, Matrix.add_apply, Matrix.smul_apply,</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>    Matrix.cons_val_fin_one, smul_eq_mul]</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">refine</span> ⟨⟨<span class="lk">by</span> ring, <span class="lk">by</span> ring⟩, ?_, <span class="lk">by</span> ring⟩</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  linear_combination (2 * I * ζ) * h1</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a><span class="lc">/-- The two relations contained in the trace of `A²`. -/</span></span>
+<span class="ln" id="L180"><a id="piA_trace"></a><a class="no" href="#L180">180</a><span class="lk">theorem</span> piA_trace :</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    2 * I * piA₀ C s 1 0 = 4 * sqrtH C s ^ 2 * piY C s + 4 * sqrtH C s * deriv (piY C) s +</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      4 * piY C s ^ 2 + 2 * s ∧</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    2 * sqrtH C s = 4 * sqrtH C s ^ 2 * piY C s ^ 2 + 4 * sqrtH C s * piY C s * deriv (piY C) s +</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>      deriv (piY C) s ^ 2 - 2 * I * piA₀ C s 1 0 * piY C s := <span class="lk">by</span></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">have</span> hD := pi_isSqrtData hq</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">have</span> := (hD.isLaxProblem hU).neBot hs</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">have</span> hl : cobounded ℂ ⊓ 𝓟 (rayJumpData piAngle (piJump q)).contourᶜ ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> h1 := IsSqrtFamily.tendsto_trace_sq (N := 0) h hD hU hs (d := 2)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    (pi_lax_zeta hq h hU hs) ((piQ_expansion hl 1 s).tendsto hl)</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> hinv : Tendsto (<span class="lk">fun</span> z : ℂ ↦ z⁻¹) (cobounded ℂ ⊓ 𝓟 (rayJumpData piAngle (piJump q)).contourᶜ)</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      (𝓝 0) := tendsto_inv₀_cobounded.mono_left hl</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> h2 := h1.add ((hinv.const_mul (s ^ 2 / 2)).add ((hinv.pow 2).const_mul (1 / 8)))</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">set</span> H := sqrtH C s <span class="lk">with</span> hH</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">set</span> y := piY C s</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  <span class="lk">set</span> y' := deriv (piY C) s</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">set</span> κ := piA₀ C s 1 0</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">have</span> key := coeff_of_tendsto hl 1 (coeffs</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    [2 * (4 * H ^ 2 * y ^ 2 + 4 * H * y * y' + y' ^ 2 - 2 * I * κ * y),</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      2 * (2 * I * κ - 4 * H ^ 2 * y - 4 * H * y' - 4 * y ^ 2 - 2 * s)]) (h2.congr' ?_)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  · <span class="lk">have</span> e : -2 * (C 1 s * (2 : ℂ) • sqrtLead).trace = 4 * H := <span class="lk">by</span></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      <span class="lk">simp</span> [Matrix.trace_fin_two, sqrtLead, Matrix.mul_apply, hH, sqrtH]; ring</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">rw</span> [coeffs_zero, coeffs_zero, e] at key</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">have</span> k2 : 2 * (2 * I * κ - 4 * H ^ 2 * y - 4 * H * y' - 4 * y ^ 2 - 2 * s) = 0 :=</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      key.2 1 one_pos le_rfl</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    constructor</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    · linear_combination k2 / 2</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    · linear_combination -key.1 / 2</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  · filter_upwards [(tendsto_norm_cobounded_atTop.eventually_gt_atTop 0).filter_mono hl]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>      <span class="lk">with</span> z hz0</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">have</span> hz : z ≠ 0 := norm_pos_iff.1 hz0</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    <span class="lk">rw</span> [piA_eq hq h hU hs, mul_inv_cancel₀ (pow_ne_zero 2 hz), one_mul, Finset.sum_range_succ,</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>      Finset.sum_range_one, coeffs_zero, coeffs_succ, coeffs_zero]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    <span class="lk">simp</span> only [sqrtQ, piPoly, Matrix.trace_fin_two, Matrix.mul_apply, Fin.sum_univ_two,</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>      Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    field_simp</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    ring_nf</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">simp</span> only [I_sq]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    ring</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a><span class="lc">/-- **The Hamiltonian**: `H = (y')² / 2 - 2 y³ - s y`. -/</span></span>
+<span class="ln" id="L222"><a id="pi_hamiltonian"></a><a class="no" href="#L222">222</a><span class="lk">theorem</span> pi_hamiltonian :</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    sqrtH C s = deriv (piY C) s ^ 2 / 2 - 2 * piY C s ^ 3 - s * piY C s := <span class="lk">by</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">obtain</span> ⟨h1, h2⟩ := piA_trace hq h hU hs</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  linear_combination h2 / 2 - piY C s / 2 * h1</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a></span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a><span class="lc">/-- **The first Painlevé equation** `y'' = 6 y² + s`. -/</span></span>
+<span class="ln" id="L228"><a id="pi_equation"></a><a class="no" href="#L228">228</a><span class="lk">theorem</span> pi_equation : deriv (deriv (piY C)) s = 6 * piY C s ^ 2 + s := <span class="lk">by</span></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> hD := pi_isSqrtData hq</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">have</span> hR := hD.isLaxProblem hU</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">have</span> hl : cobounded ℂ ⊓ 𝓟 (rayJumpData piAngle (piJump q)).contourᶜ ≤ cobounded ℂ := inf_le_left</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">have</span> hB : Differentiable ℂ (sqrtB C s) := <span class="lk">by</span> <span class="lk">rw</span> [funext (sqrtB_eq C s)]; fun_prop</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">have</span> h1 := h.compatibility hR hs (A := piA C) (B := sqrtB C s)</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>    (<span class="lk">fun</span> t ht ↦ pi_lax_zeta hq h hU ht) (pi_lax_s hq h hU hs) hB</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">obtain</span> ⟨z, hz⟩ := h1.exists</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  <span class="lk">have</span> hB' : deriv (sqrtB C s) z 0 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> z ↦ sqrtB C s z 0 0) 0 z := hasDerivAt_const z _</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    <span class="lk">exact</span> (hasDerivAt_entry (hB z).hasDerivAt 0 0).unique h2</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> h2 := hasDerivAt_entry hz 0 0</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  <span class="lk">have</span> dH := hasDerivAt_piH hq h hU hs</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  <span class="lk">have</span> dy := (differentiableAt_piY hq h hU hs).hasDerivAt</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">have</span> dy' := (differentiableAt_deriv_piY hq h hU hs).hasDerivAt</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">have</span> h3 := (((dH.const_mul (-2)).mul (dy.const_sub z)).add dy').congr_of_eventuallyEq</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    (f₁ := <span class="lk">fun</span> t ↦ piA C t z 0 0) (<span class="lk">by</span></span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      filter_upwards [hU.mem_nhds hs] <span class="lk">with</span> t ht</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      <span class="lk">rw</span> [piA_eq hq h hU ht]; rfl)</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> h4 := h3.unique h2</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">obtain</span> ⟨h5, -⟩ := piA_trace hq h hU hs</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> h6 := piY_eq hq h hU hs</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">rw</span> [Matrix.sub_apply, Matrix.add_apply, hB', piA_eq hq h hU hs] at h4</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">simp</span> only [sqrtB, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one] at h4</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  linear_combination h4 + h5 / 2 - 2 * I ^ 2 * (z - piY C s) * h6 +</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    2 * piY C s * (sqrtH C s ^ 2 - z - piY C s) * I_sq</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a></span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a><span class="lc">/-! ### The canonical Lax pair -/</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a><span class="lc">/-- The gauge matrix `[[1, 0], [i H, 1]]`. -/</span></span>
+<span class="ln" id="L260"><a id="piG"></a><a class="no" href="#L260">260</a><span class="lk">noncomputable</span> <span class="lk">def</span> piG (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>  !![1, 0; I * sqrtH C s, 1]</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a><span class="lk">omit</span> hq h hU hs <span class="lk">in</span></span>
+<span class="ln" id="L264"><a id="det_piG"></a><a class="no" href="#L264">264</a><span class="lk">theorem</span> det_piG (s : ℂ) : (piG C s).det = 1 := <span class="lk">by</span> <span class="lk">simp</span> [piG, Matrix.det_fin_two]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a></span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a><span class="lc">/-- The canonical matrix of the equation in `ζ`, in terms of `y`, `v = y'` and `s`. -/</span></span>
+<span class="ln" id="L267"><a id="piACan"></a><a class="no" href="#L267">267</a><span class="lk">noncomputable</span> <span class="lk">def</span> piACan (y v s ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  !![v, 2 * I * (ζ - y); -2 * I * (ζ ^ 2 + y * ζ + y ^ 2 + s / 2), -v]</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a><span class="lc">/-- The canonical matrix of the equation in `s`. -/</span></span>
+<span class="ln" id="L271"><a id="piBCan"></a><a class="no" href="#L271">271</a><span class="lk">noncomputable</span> <span class="lk">def</span> piBCan (y ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![0, I; -I * (ζ + 2 * y), 0]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a><span class="lc">/-- **The canonical Lax pair** of `[[1, 0], [i H, 1]] Ψ`. -/</span></span>
+<span class="ln" id="L274"><a id="pi_lax_canonical"></a><a class="no" href="#L274">274</a><span class="lk">theorem</span> pi_lax_canonical {ζ : ℂ} (hζ : ζ ∈ (piRHP q s).contourᶜ) :</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    HasDerivAt (<span class="lk">fun</span> ζ ↦ piG C s * Ψ s ζ)</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>      (piACan (piY C s) (deriv (piY C) s) s ζ * (piG C s * Ψ s ζ)) ζ ∧</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    HasDerivAt (<span class="lk">fun</span> s ↦ piG C s * Ψ s ζ) (piBCan (piY C s) ζ * (piG C s * Ψ s ζ)) s := <span class="lk">by</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>  constructor</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>  · <span class="lk">refine</span> ((pi_lax_zeta hq h hU hs ζ hζ).const_mul (piG C s)).congr_deriv ?_</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    <span class="lk">rw</span> [← Matrix.mul_assoc, ← Matrix.mul_assoc]</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    congr 1</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">obtain</span> ⟨h5, -⟩ := piA_trace hq h hU hs</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">rw</span> [piA_eq hq h hU hs, piG, piACan, ← Matrix.ext_iff]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">refine</span> ⟨⟨?_, <span class="lk">by</span> ring⟩, ?_, ?_⟩</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    · linear_combination (-2 * sqrtH C s * (ζ - piY C s)) * I_sq</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    · linear_combination (-I / 2) * h5 + piA₀ C s 1 0 * I_sq</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    · linear_combination (2 * sqrtH C s * (ζ - piY C s)) * I_sq</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  · <span class="lk">have</span> dG : HasDerivAt (piG C) !![0, 0; I * -piY C s, 0] s := <span class="lk">by</span></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>      <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>      <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>      | 0, 0 =&gt; <span class="lk">exact</span> hasDerivAt_const s _</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      | 0, 1 =&gt; <span class="lk">exact</span> hasDerivAt_const s _</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>      | 1, 0 =&gt; <span class="lk">exact</span> (hasDerivAt_piH hq h hU hs).const_mul I</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>      | 1, 1 =&gt; <span class="lk">exact</span> hasDerivAt_const s _</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    <span class="lk">refine</span> (dG.mul (pi_lax_s hq h hU hs ζ hζ)).congr_deriv ?_</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>    <span class="lk">rw</span> [← Matrix.mul_assoc, ← Matrix.mul_assoc, ← Matrix.add_mul]</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>    congr 1</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">have</span> h6 := piY_eq hq h hU hs</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">rw</span> [sqrtB, piG, piBCan, ← Matrix.ext_iff]</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.add_apply, Matrix.mul_apply, Fin.sum_univ_two,</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>      Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>      Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    <span class="lk">refine</span> ⟨⟨?_, <span class="lk">by</span> ring⟩, ?_, ?_⟩</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    · linear_combination (-sqrtH C s) * I_sq</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    · linear_combination I * h6</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    · linear_combination (sqrtH C s) * I_sq</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a><span class="lk">end</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a></span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

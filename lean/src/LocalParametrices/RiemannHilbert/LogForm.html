@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/RiemannHilbert/LogForm.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/RiemannHilbert/LogForm.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/RiemannHilbert/LogForm.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.LaxPair</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Sectors</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Fuchsian</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Powers</span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">/-!</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc"># Local forms with powers and logarithms</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">The local form `z ^ (ν σ₃) [[1, c log z], [0, 1]] E k`, `z` in the `k`-th sector, for a two by two</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">problem with constant jumps on rays from the origin, the last ray being the negative axis.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `logPow ν c ℓ`: the matrix `z ^ (ν σ₃) [[1, c log z], [0, 1]]` in terms of `ℓ = log z`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `sectorForm θ G E`: the function `G (log z) * E k` in the `k`-th sector.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `sectorForm_hasJump`: it has the jumps `J`, if `E (k + 1) = E k * J k` and the relation on the cut</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  holds; `logPow_cut` reduces the latter to `C M = diag (t, t⁻¹) C` or to a unipotent form, where</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">  `M` is the cyclic product of the jumps.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `exists_connection`: such a matrix `C` exists for every `M` with determinant one and trace</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">  `2 cos (2πν)`.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">* `exists_logResidue`: `Ψ' Ψ⁻¹` has a simple pole whose residue has trace zero and determinant</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">  `-ν²`.</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">-/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-! ### Functions given by a power of `z` and a matrix in each sector -/</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a><span class="lk">section</span> Sector</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lk">variable</span> {n : ℕ} {m : Type*} [Fintype m] [DecidableEq m] {θ : Fin (n + 1) → ℝ}</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lk">omit</span> [Fintype m] <span class="lk">in</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a><span class="lc">/-- The matrix `E k` in the `k`-th sector. -/</span></span>
+<span class="ln" id="L40"><a id="sectorMat"></a><a class="no" href="#L40">40</a><span class="lk">noncomputable</span> <span class="lk">def</span> sectorMat (θ : Fin (n + 1) → ℝ) (E : Fin (n + 1) → Matrix m m ℂ) (z : ℂ) :</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    Matrix m m ℂ :=</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  <span class="lk">open</span> Classical <span class="lk">in</span> <span class="lk">if</span> h : ∃ k, arg z ∈ Ioo (sectorLo θ k) (θ k) <span class="lk">then</span> E h.choose <span class="lk">else</span> 1</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a><span class="lc">/-- The function `G (log z) * E k` in the `k`-th sector. -/</span></span>
+<span class="ln" id="L45"><a id="sectorForm"></a><a class="no" href="#L45">45</a><span class="lk">noncomputable</span> <span class="lk">def</span> sectorForm (θ : Fin (n + 1) → ℝ) (G : ℂ → Matrix m m ℂ)</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>    (E : Fin (n + 1) → Matrix m m ℂ) (z : ℂ) : Matrix m m ℂ :=</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  G (log z) * sectorMat θ E z</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a id="IsSectorAngles.le_sectorLo"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> IsSectorAngles.le_sectorLo (h : IsSectorAngles θ) {j k : Fin (n + 1)} (hjk : j &lt; k) :</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    θ j ≤ sectorLo θ k := <span class="lk">by</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  induction k using Fin.cases <span class="lk">with</span></span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>  | zero =&gt; <span class="lk">exact</span> absurd hjk (Fin.not_lt_zero j)</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>  | succ i =&gt; <span class="lk">exact</span> h.strictMono.monotone (Fin.le_castSucc_iff.2 hjk)</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a id="IsSectorAngles.sector_unique"></a><a class="no" href="#L55">55</a><span class="lk">theorem</span> IsSectorAngles.sector_unique (h : IsSectorAngles θ) {j k : Fin (n + 1)} {x : ℝ}</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    (hj : x ∈ Ioo (sectorLo θ j) (θ j)) (hk : x ∈ Ioo (sectorLo θ k) (θ k)) : j = k := <span class="lk">by</span></span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  rcases lt_trichotomy j k <span class="lk">with</span> h1 | h1 | h1</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  · <span class="lk">exact</span> absurd (hj.2.trans_le (h.le_sectorLo h1)) hk.1.not_gt</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  · <span class="lk">exact</span> h1</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  · <span class="lk">exact</span> absurd (hk.2.trans_le (h.le_sectorLo h1)) hj.1.not_gt</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lk">omit</span> [Fintype m] <span class="lk">in</span></span>
+<span class="ln" id="L63"><a id="sectorMat_eq"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> sectorMat_eq (h : IsSectorAngles θ) {E : Fin (n + 1) → Matrix m m ℂ} {z : ℂ}</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    {k : Fin (n + 1)} (hk : arg z ∈ Ioo (sectorLo θ k) (θ k)) : sectorMat θ E z = E k := <span class="lk">by</span></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> h1 : ∃ k, arg z ∈ Ioo (sectorLo θ k) (θ k) := ⟨k, hk⟩</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">rw</span> [sectorMat, dite_eq_left h1, h.sector_unique h1.choose_spec hk]</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a id="sectorForm_isSectorial"></a><a class="no" href="#L68">68</a><span class="lk">theorem</span> sectorForm_isSectorial (h : IsSectorAngles θ) (G : ℂ → Matrix m m ℂ)</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    (E : Fin (n + 1) → Matrix m m ℂ) :</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    IsSectorial θ (sectorForm θ G E) <span class="lk">fun</span> k z ↦ G (log z) * E k := <span class="lk">fun</span> k z _ hk ↦ <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">rw</span> [sectorForm, sectorMat_eq h hk]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a id="det_sectorForm"></a><a class="no" href="#L73">73</a><span class="lk">theorem</span> det_sectorForm {G : ℂ → Matrix m m ℂ} {E : Fin (n + 1) → Matrix m m ℂ}</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    (hG : ∀ ℓ, (G ℓ).det = 1) (hE : ∀ k, (E k).det = 1) (z : ℂ) : (sectorForm θ G E z).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  classical</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">rw</span> [sectorForm, Matrix.det_mul, hG, one_mul, sectorMat]</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  split_ifs</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  exacts [hE _, Matrix.det_one]</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a><span class="lc">/-- The logarithm on a sector which does not contain the negative axis. -/</span></span>
+<span class="ln" id="L81"><a id="log_rotate"></a><a class="no" href="#L81">81</a><span class="lk">private</span> <span class="lk">theorem</span> log_rotate {z : ℂ} (h0 : z ≠ 0) {a : ℝ} (h : arg z + a ∈ Ioo (-π) π) :</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    log (exp (a * I) * z) - a * I = log z ∧ ContinuousAt (<span class="lk">fun</span> z ↦ log (exp (a * I) * z) - a * I) z</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>      := <span class="lk">by</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> <span class="lk">rw</span> [log_exp_mul h0 ⟨h.1, h.2.le⟩]; ring, ?_⟩</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">refine</span> ContinuousAt.sub (ContinuousAt.comp (g := log) (continuousAt_clog ?_) (<span class="lk">by</span> fun_prop))</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    continuousAt_const</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">refine</span> mem_slitPlane_iff_arg.2 ⟨?_, mul_ne_zero (exp_ne_zero _) h0⟩</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [arg_exp_mul h0 ⟨h.1, h.2.le⟩]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">exact</span> h.2.ne</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lc">/-- The same on the negative axis, reached from below. -/</span></span>
+<span class="ln" id="L92"><a id="log_rotate_pi"></a><a class="no" href="#L92">92</a><span class="lk">private</span> <span class="lk">theorem</span> log_rotate_pi {z : ℂ} (h0 : z ≠ 0) (hz : arg z = π) {a : ℝ} (ha : 0 &lt; a)</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    (ha' : a &lt; 2 * π) : log (exp (a * I) * z) - a * I = log z - 2 * π * I ∧</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      ContinuousAt (<span class="lk">fun</span> z ↦ log (exp (a * I) * z) - a * I) z := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> h : arg z + (a - 2 * π : ℝ) ∈ Ioo (-π) π := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>    <span class="lk">rw</span> [hz]; constructor &lt;;&gt; linarith</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">have</span> e : exp ((a - 2 * π : ℝ) * I) = exp (a * I) := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    push_cast</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    <span class="lk">rw</span> [sub_mul, exp_sub, exp_two_pi_mul_I, div_one]</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> h1 := log_exp_mul h0 (γ := a - 2 * π) ⟨h.1, h.2.le⟩</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> h2 := arg_exp_mul h0 (γ := a - 2 * π) ⟨h.1, h.2.le⟩</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">rw</span> [e] at h1 h2</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> <span class="lk">rw</span> [h1]; push_cast; ring, ?_⟩</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">refine</span> ContinuousAt.sub (ContinuousAt.comp (g := log) (continuousAt_clog ?_) (<span class="lk">by</span> fun_prop))</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    continuousAt_const</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">refine</span> mem_slitPlane_iff_arg.2 ⟨?_, mul_ne_zero (exp_ne_zero _) h0⟩</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">rw</span> [h2]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">exact</span> h.2.ne</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a><span class="lc">/-- **Consistency of a local form.** -/</span></span>
+<span class="ln" id="L111"><a id="sectorForm_hasJump"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> sectorForm_hasJump {n : ℕ} {θ : Fin (n + 2) → ℝ} (h : IsSectorAngles θ)</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    {D : JumpData m (Fin (n + 2))} (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>    {J : Fin (n + 2) → Matrix m m ℂ} (hJ : ∀ k z, D.jump k z = J k) {G : ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    (hG : Continuous G) {E : Fin (n + 2) → Matrix m m ℂ}</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    (hE : ∀ j : Fin (n + 1), E j.succ = E j.castSucc * J j.castSucc)</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    (hcut : ∀ ℓ, G (ℓ - 2 * π * I) * E 0 = G ℓ * E (Fin.last _) * J (Fin.last _)) :</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    D.HasJump (sectorForm θ G E) := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lc">-- a rotation which moves the cut away from the first sector</span></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">set</span> a : ℝ := (π - θ 0) / 2 <span class="lk">with</span> ha</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">have</span> h0π : θ 0 &lt; π := h.lt_pi 0</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> h0π' := h.neg_pi_lt</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">have</span> ha0 : 0 &lt; a := <span class="lk">by</span> <span class="lk">rw</span> [ha]; linarith</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">have</span> ha1 : a &lt; 2 * π := <span class="lk">by</span> <span class="lk">rw</span> [ha]; linarith</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>  <span class="lk">set</span> b : ℝ := (π + sectorLo θ (Fin.last _)) / 2 <span class="lk">with</span> hb</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">have</span> hlo : -π &lt; sectorLo θ (Fin.last (n + 1)) := (h.mem _).1</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  <span class="lk">have</span> hlo' : sectorLo θ (Fin.last (n + 1)) &lt; π := h.lt_pi (Fin.last n)</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  <span class="lk">have</span> hl0 : Fin.last (n + 1) ≠ 0 := Fin.last_pos.ne'</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">obtain</span> ⟨L, L0, Ll, Lm⟩ : ∃ L : Fin (n + 2) → ℂ → ℂ,</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      (L 0 = <span class="lk">fun</span> z ↦ log (exp (a * I) * z) - a * I) ∧</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      (L (Fin.last _) = <span class="lk">fun</span> z ↦ log (exp ((-b : ℝ) * I) * z) - (-b : ℝ) * I) ∧</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      ∀ k, k ≠ 0 → k ≠ Fin.last _ → L k = log := <span class="lk">by</span></span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    classical</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">refine</span> ⟨<span class="lk">fun</span> k ↦ <span class="lk">if</span> k = 0 <span class="lk">then</span> <span class="lk">fun</span> z ↦ log (exp (a * I) * z) - a * I</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      <span class="lk">else</span> <span class="lk">if</span> k = Fin.last _ <span class="lk">then</span> <span class="lk">fun</span> z ↦ log (exp ((-b : ℝ) * I) * z) - (-b : ℝ) * I <span class="lk">else</span> log,</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      ite_eq_left_iff.2 <span class="lk">fun</span> h ↦ absurd rfl h, ?_, <span class="lk">fun</span> k h1 h2 ↦ ?_⟩</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    · beta_reduce</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      <span class="lk">rw</span> [ite_eq_right hl0]</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      <span class="lk">exact</span> ite_eq_left_iff.2 <span class="lk">fun</span> h ↦ absurd rfl h</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    · beta_reduce</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      <span class="lk">rw</span> [ite_eq_right h1, ite_eq_right h2]</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">have</span> key : ∀ k z, z ≠ 0 → arg z ∈ Icc (sectorLo θ k) (θ k) → (k = 0 → arg z &lt; π) →</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>      L k z = log z ∧ ContinuousAt (L k) z := <span class="lk">by</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    intro k z hz hk hz1</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    by_cases h1 : k = 0</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    · subst h1</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      <span class="lk">rw</span> [L0]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      <span class="lk">exact</span> log_rotate hz ⟨<span class="lk">by</span> linarith [neg_pi_lt_arg z], <span class="lk">by</span> <span class="lk">have</span> := hk.2; <span class="lk">rw</span> [ha]; linarith⟩</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    by_cases h2 : k = Fin.last _</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    · subst h2</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      <span class="lk">rw</span> [Ll]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      <span class="lk">have</span> := hk.1</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>      <span class="lk">exact</span> log_rotate hz ⟨<span class="lk">by</span> <span class="lk">rw</span> [hb]; linarith, <span class="lk">by</span> linarith [arg_le_pi z]⟩</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    · <span class="lk">rw</span> [Lm k h1 h2]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      <span class="lk">refine</span> ⟨rfl, continuousAt_clog (mem_slitPlane_iff_arg.2 ⟨<span class="lk">fun</span> e ↦ h2 ?_, hz⟩)⟩</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      <span class="lk">refine</span> h.strictMono.injective ((le_antisymm (h.mem k).2 ?_).trans h.last.symm)</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      <span class="lk">rw</span> [← e]; <span class="lk">exact</span> hk.2</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> hsec : IsSectorial θ (sectorForm θ G E) <span class="lk">fun</span> k z ↦ G (L k z) * E k := <span class="lk">fun</span> k z hz hk ↦ <span class="lk">by</span></span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    beta_reduce</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">rw</span> [sectorForm, sectorMat_eq h hk, (key k z hz (Ioo_subset_Icc_self hk)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>      <span class="lk">fun</span> e ↦ hk.2.trans_le (h.mem k).2).1]</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lk">have</span> hcont : ∀ k {z}, ContinuousAt (L k) z → ContinuousAt (<span class="lk">fun</span> z ↦ G (L k z) * E k) z :=</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">fun</span> k z hk ↦ (ContinuousAt.comp (g := G) hG.continuousAt hk).mul continuousAt_const</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">have</span> hr : ∀ k z, z ≠ 0 → arg z = θ k → L k z = log z ∧ ContinuousAt (L k) z := <span class="lk">fun</span> k z hz e ↦</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    key k z hz ⟨e ▸ (h.sectorLo_lt k).le, e.le⟩ <span class="lk">fun</span> hk ↦ <span class="lk">by</span> <span class="lk">rw</span> [e, hk]; <span class="lk">exact</span> h0π</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> hl : ∀ (j : Fin (n + 1)) z, z ≠ 0 → arg z = θ j.castSucc →</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>      L j.succ z = log z ∧ ContinuousAt (L j.succ) z := <span class="lk">fun</span> j z hz e ↦</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    key j.succ z hz ⟨e.ge, e ▸ (h.sectorLo_lt j.succ).le⟩ <span class="lk">fun</span> hk ↦</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      absurd hk (Fin.succ_ne_zero j)</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">refine</span> hsec.hasJump h hD (<span class="lk">fun</span> k z hz e ↦ hcont k (hr k z hz e).2)</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    (<span class="lk">fun</span> j z hz e ↦ hcont _ (hl j z hz e).2) (<span class="lk">fun</span> z hz e ↦ hcont 0 ?_) (<span class="lk">fun</span> j z hz e ↦ ?_)</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">fun</span> z hz e ↦ ?_</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  · <span class="lk">rw</span> [L0]; <span class="lk">exact</span> (log_rotate_pi hz e ha0 ha1).2</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  · <span class="lk">rw</span> [hJ, (hl j z hz e).1, (hr _ z hz e).1, hE, Matrix.mul_assoc]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  · <span class="lk">have</span> h1 := (log_rotate_pi hz e ha0 ha1).1</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    <span class="lk">rw</span> [hJ, (hr _ z hz (e.trans h.last.symm)).1, L0]</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    beta_reduce</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">rw</span> [h1, hcut]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a><span class="lc">/-- The differential equation of a local form. -/</span></span>
+<span class="ln" id="L181"><a id="hasDerivAt_sectorForm"></a><a class="no" href="#L181">181</a><span class="lk">theorem</span> hasDerivAt_sectorForm (h : IsSectorAngles θ) {D : JumpData m (Fin (n + 1))}</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) {G K : ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    (hG : ∀ ℓ, HasDerivAt G (K ℓ * G ℓ) ℓ) (E : Fin (n + 1) → Matrix m m ℂ) {z : ℂ}</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    (hz : z ∈ D.contourᶜ) :</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    HasDerivAt (sectorForm θ G E) (z⁻¹ • K (log z) * sectorForm θ G E z) z := <span class="lk">by</span></span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">obtain</span> ⟨h0, k, hk⟩ := h.exists_sector hD hz</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">have</span> hs : z ∈ slitPlane := mem_slitPlane_iff_arg.2 ⟨(hk.2.trans_le (h.mem k).2).ne, h0⟩</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">have</span> h1 := ((hG (log z)).scomp z (hasDerivAt_log hs)).mul_const (E k)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">rw</span> [sectorForm_isSectorial h G E k z h0 hk]</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">refine</span> (h1.congr_of_eventuallyEq ?_).congr_deriv ?_</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  · filter_upwards [eventually_arg_mem (h.mem k).2 h0 hk] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">exact</span> sectorForm_isSectorial h G E k w hw.1 hw.2</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  · <span class="lk">rw</span> [Matrix.smul_mul, Matrix.smul_mul, Matrix.mul_assoc]</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a><span class="lk">omit</span> [Fintype m] [DecidableEq m] <span class="lk">in</span></span>
+<span class="ln" id="L196"><a id="IsSectorAngles.mem_slitPlane"></a><a class="no" href="#L196">196</a><span class="lk">theorem</span> IsSectorAngles.mem_slitPlane (h : IsSectorAngles θ) {D : JumpData m (Fin (n + 1))}</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    (hD : ∀ k, D.ray k = Ray.ofAngle (θ k)) {z : ℂ} (hz : z ∈ D.contourᶜ) : z ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">obtain</span> ⟨h0, h1⟩ := (h.mem_contour_compl hD).1 hz</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨<span class="lk">fun</span> e ↦ h1 (Fin.last n) (e.trans h.last.symm), h0⟩</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a><span class="lc">/-- A solution with a local form given by powers has determinant one, and it is unique. -/</span></span>
+<span class="ln" id="L202"><a id="ModelRHP.Admissible.of_sectorForm"></a><a class="no" href="#L202">202</a><span class="lk">theorem</span> ModelRHP.Admissible.of_sectorForm (h : IsSectorAngles θ) {R : ModelRHP m (Fin (n + 1))}</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    (hD : ∀ k, R.ray k = Ray.ofAngle (θ k)) {G : ℂ → Matrix m m ℂ}</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    {E : Fin (n + 1) → Matrix m m ℂ} (hG : ∀ ℓ, (G ℓ).det = 1) (hE : ∀ k, (E k).det = 1)</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    (hJ : ∀ k z, (R.jump k z).det = 1) (hL : ∀ z, R.leftFactor z = 1)</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    (hR : ∀ᶠ z <span class="lk">in</span> R.atInfinity, (R.rightFactor z).det = 1) (hE' : ∀ z, R.expansion z = 1)</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    (hdec : 0 &lt; R.decay)</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    (hloc : ∀ Ψ, R.localBehavior Ψ → HasLocalForm (sectorForm θ G E) Ψ R.contour 0) :</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    R.Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">refine</span> .of_localForm (F := sectorForm θ G E) ?_ (basePoints_of_angles hD) hJ hL hR hE' hdec hloc</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    (.of_forall (det_sectorForm hG hE))</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">simpa</span> only [hD] using h.disjoint</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a><span class="lk">end</span> Sector</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a><span class="lc">/-! ### Powers and logarithms -/</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a><span class="lk">variable</span> {ν c : ℂ}</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-- `z ^ (ν σ₃) [[1, c log z], [0, 1]]` in terms of `ℓ = log z`. -/</span></span>
+<span class="ln" id="L221"><a id="logPow"></a><a class="no" href="#L221">221</a><span class="lk">noncomputable</span> <span class="lk">def</span> logPow (ν c ℓ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  !![exp (ν * ℓ), exp (ν * ℓ) * (c * ℓ); 0, exp (-(ν * ℓ))]</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a></span>
+<span class="ln" id="L224"><a id="det_logPow"></a><a class="no" href="#L224">224</a><span class="lk">theorem</span> det_logPow (ℓ : ℂ) : (logPow ν c ℓ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">simp</span> [logPow, Matrix.det_fin_two, ← exp_add]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a></span>
+<span class="ln" id="L227"><a id="hasDerivAt_logPow"></a><a class="no" href="#L227">227</a><span class="lk">theorem</span> hasDerivAt_logPow (ℓ : ℂ) : HasDerivAt (logPow ν c)</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    (!![ν, c * exp (2 * ν * ℓ); 0, -ν] * logPow ν c ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> ℓ ↦ ν * ℓ) ν ℓ := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id ℓ).const_mul ν</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>  <span class="lk">have</span> h2 : HasDerivAt (<span class="lk">fun</span> ℓ ↦ c * ℓ) c ℓ := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id ℓ).const_mul c</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> e : exp (2 * ν * ℓ) * exp (-(ν * ℓ)) = exp (ν * ℓ) := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">refine</span> hasDerivAt_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  | 0, 0 =&gt; <span class="lk">exact</span> h1.cexp.congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> [logPow]; ring)</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    <span class="lk">refine</span> (h1.cexp.mul h2).congr_deriv ?_</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">simp</span> only [logPow, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Matrix.cons_val',</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>    linear_combination (-c) * e</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  | 1, 0 =&gt; <span class="lk">exact</span> (hasDerivAt_const ℓ (0 : ℂ)).congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> [logPow])</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>  | 1, 1 =&gt; <span class="lk">exact</span> h1.neg.cexp.congr_deriv (<span class="lk">by</span> <span class="lk">simp</span> [logPow]; ring)</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a></span>
+<span class="ln" id="L244"><a id="continuous_logPow"></a><a class="no" href="#L244">244</a><span class="lk">theorem</span> continuous_logPow : Continuous (logPow ν c) :=</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  continuous_iff_continuousAt.2 <span class="lk">fun</span> ℓ ↦ (hasDerivAt_logPow ℓ).continuousAt</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a></span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a><span class="lc">/-- The inverse of the monodromy of `z ^ (ν σ₃) [[1, c log z], [0, 1]]`. -/</span></span>
+<span class="ln" id="L248"><a id="logMonodromy"></a><a class="no" href="#L248">248</a><span class="lk">noncomputable</span> <span class="lk">def</span> logMonodromy (ν c : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  !![exp (-(2 * π * I * ν)), -(2 * π * I * c) * exp (-(2 * π * I * ν)); 0, exp (2 * π * I * ν)]</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a></span>
+<span class="ln" id="L251"><a id="logMonodromy_zero"></a><a class="no" href="#L251">251</a><span class="lk">theorem</span> logMonodromy_zero (ν : ℂ) :</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>    logMonodromy ν 0 = !![exp (-(2 * π * I * ν)), 0; 0, exp (2 * π * I * ν)] := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">simp</span> [logMonodromy]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a></span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a><span class="lc">/-- Going once around the origin. A logarithm is only allowed if `2ν` is an integer. -/</span></span>
+<span class="ln" id="L256"><a id="logPow_sub"></a><a class="no" href="#L256">256</a><span class="lk">theorem</span> logPow_sub (h : c = 0 ∨ ∃ k : ℤ, 2 * ν = k) (ℓ : ℂ) :</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    logPow ν c (ℓ - 2 * π * I) = logPow ν c ℓ * logMonodromy ν c := <span class="lk">by</span></span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  <span class="lk">have</span> e1 : exp (ν * (ℓ - 2 * π * I)) = exp (ν * ℓ) * exp (-(2 * π * I * ν)) := <span class="lk">by</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">have</span> e2 : exp (-(ν * (ℓ - 2 * π * I))) = exp (-(ν * ℓ)) * exp (2 * π * I * ν) := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">rw</span> [← exp_add]; congr 1; ring</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">have</span> e3 : c * exp (-(2 * π * I * ν)) = c * exp (2 * π * I * ν) := <span class="lk">by</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>    rcases h <span class="lk">with</span> rfl | ⟨k, hk⟩</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    · <span class="lk">simp</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    · congr 1</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>      <span class="lk">rw</span> [exp_eq_exp_iff_exists_int]</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>      <span class="lk">exact</span> ⟨-k, <span class="lk">by</span> push_cast; <span class="lk">rw</span> [← hk]; ring⟩</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">rw</span> [logPow, e1, e2, logPow, logMonodromy, Matrix.mul_fin_two]</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>  ext i j</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>  <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>  | 0, 0 =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  | 0, 1 =&gt;</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    <span class="lk">simp</span> only [Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    linear_combination exp (ν * ℓ) * ℓ * e3</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  | 1, 0 =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>  | 1, 1 =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a></span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a><span class="lc">/-- **Consistency of the local form** `z ^ (ν σ₃) [[1, c log z], [0, 1]] E k`. -/</span></span>
+<span class="ln" id="L280"><a id="logForm_hasJump"></a><a class="no" href="#L280">280</a><span class="lk">theorem</span> logForm_hasJump {n : ℕ} {θ : Fin (n + 2) → ℝ} (h : IsSectorAngles θ)</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>    {D : JumpData (Fin 2) (Fin (n + 2))} (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    {J : Fin (n + 2) → Matrix (Fin 2) (Fin 2) ℂ} (hJ : ∀ k z, D.jump k z = J k)</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    {E : Fin (n + 2) → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    (hE : ∀ j : Fin (n + 1), E j.succ = E j.castSucc * J j.castSucc)</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    (hν : c = 0 ∨ ∃ k : ℤ, 2 * ν = k)</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    (hcut : logMonodromy ν c * E 0 = E (Fin.last _) * J (Fin.last _)) :</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>    D.HasJump (sectorForm θ (logPow ν c) E) :=</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  sectorForm_hasJump h hD hJ continuous_logPow hE <span class="lk">fun</span> ℓ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">rw</span> [logPow_sub hν, Matrix.mul_assoc, hcut, Matrix.mul_assoc]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a><span class="lc">/-- **Existence of the connection matrix.** A matrix with determinant one and trace `2 cos (2πν)` is</span></span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a><span class="lc">conjugate to `logMonodromy ν c`, where `c = 0` unless `2ν` is an integer. -/</span></span>
+<span class="ln" id="L294"><a id="exists_connection"></a><a class="no" href="#L294">294</a><span class="lk">theorem</span> exists_connection {M : Matrix (Fin 2) (Fin 2) ℂ} (hM : M.det = 1)</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    (ht : M.trace = 2 * Complex.cos (2 * π * ν)) :</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    ∃ (C : Matrix (Fin 2) (Fin 2) ℂ) (c : ℂ), C.det = 1 ∧</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      (c = 0 ∨ c = 1 ∧ ∃ k : ℤ, 2 * ν = k) ∧ logMonodromy ν c * C = C * M := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">set</span> t := exp (-(2 * π * I * ν)) <span class="lk">with</span> htdef</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">set</span> t' := exp (2 * π * I * ν) <span class="lk">with</span> htdef'</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> htt : t * t' = 1 := <span class="lk">by</span> <span class="lk">rw</span> [htdef, htdef', ← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> ht0 : t ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">have</span> htr : M 0 0 + M 1 1 = t + t' := <span class="lk">by</span></span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">rw</span> [← Matrix.trace_fin_two, ht, Complex.two_cos, htdef, htdef', add_comm]</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    congr 2 &lt;;&gt; ring</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">rw</span> [Matrix.det_fin_two] at hM</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">have</span> hL0 : logMonodromy ν 0 = !![t, 0; 0, t'] := logMonodromy_zero ν</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  by_cases h : t = t'</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  · <span class="lk">have</span> ht2 : t * t = 1 := <span class="lk">by</span> rwa [← h] at htt</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    <span class="lk">have</span> hk : ∃ k : ℤ, 2 * ν = k := <span class="lk">by</span></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>      <span class="lk">rw</span> [htdef, htdef', exp_eq_exp_iff_exists_int] at h</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>      <span class="lk">obtain</span> ⟨k, hk⟩ := h</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      <span class="lk">refine</span> ⟨-k, mul_left_cancel₀ two_pi_I_ne_zero ?_⟩</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>      push_cast</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>      linear_combination -hk</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    <span class="lk">rw</span> [← h] at htr hL0</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    <span class="lk">have</span> hN : (M 0 0 - t) ^ 2 + M 0 1 * M 1 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      linear_combination M 0 0 * htr - hM + ht2</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>    <span class="lk">have</span> hπ : (2 * π * I : ℂ) ≠ 0 := two_pi_I_ne_zero</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    <span class="lk">have</span> hL1 : logMonodromy ν 1 = !![t, -(2 * π * I) * t; 0, t] := <span class="lk">by</span></span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      <span class="lk">rw</span> [logMonodromy, ← htdef, ← htdef', ← h, mul_one]</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    <span class="lc">-- a cyclic vector `(x, y)` of the nilpotent part</span></span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    <span class="lk">have</span> key : ∀ x y : ℂ,</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>        x * (x * M 0 1 + y * (M 1 1 - t)) - y * (x * (M 0 0 - t) + y * M 1 0) ≠ 0 →</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>        ∃ C : Matrix (Fin 2) (Fin 2) ℂ, C.det = 1 ∧ logMonodromy ν 1 * C = C * M := <span class="lk">by</span></span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>      intro x y hxy</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      <span class="lk">set</span> γ := -(2 * π * I) * t <span class="lk">with</span> hγ</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">have</span> hγ0 : γ ≠ 0 := mul_ne_zero (neg_ne_zero.2 hπ) ht0</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      <span class="lk">obtain</span> ⟨μ, hμ⟩ : ∃ μ : ℂ, μ ^ 2 =</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>          γ / (x * (x * M 0 1 + y * (M 1 1 - t)) - y * (x * (M 0 0 - t) + y * M 1 0)) :=</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>        ⟨_, Complex.sqrt_sq _⟩</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      <span class="lk">refine</span> ⟨!![μ * x, μ * y; μ * γ⁻¹ * (x * (M 0 0 - t) + y * M 1 0),</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>        μ * γ⁻¹ * (x * M 0 1 + y * (M 1 1 - t))], ?_, ?_⟩</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>      · <span class="lk">rw</span> [Matrix.det_fin_two_of]</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>        <span class="lk">rw</span> [eq_div_iff hxy] at hμ</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>        <span class="lk">have</span> := inv_mul_cancel₀ hγ0</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>        linear_combination γ⁻¹ * hμ + this</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      · <span class="lk">rw</span> [hL1, ← Matrix.ext_iff]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>        <span class="lk">have</span> := mul_inv_cancel₀ hγ0</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>        <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>          Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>        <span class="lk">refine</span> ⟨⟨?_, ?_⟩, ?_, ?_⟩</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>        · linear_combination μ * (x * (M 0 0 - t) + y * M 1 0) * this</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>        · linear_combination μ * (x * M 0 1 + y * (M 1 1 - t)) * this</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>        · linear_combination (-μ * γ⁻¹ * x) * hN - (μ * γ⁻¹ * y * M 1 0) * htr</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>        · linear_combination (-μ * γ⁻¹ * y) * hN -</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>            (μ * γ⁻¹ * (x * M 0 1 + y * (M 1 1 - M 0 0))) * htr</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    by_cases h1 : M 0 1 = 0</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    · by_cases h2 : M 1 0 = 0</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>      · <span class="lk">have</span> h3 : M 0 0 = t := <span class="lk">by</span></span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>          <span class="lk">rw</span> [h1, zero_mul, add_zero] at hN</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>          <span class="lk">exact</span> sub_eq_zero.1 (pow_eq_zero_iff two_ne_zero |&gt;.1 hN)</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>        <span class="lk">refine</span> ⟨1, 0, Matrix.det_one, Or.inl rfl, ?_⟩</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>        <span class="lk">rw</span> [Matrix.mul_one, Matrix.one_mul, hL0, Matrix.eta_fin_two M, h1, h2, h3,</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>          <span class="lk">show</span> M 1 1 = t <span class="lk">by</span> linear_combination htr - h3]</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>      · <span class="lk">obtain</span> ⟨C, h3, h4⟩ := key 0 1 (<span class="lk">by</span> <span class="lk">simpa</span> using h2)</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>        <span class="lk">exact</span> ⟨C, 1, h3, Or.inr ⟨rfl, hk⟩, h4⟩</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    · <span class="lk">obtain</span> ⟨C, h3, h4⟩ := key 1 0 (<span class="lk">by</span> <span class="lk">simpa</span> using h1)</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>      <span class="lk">exact</span> ⟨C, 1, h3, Or.inr ⟨rfl, hk⟩, h4⟩</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  · <span class="lk">have</span> ev : ∀ r : ℂ, r * r - (t + t') * r + 1 = 0 →</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>        ∃ v : Fin 2 → ℂ, v ≠ 0 ∧ v 0 * M 0 0 + v 1 * M 1 0 = r * v 0 ∧</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>          v 0 * M 0 1 + v 1 * M 1 1 = r * v 1 := <span class="lk">by</span></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>      intro r hr</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>      <span class="lk">obtain</span> ⟨v, hv, hv'⟩ := Matrix.exists_vecMul_eq_zero_iff.2</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>        (<span class="lk">show</span> (M - r • 1).det = 0 <span class="lk">by</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>          <span class="lk">simp</span> [Matrix.det_fin_two]; linear_combination hM - r * htr + hr)</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>      <span class="lk">have</span> h1 : v 0 * (M - r • 1) 0 0 + v 1 * (M - r • 1) 1 0 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>        <span class="lk">simpa</span> [Matrix.vecMul, dotProduct] using congrFun hv' 0</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>      <span class="lk">have</span> h2 : v 0 * (M - r • 1) 0 1 + v 1 * (M - r • 1) 1 1 = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>        <span class="lk">simpa</span> [Matrix.vecMul, dotProduct] using congrFun hv' 1</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>      <span class="lk">simp</span> only [Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply_eq, smul_eq_mul, mul_one,</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>        Matrix.one_apply_ne (<span class="lk">show</span> (0 : Fin 2) ≠ 1 <span class="lk">by</span> decide),</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>        Matrix.one_apply_ne (<span class="lk">show</span> (1 : Fin 2) ≠ 0 <span class="lk">by</span> decide), mul_zero, sub_zero] at h1 h2</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>      <span class="lk">exact</span> ⟨v, hv, <span class="lk">by</span> linear_combination h1, <span class="lk">by</span> linear_combination h2⟩</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">obtain</span> ⟨v, hv, hv0, hv1⟩ := ev t (<span class="lk">by</span> linear_combination -htt)</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">obtain</span> ⟨w, hw, hw0, hw1⟩ := ev t' (<span class="lk">by</span> linear_combination -htt)</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">have</span> hδ : v 0 * w 1 - v 1 * w 0 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>      intro hδ</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>      <span class="lk">have</span> hs : t - t' ≠ 0 := sub_ne_zero.2 h</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>      <span class="lk">have</span> key : ∀ i j, w i * v j = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>        intro i j</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>        <span class="lk">refine</span> (mul_eq_zero.1 (?_ : (t - t') * (w i * v j) = 0)).resolve_left hs</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>        fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> only [Fin.zero_eta, Fin.mk_one]</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>        · linear_combination v 0 * hw0 - w 0 * hv0 - M 1 0 * hδ</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>        · linear_combination v 0 * hw1 - w 0 * hv1 + (-M 1 1 + t') * hδ</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>        · linear_combination v 1 * hw0 - w 1 * hv0 + (M 0 0 - t') * hδ</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>        · linear_combination v 1 * hw1 - w 1 * hv1 + M 0 1 * hδ</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>      <span class="lk">obtain</span> ⟨j, hj⟩ := Function.ne_iff.1 hv</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>      <span class="lk">obtain</span> ⟨i, hi⟩ := Function.ne_iff.1 hw</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>      <span class="lk">exact</span> mul_ne_zero hi hj (key i j)</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>    <span class="lk">refine</span> ⟨!![(v 0 * w 1 - v 1 * w 0)⁻¹ * v 0, (v 0 * w 1 - v 1 * w 0)⁻¹ * v 1; w 0, w 1], 0, ?_,</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>      Or.inl rfl, ?_⟩</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>    · <span class="lk">rw</span> [Matrix.det_fin_two_of]</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>      linear_combination inv_mul_cancel₀ hδ</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    · <span class="lk">rw</span> [hL0, ← Matrix.ext_iff]</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>      <span class="lk">simp</span> only [Fin.forall_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply,</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>        Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_fin_one]</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>      <span class="lk">refine</span> ⟨⟨?_, ?_⟩, ?_, ?_⟩</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>      · linear_combination -(v 0 * w 1 - v 1 * w 0)⁻¹ * hv0</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>      · linear_combination -(v 0 * w 1 - v 1 * w 0)⁻¹ * hv1</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>      · linear_combination -hw0</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>      · linear_combination -hw1</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a></span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a><span class="lc">/-- The trace condition is necessary. -/</span></span>
+<span class="ln" id="L404"><a id="trace_logMonodromy"></a><a class="no" href="#L404">404</a><span class="lk">theorem</span> trace_logMonodromy (ν c : ℂ) :</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    (logMonodromy ν c).trace = 2 * Complex.cos (2 * π * ν) := <span class="lk">by</span></span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>  <span class="lk">rw</span> [logMonodromy, Matrix.trace_fin_two_of, Complex.two_cos, add_comm]</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  congr 2 &lt;;&gt; ring</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a></span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a><span class="lc">/-! ### The residue -/</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a></span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a><span class="lc">/-- The logarithmic derivative of `z ^ (ν σ₃) [[1, c log z], [0, 1]]` is `ν σ₃ / z + O(1)`, if there</span></span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a><span class="lc">is no logarithm, or `re ν ≥ 1/2`. -/</span></span>
+<span class="ln" id="L413"><a id="logPow_pole_diag"></a><a class="no" href="#L413">413</a><span class="lk">theorem</span> logPow_pole_diag {S : Set ℂ} (hS : S ⊆ slitPlane) (h : c = 0 ∨ 1 ≤ 2 * ν.re) :</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>    ∃ Λ : ℂ → Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      (∀ z ∈ S, z⁻¹ • !![ν, c * exp (2 * ν * log z); 0, -ν] = z⁻¹ • !![ν, 0; 0, -ν] + Λ z) ∧</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>      Λ =O[𝓝[S] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  rcases h <span class="lk">with</span> rfl | h3</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  · <span class="lk">exact</span> ⟨0, <span class="lk">fun</span> z _ ↦ <span class="lk">by</span> <span class="lk">simp</span>, isBigO_zero _ _⟩</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>  · <span class="lk">refine</span> ⟨<span class="lk">fun</span> z ↦ !![0, c * z ^ (2 * ν - 1); 0, 0], <span class="lk">fun</span> z hz ↦ ?_, ?_⟩</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    · <span class="lk">have</span> h0 := slitPlane_ne_zero (hS hz)</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>      <span class="lk">have</span> e : z ^ (2 * ν - 1) = z⁻¹ * exp (2 * ν * log z) := <span class="lk">by</span></span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>        <span class="lk">rw</span> [cpow_sub _ _ h0, cpow_one, cpow_def_of_ne_zero h0, mul_comm (log z)]; field_simp</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>      beta_reduce</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>      <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>      ext i j</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span>; ring</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    · <span class="lk">refine</span> isBigO_matrix <span class="lk">fun</span> i j ↦ ?_</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>      <span class="lk">have</span> key : (<span class="lk">fun</span> z : ℂ ↦ c * z ^ (2 * ν - 1)) =O[𝓝[S] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>        <span class="lk">refine</span> IsBigO.const_mul_left (IsBigO.of_bound (Real.exp (π * |2 * ν.im|)) ?_) c</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>        filter_upwards [self_mem_nhdsWithin, nhdsWithin_le_nhds (ball_mem_nhds (0 : ℂ) one_pos)]</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>          <span class="lk">with</span> z hz hz1</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>        <span class="lk">have</span> h0 := slitPlane_ne_zero (hS hz)</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>        <span class="lk">rw</span> [norm_cpow_of_ne_zero h0, norm_one, mul_one, div_eq_mul_inv, ← Real.exp_neg]</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>        <span class="lk">have</span> h4 : ‖z‖ ^ (2 * ν - 1).re ≤ 1 := Real.rpow_le_one (norm_nonneg _)</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>          (mem_ball_zero_iff.1 hz1).le (<span class="lk">by</span> <span class="lk">simpa</span> using h3)</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>        <span class="lk">have</span> h5 : -(arg z * (2 * ν - 1).im) ≤ π * |2 * ν.im| := <span class="lk">by</span></span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>          <span class="lk">rw</span> [<span class="lk">show</span> (2 * ν - 1).im = 2 * ν.im <span class="lk">by</span> <span class="lk">simp</span>, ← neg_mul]</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>          <span class="lk">refine</span> (le_abs_self _).trans ?_</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>          <span class="lk">rw</span> [abs_mul, abs_neg]</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>          gcongr</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>          <span class="lk">exact</span> abs_arg_le_pi z</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>        calc _ ≤ 1 * Real.exp (π * |2 * ν.im|) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>          _ = _ := one_mul _</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>      <span class="lk">match</span> i, j <span class="lk">with</span></span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>      | 0, 0 =&gt; <span class="lk">exact</span> isBigO_zero _ _</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      | 0, 1 =&gt; <span class="lk">exact</span> key</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      | 1, 0 =&gt; <span class="lk">exact</span> isBigO_zero _ _</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>      | 1, 1 =&gt; <span class="lk">exact</span> isBigO_zero _ _</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a><span class="lc">/-- The logarithmic derivative of `z ^ (ν σ₃) [[1, c log z], [0, 1]]` is `K / z + O(1)`, if there is</span></span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a><span class="lc">no logarithm, or `ν = 0`, or `re ν ≥ 1/2`. -/</span></span>
+<span class="ln" id="L452"><a id="logPow_pole"></a><a class="no" href="#L452">452</a><span class="lk">theorem</span> logPow_pole {S : Set ℂ} (hS : S ⊆ slitPlane) (h : c = 0 ∨ ν = 0 ∨ 1 ≤ 2 * ν.re) :</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>    ∃ (K : Matrix (Fin 2) (Fin 2) ℂ) (Λ : ℂ → Matrix (Fin 2) (Fin 2) ℂ),</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      K 1 1 = -K 0 0 ∧ K.det = -ν ^ 2 ∧</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>      (∀ z ∈ S, z⁻¹ • !![ν, c * exp (2 * ν * log z); 0, -ν] = z⁻¹ • K + Λ z) ∧</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>      Λ =O[𝓝[S] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  by_cases h' : c = 0 ∨ ν = 0</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>  · <span class="lk">refine</span> ⟨!![ν, c; 0, -ν], 0, <span class="lk">by</span> <span class="lk">simp</span>, <span class="lk">by</span> <span class="lk">simp</span> [Matrix.det_fin_two]; ring, <span class="lk">fun</span> z _ ↦ ?_,</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      isBigO_zero _ _⟩</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    <span class="lk">have</span> : c * exp (2 * ν * log z) = c := <span class="lk">by</span> rcases h' <span class="lk">with</span> rfl | rfl &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    <span class="lk">rw</span> [this, Pi.zero_apply, add_zero]</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  · <span class="lk">obtain</span> ⟨h1, h2⟩ := not_or.1 h'</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    <span class="lk">obtain</span> ⟨Λ, h3, h4⟩ := logPow_pole_diag hS (.inr ((h.resolve_left h1).resolve_left h2))</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    <span class="lk">exact</span> ⟨!![ν, 0; 0, -ν], Λ, <span class="lk">by</span> <span class="lk">simp</span>, <span class="lk">by</span> <span class="lk">simp</span> [Matrix.det_fin_two]; ring, h3, h4⟩</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a></span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a><span class="lc">/-- If `Ψ` has the local form `(z - b) ^ (ν σ₃) [[1, c log (z - b)], [0, 1]] E k` at a point `b` of</span></span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a><span class="lc">the contour `Γ`, then `Ψ' Ψ⁻¹` has a simple pole there, whose residue has trace zero and determinant</span></span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a><span class="lc">`-ν²`. The rays from `b` with the angles `θ k` belong to `Γ`. -/</span></span>
+<span class="ln" id="L469"><a id="exists_logResidue_at"></a><a class="no" href="#L469">469</a><span class="lk">theorem</span> exists_logResidue_at {n : ℕ} {θ : Fin (n + 1) → ℝ} (h : IsSectorAngles θ)</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    {D : JumpData (Fin 2) (Fin (n + 1))} (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    {E : Fin (n + 1) → Matrix (Fin 2) (Fin 2) ℂ} (hE : ∀ k, (E k).det = 1)</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>    (hc : c = 0 ∨ ν = 0 ∨ 1 ≤ 2 * ν.re) {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ} {Γ : Set ℂ} {b : ℂ}</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    (hΓo : IsOpen Γᶜ) (hΓ : Dense Γᶜ) (hb : b ∈ Γ) (hbΓ : ∀ z ∈ Γᶜ, z - b ∈ D.contourᶜ)</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    (hΨ : HasLocalForm (<span class="lk">fun</span> z ↦ sectorForm θ (logPow ν c) E (z - b)) Ψ Γ b)</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>    (hdet : ∀ z ∈ Γᶜ, (Ψ z).det = 1) :</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>    ∃ X : Matrix (Fin 2) (Fin 2) ℂ, X 1 1 = -X 0 0 ∧ X.det = -ν ^ 2 ∧</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>      (<span class="lk">fun</span> z ↦ deriv Ψ z * (Ψ z)⁻¹ - (z - b)⁻¹ • X) =O[𝓝[Γᶜ] b] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>  <span class="lk">obtain</span> ⟨K, Λ, h1, h2, h3, h4⟩ := logPow_pole (S := D.contourᶜ) (ν := ν) (c := c)</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    (<span class="lk">fun</span> z hz ↦ h.mem_slitPlane hD hz) hc</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  <span class="lk">have</span> ht : Tendsto (<span class="lk">fun</span> z ↦ z - b) (𝓝[Γᶜ] b) (𝓝[D.contourᶜ] 0) := <span class="lk">by</span></span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>    <span class="lk">refine</span> tendsto_nhdsWithin_iff.2 ⟨?_, ?_⟩</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    · <span class="lk">have</span> : Tendsto (<span class="lk">fun</span> z ↦ z - b) (𝓝 b) (𝓝 (b - b)) :=</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>        (continuous_id.sub continuous_const).tendsto b</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>      <span class="lk">rw</span> [sub_self] at this</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>      <span class="lk">exact</span> this.mono_left nhdsWithin_le_nhds</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>    · filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using hbΓ z hz</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>  <span class="lk">obtain</span> ⟨T, hT, h5⟩ := HasLocalForm.exists_residue (K := K) (Λ := <span class="lk">fun</span> z ↦ Λ (z - b)) hΨ hΓo hb hΓ</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>    (.of_forall <span class="lk">fun</span> z ↦ det_sectorForm det_logPow hE (z - b))</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>    (<span class="lk">by</span> filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz using hdet z hz)</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>    (<span class="lk">by</span></span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>      <span class="lk">rw</span> [← h3 _ (hbΓ z hz)]</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a>      <span class="lk">have</span> h6 := hasDerivAt_sectorForm h hD (hasDerivAt_logPow (ν := ν) (c := c)) E (hbΓ z hz)</span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a>      <span class="lk">exact</span> HasDerivAt.comp_sub_const (f := sectorForm θ (logPow ν c) E) z b h6)</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    (h4.comp_tendsto ht)</span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  <span class="lk">have</span> hu : IsUnit T.det := <span class="lk">by</span> <span class="lk">rw</span> [hT]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>  <span class="lk">refine</span> ⟨T * K * T⁻¹, ?_, ?_, h5⟩</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>  · <span class="lk">have</span> e : (T * K * T⁻¹).trace = K.trace := <span class="lk">by</span></span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>      <span class="lk">rw</span> [Matrix.trace_mul_comm, ← Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hu, Matrix.one_mul]</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>    <span class="lk">rw</span> [Matrix.trace_fin_two, Matrix.trace_fin_two, h1] at e</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a>    linear_combination e</span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a>  · <span class="lk">rw</span> [Matrix.det_mul, Matrix.det_mul, hT, Matrix.det_nonsing_inv, hT, Ring.inverse_one, h2]</span>
+<span class="ln" id="L503"><a class="no" href="#L503">503</a>    ring</span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a></span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a><span class="lc">/-- The case of the origin, if the rays start there. -/</span></span>
+<span class="ln" id="L506"><a id="exists_logResidue"></a><a class="no" href="#L506">506</a><span class="lk">theorem</span> exists_logResidue {n : ℕ} {θ : Fin (n + 1) → ℝ} (h : IsSectorAngles θ)</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>    {D : JumpData (Fin 2) (Fin (n + 1))} (hD : ∀ k, D.ray k = Ray.ofAngle (θ k))</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>    {E : Fin (n + 1) → Matrix (Fin 2) (Fin 2) ℂ} (hE : ∀ k, (E k).det = 1)</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>    (hc : c = 0 ∨ ν = 0 ∨ 1 ≤ 2 * ν.re) {Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>    (hΨ : HasLocalForm (sectorForm θ (logPow ν c) E) Ψ D.contour 0)</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>    (hdet : ∀ z ∈ D.contourᶜ, (Ψ z).det = 1) :</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>    ∃ X : Matrix (Fin 2) (Fin 2) ℂ, X 1 1 = -X 0 0 ∧ X.det = -ν ^ 2 ∧</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>      (<span class="lk">fun</span> z ↦ deriv Ψ z * (Ψ z)⁻¹ - z⁻¹ • X) =O[𝓝[D.contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">by</span></span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a>  <span class="lk">have</span> hpl := D.isPiecewiseLinear (<span class="lk">by</span> <span class="lk">simpa</span> only [hD] using h.disjoint)</span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a>  <span class="lk">have</span> h1 := exists_logResidue_at (ν := ν) (c := c) (Γ := D.contour) (b := 0) (Ψ := Ψ) h hD hE hc</span>
+<span class="ln" id="L516"><a class="no" href="#L516">516</a>    hpl.isClosed.isOpen_compl hpl.dense_compl (hpl.subset (<span class="lk">by</span> <span class="lk">rw</span> [basePoints_of_angles hD]; rfl))</span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>    (<span class="lk">fun</span> z hz ↦ <span class="lk">by</span> rwa [sub_zero]) (<span class="lk">by</span> <span class="lk">simp</span> only [sub_zero]; <span class="lk">exact</span> hΨ) hdet</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>  <span class="lk">simp</span> only [sub_zero] at h1</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a></span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

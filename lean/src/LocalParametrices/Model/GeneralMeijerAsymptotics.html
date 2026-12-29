@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/GeneralMeijerAsymptotics.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/GeneralMeijerAsymptotics.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/GeneralMeijerAsymptotics.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.GeneralMeijerOrigin</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a></span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lc">/-!</span></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc"># Chapter 16: estimates at infinity</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc">* `meijerMode_sheet`: the entries of the Wronskian matrix in terms of the normalized functions in</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">  the variable `t = ξ k ζ ^ (1 / q)`, which stays off the negative axis.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">* `meijer_formal`: the partial sums of the expansions form the matrix</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">  `(C₀ + C₁ / ζ + C₂ / ζ²) P₀ L₀`.</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `exists_meijer_sheet_bounds`: the error of this approximation in the sector `Ω₁`, uniformly up to</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  the negative axis.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `norm_exp_phase_two`, `norm_exp_phase_zero`: in the sectors `Ω₂` and `Ω₃` one exponential is</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  larger than the others.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">-/</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">variable</span> {r : ℕ}</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lc">/-! ### The variable `ζ ^ (1 / q)` -/</span></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- The root `ζ ^ (1 / q)`. -/</span></span>
+<span class="ln" id="L30"><a id="qRoot"></a><a class="no" href="#L30">30</a><span class="lk">noncomputable</span> <span class="lk">def</span> qRoot (r : ℕ) (ζ : ℂ) : ℂ := ζ ^ (1 / (r + 1) : ℂ)</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a id="natCast_add_one_ne_zero&#x27;"></a><a class="no" href="#L32">32</a><span class="lk">theorem</span> natCast_add_one_ne_zero' (r : ℕ) : (r : ℂ) + 1 ≠ 0 := <span class="lk">by</span> exact_mod_cast r.succ_ne_zero</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="qRoot_pow"></a><a class="no" href="#L34">34</a><span class="lk">theorem</span> qRoot_pow (r : ℕ) (ζ : ℂ) : qRoot r ζ ^ (r + 1) = ζ := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">rw</span> [qRoot, ← cpow_nat_mul]</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  push_cast</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  <span class="lk">rw</span> [mul_one_div_cancel (natCast_add_one_ne_zero' r), cpow_one]</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a></span>
+<span class="ln" id="L39"><a id="qRoot_ne_zero"></a><a class="no" href="#L39">39</a><span class="lk">theorem</span> qRoot_ne_zero {ζ : ℂ} (h : ζ ≠ 0) : qRoot r ζ ≠ 0 := <span class="lk">fun</span> h0 ↦ h (<span class="lk">by</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  <span class="lk">rw</span> [← qRoot_pow r ζ, h0, zero_pow r.succ_ne_zero])</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a id="norm_qRoot_pow"></a><a class="no" href="#L42">42</a><span class="lk">theorem</span> norm_qRoot_pow (r : ℕ) (ζ : ℂ) : ‖qRoot r ζ‖ ^ (r + 1) = ‖ζ‖ := <span class="lk">by</span></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>  <span class="lk">rw</span> [← norm_pow, qRoot_pow]</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a></span>
+<span class="ln" id="L45"><a id="qRoot_eq"></a><a class="no" href="#L45">45</a><span class="lk">theorem</span> qRoot_eq {ζ : ℂ} (h : ζ ≠ 0) : qRoot r ζ = exp (log ζ / (r + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">rw</span> [qRoot, cpow_def_of_ne_zero h]; congr 1; ring</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a><span class="lc">/-- The saddle point `t k = ξ k ζ ^ (1 / q)`. -/</span></span>
+<span class="ln" id="L49"><a id="meijerXi_mul_qRoot"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> meijerXi_mul_qRoot {ζ : ℂ} (h : ζ ≠ 0) (k : ℕ) : meijerXi r k * qRoot r ζ =</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    exp ((log ζ + I * π * (2 * k - r)) / (r + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>  <span class="lk">rw</span> [qRoot_eq h, meijerXi, ← exp_add]; congr 1; ring</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a></span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a><span class="lc">/-- The argument of the saddle point. -/</span></span>
+<span class="ln" id="L54"><a id="meijerArg"></a><a class="no" href="#L54">54</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerArg (r k : ℕ) (ζ : ℂ) : ℝ := (arg ζ + π * (2 * k - r)) / (r + 1)</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a id="meijerArg_im"></a><a class="no" href="#L56">56</a><span class="lk">theorem</span> meijerArg_im (k : ℕ) (ζ : ℂ) :</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    ((log ζ + I * π * (2 * k - r)) / (r + 1)).im = meijerArg r k ζ := <span class="lk">by</span></span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">have</span> h1 : (log ζ + I * π * (2 * k - r)) / (r + 1) =</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>      ((Real.log ‖ζ‖ / (r + 1) : ℝ) : ℂ) + (meijerArg r k ζ : ℝ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">rw</span> [log, meijerArg]; push_cast; ring</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">rw</span> [h1, add_im, ofReal_im, im_ofReal_mul, I_im]; ring</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a></span>
+<span class="ln" id="L63"><a id="abs_meijerArg_lt"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> abs_meijerArg_lt {k : ℕ} (hk : k ≤ r) {ζ : ℂ} (h : arg ζ ≠ π) :</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    |meijerArg r k ζ| &lt; π := <span class="lk">by</span></span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">have</span> hr : (0 : ℝ) &lt; r + 1 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> h1 := neg_pi_lt_arg ζ</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> h2 := lt_of_le_of_ne (arg_le_pi ζ) h</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> h3 : (k : ℝ) ≤ r := <span class="lk">by</span> exact_mod_cast hk</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">have</span> h4 : (0 : ℝ) ≤ k := k.cast_nonneg</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  <span class="lk">rw</span> [meijerArg, abs_lt, lt_div_iff₀ hr, div_lt_iff₀ hr]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  constructor &lt;;&gt; nlinarith</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a id="log_meijerXi_mul_qRoot"></a><a class="no" href="#L74">74</a><span class="lk">theorem</span> log_meijerXi_mul_qRoot {ζ : ℂ} (h0 : ζ ≠ 0) (h : arg ζ ≠ π) {k : ℕ} (hk : k ≤ r) :</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    log (meijerXi r k * qRoot r ζ) = (log ζ + I * π * (2 * k - r)) / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">have</span> h1 := abs_lt.1 (abs_meijerArg_lt hk h)</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">rw</span> [meijerXi_mul_qRoot h0, log_exp]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  · <span class="lk">rw</span> [meijerArg_im]; <span class="lk">exact</span> h1.1</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  · <span class="lk">rw</span> [meijerArg_im]; <span class="lk">exact</span> h1.2.le</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a></span>
+<span class="ln" id="L81"><a id="meijerXi_mul_qRoot_mem"></a><a class="no" href="#L81">81</a><span class="lk">theorem</span> meijerXi_mul_qRoot_mem {ζ : ℂ} (h0 : ζ ≠ 0) (h : arg ζ ≠ π) {k : ℕ} (hk : k ≤ r) :</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    meijerXi r k * qRoot r ζ ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  <span class="lk">refine</span> mem_slitPlane_of_arg ?_ ?_</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  · <span class="lk">rw</span> [meijerXi_mul_qRoot h0]; <span class="lk">exact</span> exp_ne_zero _</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  · <span class="lk">rw</span> [← log_im, log_meijerXi_mul_qRoot h0 h hk, meijerArg_im]</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>    <span class="lk">exact</span> (abs_lt.1 (abs_meijerArg_lt hk h)).2.ne</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a></span>
+<span class="ln" id="L88"><a id="norm_meijerXi_mul_qRoot"></a><a class="no" href="#L88">88</a><span class="lk">theorem</span> norm_meijerXi_mul_qRoot (k : ℕ) (ζ : ℂ) : ‖meijerXi r k * qRoot r ζ‖ = ‖qRoot r ζ‖ := <span class="lk">by</span></span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">rw</span> [norm_mul, norm_meijerXi, one_mul]</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lc">/-- The power `ζ ^ (-r / (2 q))`. -/</span></span>
+<span class="ln" id="L92"><a id="meijerPref"></a><a class="no" href="#L92">92</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerPref (r : ℕ) (ζ : ℂ) : ℂ := ζ ^ (-(r / (2 * (r + 1))) : ℂ)</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a></span>
+<span class="ln" id="L94"><a id="meijerPref_ne_zero"></a><a class="no" href="#L94">94</a><span class="lk">theorem</span> meijerPref_ne_zero {ζ : ℂ} (h : ζ ≠ 0) : meijerPref r ζ ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">rw</span> [meijerPref, cpow_def_of_ne_zero h]; <span class="lk">exact</span> exp_ne_zero _</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a></span>
+<span class="ln" id="L97"><a id="meijerP0_apply"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> meijerP0_apply {ζ : ℂ} (h : ζ ≠ 0) (j : Fin (r + 1)) :</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    ζ ^ ((2 * (j : ℕ) - r) / (2 * (r + 1)) : ℂ) = meijerPref r ζ * qRoot r ζ ^ (j : ℕ) := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> h1 := natCast_add_one_ne_zero' r</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">rw</span> [meijerPref, qRoot_eq h, cpow_def_of_ne_zero h, cpow_def_of_ne_zero h, ← exp_natCast_mul,</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>    ← exp_add]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  congr 1; field_simp; ring</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a></span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a><span class="lc">/-! ### The entries of the Wronskian matrix -/</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a><span class="lc">/-- The number `w k = -i ξ k ζ ^ (1 / q)`. -/</span></span>
+<span class="ln" id="L107"><a id="meijerw"></a><a class="no" href="#L107">107</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerw (r k : ℕ) (ζ : ℂ) : ℂ := -I * (meijerXi r k * qRoot r ζ)</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a id="meijerw_ne_zero"></a><a class="no" href="#L109">109</a><span class="lk">theorem</span> meijerw_ne_zero {ζ : ℂ} (h : ζ ≠ 0) (k : ℕ) : meijerw r k ζ ≠ 0 :=</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  mul_ne_zero (neg_ne_zero.2 I_ne_zero) (<span class="lk">by</span> <span class="lk">rw</span> [meijerXi_mul_qRoot h]; <span class="lk">exact</span> exp_ne_zero _)</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a id="I_mul_meijerw"></a><a class="no" href="#L112">112</a><span class="lk">theorem</span> I_mul_meijerw (k : ℕ) (ζ : ℂ) : I * meijerw r k ζ = meijerXi r k * qRoot r ζ := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">rw</span> [meijerw]; linear_combination (-(meijerXi r k * qRoot r ζ)) * I_sq</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a id="norm_meijerw"></a><a class="no" href="#L115">115</a><span class="lk">theorem</span> norm_meijerw (k : ℕ) (ζ : ℂ) : ‖meijerw r k ζ‖ = ‖qRoot r ζ‖ := <span class="lk">by</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">rw</span> [meijerw, norm_mul, norm_neg, norm_I, one_mul, norm_meijerXi_mul_qRoot]</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a id="iteratedDeriv_meijerSheet"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> iteratedDeriv_meijerSheet (b : Fin (r + 1) → ℝ) (k j : ℕ) (ℓ : ℂ) :</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    iteratedDeriv j (meijerSheet b k) ℓ = exp (-(I * π * (2 * k - r) * meijerShift b)) *</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>      iteratedDeriv j (meijerG b Finset.univ) (ℓ + I * π * (2 * k - r)) := <span class="lk">by</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">have</span> h1 : meijerSheet b k = <span class="lk">fun</span> ℓ ↦ exp (-(I * π * (2 * k - r) * meijerShift b)) *</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    (<span class="lk">fun</span> ℓ ↦ meijerG b Finset.univ (ℓ + I * π * (2 * k - r))) ℓ := rfl</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  <span class="lk">rw</span> [h1, iteratedDeriv_const_mul_field, iteratedDeriv_comp_add_const]</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a></span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a><span class="lc">/-- **The entries in terms of the normalized functions.** -/</span></span>
+<span class="ln" id="L126"><a id="meijerFrame_sheet"></a><a class="no" href="#L126">126</a><span class="lk">theorem</span> meijerFrame_sheet (b : Fin (r + 1) → ℝ) {ζ : ℂ} (h0 : ζ ≠ 0) (h : arg ζ ≠ π)</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    (j k : Fin (r + 1)) : meijerW b 1 (log ζ) j k * exp (-meijerPhase r k ζ) =</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>      ((√(2 * π) : ℂ) ^ r)⁻¹ * (meijerPref r ζ * meijerw r k ζ ^ (j : ℕ) *</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>        meijerMode b j (meijerXi r k * qRoot r ζ)) := <span class="lk">by</span></span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> hk := Nat.lt_succ_iff.1 k.isLt</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> hr := natCast_add_one_ne_zero' r</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">set</span> t := meijerXi r k * qRoot r ζ <span class="lk">with</span> ht</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> ht0 : t ≠ 0 := <span class="lk">by</span> <span class="lk">rw</span> [ht, meijerXi_mul_qRoot h0]; <span class="lk">exact</span> exp_ne_zero _</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> h1 : (r + 1) * log t = log ζ + I * π * (2 * (k : ℕ) - r) := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">rw</span> [ht, log_meijerXi_mul_qRoot h0 h hk]; field_simp</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">have</span> h2 : (meijerGamma b : ℂ) = (r + 1) * meijerShift b := <span class="lk">by</span></span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">rw</span> [meijerShift]; push_cast; field_simp</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  <span class="lk">have</span> h3 : meijerPhase r k ζ = -((r + 1) * t) := <span class="lk">by</span> <span class="lk">rw</span> [meijerPhase, ht, qRoot]; ring</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">have</span> h4 : meijerPref r ζ = exp (meijerSigma b * log ζ) * exp (meijerShift b * log ζ) := <span class="lk">by</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">have</span> h5 := congrArg (ofReal : ℝ → ℂ) (meijerSigma_eq b)</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    push_cast at h5</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">rw</span> [meijerPref, cpow_def_of_ne_zero h0, ← exp_add, h5]; congr 1; ring</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">have</span> h5 : meijerw r k ζ ^ (j : ℕ) * (-t)⁻¹ ^ (j : ℕ) = I ^ (j : ℕ) := <span class="lk">by</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    <span class="lk">rw</span> [← mul_pow]; congr 1</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    <span class="lk">rw</span> [meijerw, ← ht, inv_neg]; field_simp</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">have</span> h6 : exp ((r + 1) * t - meijerGamma b * log t) = exp ((r + 1) * t) *</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>      (exp (-(I * π * (2 * (k : ℕ) - r) * meijerShift b)) * exp (-(meijerShift b * log ζ))) := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">rw</span> [← exp_add, ← exp_add]; congr 1</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>    <span class="lk">rw</span> [h2]; linear_combination -(meijerShift b : ℂ) * h1</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>  <span class="lk">have</span> h7 : exp (meijerShift b * log ζ) * exp (-(meijerShift b * log ζ)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">rw</span> [← exp_add, add_neg_cancel, exp_zero]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  change ((√(2 * π) : ℂ) ^ r)⁻¹ * I ^ (j : ℕ) * exp (meijerSigma b * log ζ) *</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    iteratedDeriv j (meijerSheet b k) (log ζ) * _ = _</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">rw</span> [iteratedDeriv_meijerSheet, h3, neg_neg, meijerMode, Fintype.card_fin]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  push_cast</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">rw</span> [h6, h1, h4, ← h5]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  linear_combination (-(((√(2 * π) : ℂ) ^ r)⁻¹ * meijerw r k ζ ^ (j : ℕ) * (-t)⁻¹ ^ (j : ℕ) *</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    exp (meijerSigma b * log ζ) * exp (-(I * π * (2 * (k : ℕ) - r) * meijerShift b)) *</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    iteratedDeriv j (meijerG b Finset.univ) (log ζ + I * π * (2 * (k : ℕ) - r)) *</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    exp ((r + 1) * t))) * h7</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a><span class="lc">/-! ### The formal expansion -/</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a id="meijerw_pow"></a><a class="no" href="#L164">164</a><span class="lk">theorem</span> meijerw_pow {ζ : ℂ} (k : ℕ) :</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    (-1) ^ r * I ^ (r + 1) * meijerw r k ζ ^ (r + 1) = ζ := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> hr := natCast_add_one_ne_zero' r</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">have</span> h1 : meijerXi r k ^ (r + 1) = (-1) ^ r := <span class="lk">by</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">rw</span> [meijerXi, ← exp_natCast_mul]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>    <span class="lk">have</span> : ((r + 1 : ℕ) : ℂ) * (I * π * (2 * k - r) / (r + 1)) =</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>        k * (2 * π * I) + -(r * (π * I)) := <span class="lk">by</span> push_cast; field_simp; ring</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    <span class="lk">rw</span> [this, exp_add, exp_neg, exp_natCast_mul, exp_natCast_mul, exp_two_pi_mul_I, one_pow,</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      one_mul, exp_pi_mul_I, ← inv_pow]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    norm_num</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>  <span class="lk">rw</span> [meijerw, mul_pow, mul_pow, h1, qRoot_pow]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> h2 : I ^ (r + 1) * (-I) ^ (r + 1) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← mul_pow]; <span class="lk">simp</span></span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">have</span> h3 : ((-1 : ℂ) ^ r) * (-1) ^ r = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← mul_pow]; <span class="lk">simp</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  linear_combination ζ * ((-1 : ℂ) ^ r * (-1) ^ r) * h2 + ζ * h3</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a></span>
+<span class="ln" id="L179"><a id="meijer_formal_scalar"></a><a class="no" href="#L179">179</a><span class="lk">theorem</span> meijer_formal_scalar (b : Fin (r + 1) → ℝ) {ζ w : ℂ} (hw : w ≠ 0)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    (h : (-1) ^ r * I ^ (r + 1) * w ^ (r + 1) = ζ) (j : Fin (r + 1)) :</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    w ^ (j : ℕ) * cyclicSum r (meijerGamma b) (meijerCoeff b) (j + 2 * (r + 1) + 1) j (I * w) =</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      ∑ l : Fin (r + 1), (meijerC b 0 + ζ⁻¹ • meijerC b 1 + ζ⁻¹ ^ 2 • meijerC b 2) j l *</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>        w ^ (l : ℕ) := <span class="lk">by</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">have</span> hj := Nat.lt_succ_iff.1 j.isLt</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">obtain</span> ⟨κ, hκd⟩ : ∃ κ : ℂ, κ = (-1) ^ r * I ^ (r + 1) := ⟨_, rfl⟩</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">obtain</span> ⟨q, hq⟩ : ∃ q, q = r + 1 := ⟨_, rfl⟩</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">obtain</span> ⟨M, hM⟩ : ∃ M, M = (j : ℕ) + 2 * (r + 1) := ⟨_, rfl⟩</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>  <span class="lk">rw</span> [← hκd, ← hq] at h</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">have</span> hκ : κ ≠ 0 := hκd ▸ mul_ne_zero (pow_ne_zero _ (neg_ne_zero.2 one_ne_zero))</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    (pow_ne_zero _ I_ne_zero)</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> hκw : κ * ζ⁻¹ = w⁻¹ ^ q := <span class="lk">by</span> <span class="lk">rw</span> [← h, mul_inv, ← mul_assoc, mul_inv_cancel₀ hκ, one_mul,</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    inv_pow]</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lc">-- the summand, in terms of the distance to the last term</span></span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>  <span class="lk">set</span> g : ℕ → ℂ := <span class="lk">fun</span> p ↦ <span class="lk">if</span> p ≤ M <span class="lk">then</span></span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    (-I) ^ (M - p) * meijerQ b j (M - p) * (w ^ p * w⁻¹ ^ (2 * q)) <span class="lk">else</span> 0</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>  <span class="lk">have</span> h1 : w ^ (j : ℕ) * cyclicSum r (meijerGamma b) (meijerCoeff b) (M + 1) j (I * w) =</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      ∑ p ∈ Finset.range (3 * q), g p := <span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">have</span> h2 : Finset.range (M + 1) ⊆ Finset.range (3 * q) :=</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      Finset.range_subset_range.2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    <span class="lk">rw</span> [← Finset.sum_subset h2 <span class="lk">fun</span> p _ hp ↦ ite_eq_right (<span class="lk">by</span> <span class="lk">simpa</span> using hp), cyclicSum,</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>      ← Finset.sum_range_reflect, Finset.mul_sum]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> p hp ↦ ?_</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">have</span> hp' : p ≤ M := Nat.lt_succ_iff.1 (Finset.mem_range.1 hp)</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">have</span> e1 : M + 1 - 1 - p = M - p := <span class="lk">by</span> omega</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">have</span> e2 : (I * w)⁻¹ ^ (M - p) = (-I) ^ (M - p) * w⁻¹ ^ (M - p) := <span class="lk">by</span></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      <span class="lk">rw</span> [mul_inv, inv_I, mul_pow]</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    <span class="lk">have</span> e3 : w ^ (j : ℕ) * w⁻¹ ^ (M - p) = w ^ p * w⁻¹ ^ (2 * q) := <span class="lk">by</span></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      <span class="lk">have</span> e4 : M - p + p = j + 2 * q := <span class="lk">by</span> omega</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>      <span class="lk">have</span> e5 : w ^ p * w⁻¹ ^ p = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← mul_pow, mul_inv_cancel₀ hw, one_pow]</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      <span class="lk">have</span> e6 : w ^ (j : ℕ) * w⁻¹ ^ (j : ℕ) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← mul_pow, mul_inv_cancel₀ hw, one_pow]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>      <span class="lk">have</span> e7 : w⁻¹ ^ (M - p) * w⁻¹ ^ p = w⁻¹ ^ (j : ℕ) * w⁻¹ ^ (2 * q) := <span class="lk">by</span></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>        <span class="lk">rw</span> [← pow_add, ← pow_add, e4]</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>      linear_combination (-(w ^ (j : ℕ) * w⁻¹ ^ (M - p))) * e5 + w ^ (j : ℕ) * w ^ p * e7 +</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>        w ^ p * w⁻¹ ^ (2 * q) * e6</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">rw</span> [ite_eq_left hp', e1, e2, ← e3, meijerQ]; ring</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">have</span> h2 : ∀ m ≤ 2, ∀ l : Fin (r + 1), ζ⁻¹ ^ m * meijerC b m j l * w ^ (l : ℕ) =</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      g (q * (2 - m) + l) := <span class="lk">by</span></span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    intro m hm l</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">have</span> hl := l.isLt</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    <span class="lk">have</span> e0 : M - (q * (2 - m) + l) = j + q * m - l := <span class="lk">by</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>      interval_cases m &lt;;&gt; omega</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    <span class="lk">have</span> e1 : (l : ℕ) ≤ j + q * m ↔ q * (2 - m) + l ≤ M := <span class="lk">by</span></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>      interval_cases m &lt;;&gt; omega</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    <span class="lk">simp</span> only [g, meijerC, Matrix.of_apply, e0, ← e1, ← hκd]</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    <span class="lk">simp</span> only [← hq]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    split_ifs</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    · <span class="lk">have</span> e2 : ζ⁻¹ ^ m * κ ^ m = w⁻¹ ^ (q * m) := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>        <span class="lk">rw</span> [← mul_pow, mul_comm, hκw, pow_mul]</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      <span class="lk">have</span> e3 : w ^ (q * (2 - m) + l) * w⁻¹ ^ (2 * q) = w ^ (l : ℕ) * w⁻¹ ^ (q * m) := <span class="lk">by</span></span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>        <span class="lk">have</span> e4 : 2 * q = q * (2 - m) + q * m := <span class="lk">by</span></span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>          interval_cases m &lt;;&gt; omega</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>        <span class="lk">have</span> e5 : w ^ (q * (2 - m)) * w⁻¹ ^ (q * (2 - m)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>          <span class="lk">rw</span> [← mul_pow, mul_inv_cancel₀ hw, one_pow]</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>        <span class="lk">rw</span> [e4, pow_add, pow_add]</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>        linear_combination w ^ (l : ℕ) * w⁻¹ ^ (q * m) * e5</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      <span class="lk">rw</span> [e3]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      linear_combination (-I) ^ (j + q * m - l) * meijerQ b j (j + q * m - l) * w ^ (l : ℕ) * e2</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    · ring</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">have</span> h3 : 3 * q = (r + 1) + ((r + 1) + (r + 1)) := <span class="lk">by</span> omega</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">rw</span> [← hM, h1, h3, Finset.sum_range_add g (r + 1) (r + 1 + (r + 1)),</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    Finset.sum_range_add (<span class="lk">fun</span> x ↦ g (r + 1 + x)) (r + 1) (r + 1), ← Fin.sum_univ_eq_sum_range,</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    ← Fin.sum_univ_eq_sum_range (<span class="lk">fun</span> x ↦ g (r + 1 + x)),</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    ← Fin.sum_univ_eq_sum_range (<span class="lk">fun</span> x ↦ g (r + 1 + (r + 1 + x))), ← Finset.sum_add_distrib,</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    ← Finset.sum_add_distrib]</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>  <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> l _ ↦ ?_</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  <span class="lk">have</span> a0 := h2 0 (<span class="lk">by</span> omega) l</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  <span class="lk">have</span> a1 := h2 1 (<span class="lk">by</span> omega) l</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>  <span class="lk">have</span> a2 := h2 2 le_rfl l</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> c0 : q * (2 - 0) + (l : ℕ) = r + 1 + (r + 1 + l) := <span class="lk">by</span> omega</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> c1 : q * (2 - 1) + (l : ℕ) = r + 1 + l := <span class="lk">by</span> omega</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>  <span class="lk">have</span> c2 : q * (2 - 2) + (l : ℕ) = l := <span class="lk">by</span> omega</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">rw</span> [c0] at a0</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>  <span class="lk">rw</span> [c1] at a1</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">rw</span> [c2] at a2</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  <span class="lk">rw</span> [← a0, ← a1, ← a2]</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">simp</span> only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>  ring</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a><span class="lc">/-- **The formal expansion.** -/</span></span>
+<span class="ln" id="L260"><a id="meijer_formal"></a><a class="no" href="#L260">260</a><span class="lk">theorem</span> meijer_formal (b : Fin (r + 1) → ℝ) {ζ : ℂ} (h : ζ ≠ 0) (j k : Fin (r + 1)) :</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    ((meijerC b 0 + ζ⁻¹ • meijerC b 1 + ζ⁻¹ ^ 2 • meijerC b 2) *</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      (meijerP0 r ζ * meijerL0 r)) j k = (√(r + 1) : ℂ)⁻¹ * (meijerPref r ζ *</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>        (meijerw r k ζ ^ (j : ℕ) * cyclicSum r (meijerGamma b) (meijerCoeff b)</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>          (j + 2 * (r + 1) + 1) j (meijerXi r k * qRoot r ζ))) := <span class="lk">by</span></span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">rw</span> [← I_mul_meijerw, meijer_formal_scalar b (meijerw_ne_zero h k) (meijerw_pow k) j,</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    Matrix.mul_apply, Finset.mul_sum, Finset.mul_sum]</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">refine</span> Finset.sum_congr rfl <span class="lk">fun</span> l _ ↦ ?_</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>  <span class="lk">have</span> h1 : (meijerP0 r ζ * meijerL0 r) l k =</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      (√(r + 1) : ℂ)⁻¹ * meijerPref r ζ * meijerw r k ζ ^ (l : ℕ) := <span class="lk">by</span></span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">rw</span> [meijerP0, Matrix.diagonal_mul, meijerP0_apply h, meijerL0, Matrix.of_apply, meijerw,</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      ← mul_assoc (-I), mul_pow (-I * meijerXi r k)]</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    ring</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">rw</span> [h1]; ring</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a></span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a><span class="lc">/-! ### Estimates -/</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a><span class="lc">/-- The normalized functions are close to their partial sums, and bounded. -/</span></span>
+<span class="ln" id="L278"><a id="exists_meijerMode_bounds"></a><a class="no" href="#L278">278</a><span class="lk">theorem</span> exists_meijerMode_bounds (hr : 0 &lt; r) (b : Fin (r + 1) → ℝ) (j : Fin (r + 1)) :</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    ∃ C R : ℝ, 0 ≤ C ∧ 1 ≤ R ∧ ∀ t ∈ slitPlane, R ≤ ‖t‖ →</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      ‖meijerMode b j t - meijerConst (r + 1) * cyclicSum r (meijerGamma b) (meijerCoeff b)</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>        (j + 2 * (r + 1) + 1) j t‖ ≤ C / ‖t‖ ^ ((j : ℕ) + 2 * (r + 1)) ∧</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      ‖meijerMode b j t‖ ≤ C := <span class="lk">by</span></span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">set</span> N := (j : ℕ) + 2 * (r + 1) + 1</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">obtain</span> ⟨C, R, hC, h1⟩ := exists_norm_meijerMode_sub_le (Fintype.card_fin (r + 1)) hr b</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    (N := N) (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">set</span> S := ∑ n ∈ Finset.range N, ‖cyclicQ r (meijerGamma b) (meijerCoeff b) n j‖</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">have</span> hS : 0 ≤ S := Finset.sum_nonneg <span class="lk">fun</span> _ _ ↦ norm_nonneg _</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  <span class="lk">refine</span> ⟨C + ‖(meijerConst (r + 1) : ℂ)‖ * S, max R 1, <span class="lk">by</span> positivity, le_max_right _ _,</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>    <span class="lk">fun</span> t ht htR ↦ ?_⟩</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">have</span> h2 := h1 t ht ((le_max_left _ _).trans htR) j (Nat.lt_succ_iff.1 j.isLt)</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> ht1 : 1 ≤ ‖t‖ := (le_max_right _ _).trans htR</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  <span class="lk">have</span> h3 : 0 ≤ ‖(meijerConst (r + 1) : ℂ)‖ * S := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">have</span> h4 : ‖cyclicSum r (meijerGamma b) (meijerCoeff b) N j t‖ ≤ S := <span class="lk">by</span></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    <span class="lk">refine</span> (norm_sum_le _ _).trans (Finset.sum_le_sum <span class="lk">fun</span> n _ ↦ ?_)</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>    <span class="lk">rw</span> [norm_mul, norm_pow, norm_inv]</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    <span class="lk">exact</span> mul_le_of_le_one_right (norm_nonneg _)</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      (pow_le_one₀ (<span class="lk">by</span> positivity) (inv_le_one_of_one_le₀ ht1))</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  constructor</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  · <span class="lk">refine</span> h2.trans ?_</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">have</span> h5 : ‖t‖ ^ ((j : ℕ) + 2 * (r + 1)) ≤ ‖t‖ ^ N := pow_le_pow_right₀ ht1 (Nat.le_succ _)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    gcongr</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    linarith</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  · <span class="lk">have</span> h5 : C / ‖t‖ ^ N ≤ C := div_le_self hC (one_le_pow₀ ht1)</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    <span class="lk">have</span> h6 := norm_add_le (meijerMode b j t - meijerConst (r + 1) *</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>      cyclicSum r (meijerGamma b) (meijerCoeff b) N j t) (meijerConst (r + 1) *</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>      cyclicSum r (meijerGamma b) (meijerCoeff b) N j t)</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    <span class="lk">rw</span> [sub_add_cancel, norm_mul] at h6</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    <span class="lk">have</span> h7 := mul_le_mul_of_nonneg_left h4 (norm_nonneg (meijerConst (r + 1) : ℂ))</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    linarith</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a><span class="lc">/-- The matrix `(C₀ + C₁ / ζ + C₂ / ζ²) P₀ L₀`. -/</span></span>
+<span class="ln" id="L312"><a id="meijerFormal"></a><a class="no" href="#L312">312</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerFormal (b : Fin (r + 1) → ℝ) (ζ : ℂ) :</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    Matrix (Fin (r + 1)) (Fin (r + 1)) ℂ :=</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  (meijerC b 0 + ζ⁻¹ • meijerC b 1 + ζ⁻¹ ^ 2 • meijerC b 2) * (meijerP0 r ζ * meijerL0 r)</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a></span>
+<span class="ln" id="L316"><a id="meijerConst_mul"></a><a class="no" href="#L316">316</a><span class="lk">theorem</span> meijerConst_mul (r : ℕ) :</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>    ((√(2 * π) : ℂ) ^ r)⁻¹ * meijerConst (r + 1) = (√(r + 1) : ℂ)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">have</span> h : (√(2 * π) : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    exact_mod_cast (Real.sqrt_pos.2 (<span class="lk">by</span> positivity : 0 &lt; 2 * π)).ne'</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  <span class="lk">rw</span> [meijerConst, Nat.add_sub_cancel]</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>  push_cast</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  field_simp</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a></span>
+<span class="ln" id="L324"><a id="exists_meijer_sheet_bounds"></a><a class="no" href="#L324">324</a><span class="lk">theorem</span> exists_meijer_sheet_bounds (hr : 0 &lt; r) (b : Fin (r + 1) → ℝ) :</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    ∃ K R : ℝ, 0 ≤ K ∧ 1 ≤ R ∧ ∀ ζ : ℂ, ζ ≠ 0 → arg ζ ≠ π → R ≤ ‖qRoot r ζ‖ →</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>      ∀ j k : Fin (r + 1),</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      ‖meijerW b 1 (log ζ) j k * exp (-meijerPhase r k ζ) - meijerFormal b ζ j k‖ ≤</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>        K * (‖meijerPref r ζ‖ * (‖qRoot r ζ‖ ^ (2 * (r + 1)))⁻¹) ∧</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      ‖meijerW b 1 (log ζ) j k * exp (-meijerPhase r k ζ)‖ ≤</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>        K * (‖meijerPref r ζ‖ * ‖qRoot r ζ‖ ^ r) := <span class="lk">by</span></span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  choose C R hC hR h1 using exists_meijerMode_bounds hr b</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  <span class="lk">set</span> n₀ := ‖((√(2 * π) : ℂ) ^ r)⁻¹‖</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  <span class="lk">have</span> hsum : ∀ j, C j ≤ ∑ j, C j := <span class="lk">fun</span> j ↦</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    Finset.single_le_sum (<span class="lk">fun</span> j _ ↦ hC j) (Finset.mem_univ j)</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">have</span> hsum' : ∀ j, R j ≤ ∑ j, R j := <span class="lk">fun</span> j ↦</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    Finset.single_le_sum (<span class="lk">fun</span> j _ ↦ zero_le_one.trans (hR j)) (Finset.mem_univ j)</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">refine</span> ⟨n₀ * ∑ j, C j, ∑ j, R j, mul_nonneg (norm_nonneg _) (Finset.sum_nonneg <span class="lk">fun</span> j _ ↦ hC j),</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    (hR 0).trans (hsum' 0), <span class="lk">fun</span> ζ h0 hπ hζ j k ↦ ?_⟩</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> hk := Nat.lt_succ_iff.1 k.isLt</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">have</span> hj := Nat.lt_succ_iff.1 j.isLt</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">set</span> t := meijerXi r k * qRoot r ζ <span class="lk">with</span> ht</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  <span class="lk">have</span> htn : ‖t‖ = ‖qRoot r ζ‖ := norm_meijerXi_mul_qRoot _ _</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>  <span class="lk">obtain</span> ⟨h2, h3⟩ := h1 j t (meijerXi_mul_qRoot_mem h0 hπ hk) (htn ▸ (hsum' j).trans hζ)</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>  <span class="lk">have</span> hx : 1 ≤ ‖qRoot r ζ‖ := (hR j).trans ((hsum' j).trans hζ)</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>  <span class="lk">have</span> hx0 : 0 &lt; ‖qRoot r ζ‖ := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  <span class="lk">rw</span> [htn] at h2</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>  <span class="lk">rw</span> [meijerFrame_sheet b h0 hπ]</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  constructor</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  · <span class="lk">have</span> h4 : ((√(2 * π) : ℂ) ^ r)⁻¹ * (meijerPref r ζ * meijerw r k ζ ^ (j : ℕ) *</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>        meijerMode b j t) - meijerFormal b ζ j k = ((√(2 * π) : ℂ) ^ r)⁻¹ * (meijerPref r ζ *</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>        meijerw r k ζ ^ (j : ℕ) * (meijerMode b j t - meijerConst (r + 1) *</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>          cyclicSum r (meijerGamma b) (meijerCoeff b) (j + 2 * (r + 1) + 1) j t)) := <span class="lk">by</span></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>      <span class="lk">rw</span> [meijerFormal, meijer_formal b h0, ← meijerConst_mul]; ring</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">rw</span> [h4, norm_mul, norm_mul, norm_mul, norm_pow, norm_meijerw]</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    calc _ ≤ n₀ * (‖meijerPref r ζ‖ * ‖qRoot r ζ‖ ^ (j : ℕ) *</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>          (C j / ‖qRoot r ζ‖ ^ ((j : ℕ) + 2 * (r + 1)))) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>      _ = n₀ * C j * (‖meijerPref r ζ‖ * (‖qRoot r ζ‖ ^ (2 * (r + 1)))⁻¹) := <span class="lk">by</span></span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>        <span class="lk">rw</span> [pow_add]; field_simp</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>      _ ≤ _ := <span class="lk">by</span> gcongr; <span class="lk">exact</span> hsum j</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  · <span class="lk">rw</span> [norm_mul, norm_mul, norm_mul, norm_pow, norm_meijerw]</span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    calc _ ≤ n₀ * (‖meijerPref r ζ‖ * ‖qRoot r ζ‖ ^ r * ∑ j, C j) := <span class="lk">by</span></span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>          gcongr</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>          <span class="lk">exact</span> h3.trans (hsum j)</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a></span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a><span class="lc">/-! ### Dominance -/</span></span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a></span>
+<span class="ln" id="L368"><a id="sin_le_sin_of_mem"></a><a class="no" href="#L368">368</a><span class="lk">theorem</span> sin_le_sin_of_mem {δ x : ℝ} (h0 : 0 ≤ δ) (h1 : δ ≤ x) (h2 : x ≤ π - δ) :</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    Real.sin δ ≤ Real.sin x := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  rcases le_total x (π / 2) <span class="lk">with</span> h | h</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  · <span class="lk">exact</span> Real.sin_le_sin_of_le_of_le_pi_div_two (<span class="lk">by</span> linarith) h h1</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  · <span class="lk">rw</span> [← Real.sin_pi_sub x]</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>    <span class="lk">exact</span> Real.sin_le_sin_of_le_of_le_pi_div_two (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a></span>
+<span class="ln" id="L375"><a id="re_meijerPhase"></a><a class="no" href="#L375">375</a><span class="lk">theorem</span> re_meijerPhase (k : ℕ) {ζ : ℂ} (h : ζ ≠ 0) :</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    (meijerPhase r k ζ).re = -((r + 1) * ‖qRoot r ζ‖ * Real.cos (meijerArg r k ζ)) := <span class="lk">by</span></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> h1 : meijerXi r k * qRoot r ζ =</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>      (‖qRoot r ζ‖ : ℂ) * exp ((meijerArg r k ζ : ℝ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    <span class="lk">have</span> h2 := norm_mul_exp_arg_mul_I (exp ((log ζ + I * π * (2 * k - r)) / (r + 1)))</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    <span class="lk">have</span> h3 : exp ((log ζ + I * π * (2 * k - r)) / (r + 1)) =</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>        ‖exp ((log ζ + I * π * (2 * k - r)) / (r + 1))‖ * exp ((meijerArg r k ζ : ℝ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      <span class="lk">rw</span> [norm_exp, ofReal_exp, ← exp_add, ← meijerArg_im, re_add_im]</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    <span class="lk">rw</span> [← meijerXi_mul_qRoot h, norm_meijerXi_mul_qRoot] at h3</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    <span class="lk">exact</span> h3</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">have</span> h2 : meijerPhase r k ζ =</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>      ((-((r + 1) * ‖qRoot r ζ‖) : ℝ) : ℂ) * exp ((meijerArg r k ζ : ℝ) * I) := <span class="lk">by</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    <span class="lk">rw</span> [meijerPhase, mul_assoc, ← qRoot, h1]; push_cast; ring</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">rw</span> [h2, re_ofReal_mul, exp_ofReal_mul_I_re]; ring</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a></span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a><span class="lc">/-- The constant in the exponential bound. -/</span></span>
+<span class="ln" id="L391"><a id="meijerGap"></a><a class="no" href="#L391">391</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerGap (r : ℕ) (φ : ℝ) : ℝ := 2 * (r + 1) * Real.sin (φ / (r + 1)) ^ 2</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a></span>
+<span class="ln" id="L393"><a id="meijerGap_pos"></a><a class="no" href="#L393">393</a><span class="lk">theorem</span> meijerGap_pos (hr : 0 &lt; r) {φ : ℝ} (h0 : 0 &lt; φ) (h1 : φ &lt; π) : 0 &lt; meijerGap r φ := <span class="lk">by</span></span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> hr1 : (1 : ℝ) ≤ r := <span class="lk">by</span> exact_mod_cast hr</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>  <span class="lk">have</span> : 0 &lt; Real.sin (φ / (r + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>    <span class="lk">refine</span> Real.sin_pos_of_pos_of_lt_pi (<span class="lk">by</span> positivity) ((div_lt_iff₀ (<span class="lk">by</span> positivity)).2 ?_)</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>    nlinarith [Real.pi_pos]</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>  <span class="lk">rw</span> [meijerGap]; positivity</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a></span>
+<span class="ln" id="L400"><a id="norm_exp_phase_le"></a><a class="no" href="#L400">400</a><span class="lk">theorem</span> norm_exp_phase_le {φ : ℝ} (h0 : 0 &lt; φ) {ζ : ℂ} (hζ : ζ ≠ 0) {k l : ℕ}</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    (h1 : φ / (r + 1) ≤ (meijerArg r l ζ + meijerArg r k ζ) / 2)</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    (h1' : (meijerArg r l ζ + meijerArg r k ζ) / 2 ≤ π - φ / (r + 1))</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    (h2 : φ / (r + 1) ≤ (meijerArg r l ζ - meijerArg r k ζ) / 2)</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    (h2' : (meijerArg r l ζ - meijerArg r k ζ) / 2 ≤ π - φ / (r + 1)) :</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    ‖exp (meijerPhase r k ζ - meijerPhase r l ζ)‖ ≤</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      Real.exp (-(meijerGap r φ * ‖qRoot r ζ‖)) := <span class="lk">by</span></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">have</span> hδ : 0 ≤ φ / (r + 1) := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>  <span class="lk">have</span> h3 := sin_le_sin_of_mem hδ h1 h1'</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>  <span class="lk">have</span> h4 := sin_le_sin_of_mem hδ h2 h2'</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>  <span class="lk">have</span> h5 : 0 ≤ Real.sin (φ / (r + 1)) :=</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>    Real.sin_nonneg_of_nonneg_of_le_pi hδ (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  <span class="lk">rw</span> [norm_exp, sub_re, re_meijerPhase k hζ, re_meijerPhase l hζ]</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lk">have</span> h6 : Real.cos (meijerArg r k ζ) - Real.cos (meijerArg r l ζ) =</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      2 * (Real.sin ((meijerArg r l ζ + meijerArg r k ζ) / 2) *</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>        Real.sin ((meijerArg r l ζ - meijerArg r k ζ) / 2)) := <span class="lk">by</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    <span class="lk">rw</span> [Real.cos_sub_cos, add_comm (meijerArg r k ζ)]</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    <span class="lk">have</span> : (meijerArg r k ζ - meijerArg r l ζ) / 2 =</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>        -((meijerArg r l ζ - meijerArg r k ζ) / 2) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    <span class="lk">rw</span> [this, Real.sin_neg]; ring</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">have</span> h7 : Real.sin (φ / (r + 1)) ^ 2 ≤ Real.sin ((meijerArg r l ζ + meijerArg r k ζ) / 2) *</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>      Real.sin ((meijerArg r l ζ - meijerArg r k ζ) / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    <span class="lk">rw</span> [sq]; <span class="lk">exact</span> mul_le_mul h3 h4 h5 (h5.trans h3)</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  <span class="lk">have</span> h8 : 0 ≤ (r + 1) * ‖qRoot r ζ‖ * 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>  <span class="lk">have</span> h9 := mul_le_mul_of_nonneg_left h7 h8</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>  <span class="lk">rw</span> [meijerGap]</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  linear_combination h9 - (r + 1) * ‖qRoot r ζ‖ * h6</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a></span>
+<span class="ln" id="L429"><a id="norm_exp_phase_two"></a><a class="no" href="#L429">429</a><span class="lk">theorem</span> norm_exp_phase_two {φ : ℝ} (h0 : 0 &lt; φ) {ζ : ℂ} (hζ : ζ ≠ 0) (h : φ &lt; arg ζ) {k : ℕ}</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    (hk : k &lt; r) : ‖exp (meijerPhase r k ζ - meijerPhase r r ζ)‖ ≤</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>      Real.exp (-(meijerGap r φ * ‖qRoot r ζ‖)) := <span class="lk">by</span></span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  <span class="lk">have</span> hr : (0 : ℝ) &lt; r + 1 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  <span class="lk">have</span> hkr : (k : ℝ) + 1 ≤ r := <span class="lk">by</span> exact_mod_cast hk</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>  <span class="lk">have</span> hk0 : (0 : ℝ) ≤ k := k.cast_nonneg</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>  <span class="lk">have</span> h1 := arg_le_pi ζ</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  <span class="lk">have</span> e1 : (meijerArg r r ζ + meijerArg r k ζ) / 2 = (arg ζ + π * k) / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">rw</span> [meijerArg, meijerArg]; ring</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>  <span class="lk">have</span> e2 : (meijerArg r r ζ - meijerArg r k ζ) / 2 = π * (r - k) / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    <span class="lk">rw</span> [meijerArg, meijerArg]; ring</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>  <span class="lk">have</span> e3 : π - φ / (r + 1) = (π * (r + 1) - φ) / (r + 1) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>  <span class="lk">refine</span> norm_exp_phase_le h0 hζ ?_ ?_ ?_ ?_</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>  all_goals</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    <span class="lk">simp</span> only [e1, e2, e3]</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    <span class="lk">refine</span> (div_le_div_iff_of_pos_right hr).2 ?_</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    nlinarith [mul_nonneg hπ.le hk0, mul_le_mul_of_nonneg_left hkr hπ.le]</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a></span>
+<span class="ln" id="L448"><a id="norm_exp_phase_zero"></a><a class="no" href="#L448">448</a><span class="lk">theorem</span> norm_exp_phase_zero {φ : ℝ} (h0 : 0 &lt; φ) {ζ : ℂ} (hζ : ζ ≠ 0) (h : arg ζ &lt; -φ) {k : ℕ}</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>    (hk : 0 &lt; k) (hkr : k ≤ r) : ‖exp (meijerPhase r k ζ - meijerPhase r 0 ζ)‖ ≤</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      Real.exp (-(meijerGap r φ * ‖qRoot r ζ‖)) := <span class="lk">by</span></span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>  <span class="lk">have</span> hr : (0 : ℝ) &lt; r + 1 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>  <span class="lk">have</span> hkr' : (k : ℝ) ≤ r := <span class="lk">by</span> exact_mod_cast hkr</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>  <span class="lk">have</span> hk0 : (1 : ℝ) ≤ k := <span class="lk">by</span> exact_mod_cast hk</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>  <span class="lk">have</span> h1 := neg_pi_lt_arg ζ</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>  <span class="lc">-- the formula is symmetric under a change of sign of all arguments</span></span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  <span class="lk">have</span> hδ : 0 ≤ φ / (r + 1) := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>  <span class="lk">have</span> e1 : (meijerArg r 0 ζ + meijerArg r k ζ) / 2 = -((-arg ζ + π * (r - k)) / (r + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    <span class="lk">rw</span> [meijerArg, meijerArg]; push_cast; ring</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>  <span class="lk">have</span> e2 : (meijerArg r 0 ζ - meijerArg r k ζ) / 2 = -(π * k / (r + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    <span class="lk">rw</span> [meijerArg, meijerArg]; push_cast; ring</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>  <span class="lk">have</span> e3 : π - φ / (r + 1) = (π * (r + 1) - φ) / (r + 1) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>  <span class="lk">have</span> b1 : φ / (r + 1) ≤ (-arg ζ + π * (r - k)) / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    <span class="lk">refine</span> (div_le_div_iff_of_pos_right hr).2 ?_</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>    nlinarith [mul_le_mul_of_nonneg_left hkr' hπ.le]</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>  <span class="lk">have</span> b1' : (-arg ζ + π * (r - k)) / (r + 1) ≤ π - φ / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>    <span class="lk">rw</span> [e3]; <span class="lk">refine</span> (div_le_div_iff_of_pos_right hr).2 ?_</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>    nlinarith [mul_le_mul_of_nonneg_left hk0 hπ.le]</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>  <span class="lk">have</span> b2 : φ / (r + 1) ≤ π * k / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    <span class="lk">refine</span> (div_le_div_iff_of_pos_right hr).2 ?_</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    nlinarith [mul_le_mul_of_nonneg_left hk0 hπ.le]</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>  <span class="lk">have</span> b2' : π * k / (r + 1) ≤ π - φ / (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    <span class="lk">rw</span> [e3]; <span class="lk">refine</span> (div_le_div_iff_of_pos_right hr).2 ?_</span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>    nlinarith [mul_le_mul_of_nonneg_left hkr' hπ.le]</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  <span class="lk">have</span> h3 := sin_le_sin_of_mem hδ b1 b1'</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  <span class="lk">have</span> h4 := sin_le_sin_of_mem hδ b2 b2'</span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>  <span class="lk">have</span> h5 : 0 ≤ Real.sin (φ / (r + 1)) :=</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    Real.sin_nonneg_of_nonneg_of_le_pi hδ (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>  <span class="lk">rw</span> [norm_exp, sub_re, re_meijerPhase k hζ, re_meijerPhase 0 hζ]</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>  <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>  <span class="lk">have</span> h6 : Real.cos (meijerArg r k ζ) - Real.cos (meijerArg r 0 ζ) =</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>      2 * (Real.sin ((-arg ζ + π * (r - k)) / (r + 1)) * Real.sin (π * k / (r + 1))) := <span class="lk">by</span></span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>    <span class="lk">rw</span> [Real.cos_sub_cos, add_comm (meijerArg r k ζ), e1, Real.sin_neg]</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    <span class="lk">have</span> : (meijerArg r k ζ - meijerArg r 0 ζ) / 2 = π * k / (r + 1) := <span class="lk">by</span> linear_combination -e2</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    <span class="lk">rw</span> [this]; ring</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>  <span class="lk">have</span> h7 : Real.sin (φ / (r + 1)) ^ 2 ≤</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>      Real.sin ((-arg ζ + π * (r - k)) / (r + 1)) * Real.sin (π * k / (r + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>    <span class="lk">rw</span> [sq]; <span class="lk">exact</span> mul_le_mul h3 h4 h5 (h5.trans h3)</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  <span class="lk">have</span> h8 : 0 ≤ (r + 1) * ‖qRoot r ζ‖ * 2 := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  <span class="lk">have</span> h9 := mul_le_mul_of_nonneg_left h7 h8</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>  <span class="lk">rw</span> [meijerGap]</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  linear_combination h9 - (r + 1) * ‖qRoot r ζ‖ * h6</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a></span>
+<span class="ln" id="L494"><a id="exp_neg_mul_pow_le"></a><a class="no" href="#L494">494</a><span class="lk">theorem</span> exp_neg_mul_pow_le {c x : ℝ} (hc : 0 &lt; c) (hx : 0 &lt; x) (n : ℕ) :</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a>    Real.exp (-(c * x)) ≤ n.factorial / c ^ n * (x ^ n)⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a>  <span class="lk">have</span> h1 := Real.pow_div_factorial_le_exp (c * x) (<span class="lk">by</span> positivity) n</span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a>  <span class="lk">have</span> h2 : 0 &lt; (c * x) ^ n / n.factorial := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a>  <span class="lk">rw</span> [Real.exp_neg]</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a>  <span class="lk">refine</span> (inv_anti₀ h2 h1).trans (le_of_eq ?_)</span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a>  <span class="lk">rw</span> [mul_pow]; field_simp</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a></span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

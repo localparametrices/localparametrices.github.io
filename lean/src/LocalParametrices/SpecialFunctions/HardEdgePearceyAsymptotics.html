@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/HardEdgePearceyAsymptotics.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/HardEdgePearceyAsymptotics.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/HardEdgePearceyAsymptotics.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.HardEdgePearceyInfinity</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.HardEdgePearceyLaplace</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Analysis.SpecialFunctions.Complex.LogDeriv</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The hard-edge Pearcey integrals at infinity</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">With `ℓ = log ζ`, let `hepMode` be the formal solution on the sheet of `ℓ`, and `hepSize` the bound</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">of the error. Then</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `exists_hepP_sub_le`: `P` is asymptotic to the mode of `ℓ`, for `|im ℓ| ≤ 3 π / 2`;</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `exists_hepN_sub_le`: the integral which ends at `-∞` is asymptotic to the mode of `ℓ ± 2 π i`;</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `exists_hepV_sub_le`: the integrals from `-∞` to `+∞` are asymptotic to these modes too.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">-/</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lk">open</span> Filter Topology Set Complex</span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-! ### The system for the derivatives -/</span></span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lc">/-- The derivatives of the first integral, without the exponential factor and the power. -/</span></span>
+<span class="ln" id="L28"><a id="hepQ"></a><a class="no" href="#L28">28</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepQ (α σ : ℝ) (j : ℕ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  hepP (α - j) σ (3 * log t) * exp (3 / 2 * t ^ 2 - σ * t + (j + 1 - α) * log t)</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a id="hepQ_isHepSystem"></a><a class="no" href="#L31">31</a><span class="lk">theorem</span> hepQ_isHepSystem (α σ : ℝ) : IsHepSystem σ α (hepQ α σ) slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>  <span class="lk">have</span> h3 : ∀ {t : ℂ}, t ∈ slitPlane → exp (3 * log t) = t ^ 3 := <span class="lk">fun</span> ht ↦ <span class="lk">by</span></span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    <span class="lk">rw</span> [<span class="lk">show</span> (3 : ℂ) = (3 : ℕ) <span class="lk">by</span> norm_num, exp_natCast_mul, exp_log (slitPlane_ne_zero ht)]</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">have</span> h4 : ∀ {t : ℂ}, t ∈ slitPlane → ∀ (E c : ℂ), exp (E + (c + 1) * log t) =</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>      t * exp (E + c * log t) := <span class="lk">fun</span> {t} ht E c ↦ <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>    <span class="lk">rw</span> [<span class="lk">show</span> E + (c + 1) * log t = log t + (E + c * log t) <span class="lk">by</span> ring, exp_add,</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>      exp_log (slitPlane_ne_zero ht)]</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  constructor</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  · intro t ht j</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    <span class="lk">have</span> ht0 := slitPlane_ne_zero ht</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    <span class="lk">have</span> a1 := (hasDerivAt_hepP (α - j) σ (3 * log t)).comp t</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>      ((hasStrictDerivAt_log ht).hasDerivAt.const_mul (3 : ℂ))</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    <span class="lk">have</span> a2 : HasDerivAt (<span class="lk">fun</span> t ↦ 3 / 2 * t ^ 2 - σ * t + (j + 1 - α) * log t)</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>        (3 * t - σ + (j + 1 - α) * t⁻¹) t := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>      <span class="lk">refine</span> ((((hasDerivAt_pow 2 t).const_mul (3 / 2 : ℂ)).sub</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>        ((hasDerivAt_id t).const_mul (σ : ℂ))).add</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>        ((hasStrictDerivAt_log ht).hasDerivAt.const_mul (j + 1 - α : ℂ))).congr_deriv ?_</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>      norm_num</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      ring</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    <span class="lk">refine</span> (a1.mul a2.cexp).congr_deriv ?_</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    <span class="lk">have</span> a3 : (α - (j + 1 : ℕ) : ℝ) = α - j - 1 := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    <span class="lk">have</span> a4 : (((j + 1 : ℕ) : ℂ) + 1 - α) = (j + 1 - α) + 1 := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    <span class="lk">rw</span> [hepQ, hepQ, a3, a4, h4 ht, h3 ht]</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    <span class="lk">simp</span> only [Function.comp]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    <span class="lk">have</span> a5 : t * t⁻¹ = 1 := mul_inv_cancel₀ ht0</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    generalize hepP (α - j - 1) σ (3 * log t) = A</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    generalize hepP (α - j) σ (3 * log t) = B</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>    generalize exp (3 / 2 * t ^ 2 - σ * t + (j + 1 - α) * log t) = D</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    linear_combination (-3 * t ^ 2 * A * D) * a5</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>  · intro t ht</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    <span class="lk">have</span> ht0 := slitPlane_ne_zero ht</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">have</span> b1 := hepP_recurrence (α - 2) σ (3 * log t)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    <span class="lk">have</span> e0 : α - 2 + 2 = α - (0 : ℕ) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">have</span> e1 : α - 2 + 1 = α - (1 : ℕ) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    <span class="lk">have</span> e2 : α - 2 = α - (2 : ℕ) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    <span class="lk">have</span> e3 : α - 2 - 1 = α - (3 : ℕ) := <span class="lk">by</span> push_cast; ring</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>    <span class="lk">rw</span> [e0, e1, e3, e2, h3 ht] at b1</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>    <span class="lk">simp</span> only [hepQ]</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    <span class="lk">set</span> E := 3 / 2 * t ^ 2 - σ * t</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>    <span class="lk">have</span> c1 : exp (E + (((1 : ℕ) : ℂ) + 1 - α) * log t) =</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>        t * exp (E + (((0 : ℕ) : ℂ) + 1 - α) * log t) := <span class="lk">by</span></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>      <span class="lk">rw</span> [← h4 ht]; congr 2; push_cast; ring</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    <span class="lk">have</span> c2 : exp (E + (((2 : ℕ) : ℂ) + 1 - α) * log t) =</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>        t * exp (E + (((1 : ℕ) : ℂ) + 1 - α) * log t) := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>      <span class="lk">rw</span> [← h4 ht]; congr 2; push_cast; ring</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>    <span class="lk">have</span> c3 : exp (E + (((3 : ℕ) : ℂ) + 1 - α) * log t) =</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>        t * exp (E + (((2 : ℕ) : ℂ) + 1 - α) * log t) := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      <span class="lk">rw</span> [← h4 ht]; congr 2; push_cast; ring</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">rw</span> [c3, c2, c1]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    generalize exp (E + (((0 : ℕ) : ℂ) + 1 - α) * log t) = D</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    <span class="lk">have</span> a5 : t * t⁻¹ = 1 := mul_inv_cancel₀ ht0</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    push_cast at b1 ⊢</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    generalize t⁻¹ = s at a5 ⊢</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    linear_combination D * b1 + (σ * hepP (α - 1) σ (3 * log t) * D - (2 - α) * (t * s + 1) *</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>      hepP (α - 2) σ (3 * log t) * D) * a5</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a><span class="lc">/-- The constant `√(2 π / 3) exp (σ² / 6)`. -/</span></span>
+<span class="ln" id="L88"><a id="hepConst"></a><a class="no" href="#L88">88</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepConst (σ : ℝ) : ℂ := ((√(2 * π / 3) * Real.exp (σ ^ 2 / 6) : ℝ) : ℂ)</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a></span>
+<span class="ln" id="L90"><a id="tendsto_hepQ"></a><a class="no" href="#L90">90</a><span class="lk">theorem</span> tendsto_hepQ (α σ : ℝ) (j : ℕ) :</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    Tendsto (<span class="lk">fun</span> x : ℝ ↦ hepQ α σ j x) atTop (𝓝 (hepConst σ)) := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>  <span class="lk">refine</span> (tendsto_hepP (α - j) σ).congr' ?_</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>  filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">rw</span> [hepQ, ← ofReal_log hx.le, ofReal_mul, Real.rpow_def_of_pos hx, ← Real.exp_add]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">rw</span> [ofReal_exp]</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  congr 1</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  congr 1</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>  push_cast; ring</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a><span class="lc">/-! ### The modes -/</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a></span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a><span class="lc">/-- The exponent `θ` as a function of `ℓ = log ζ`. -/</span></span>
+<span class="ln" id="L103"><a id="hepTheta"></a><a class="no" href="#L103">103</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepTheta (σ : ℝ) (ℓ : ℂ) : ℂ := -(3 / 2) * exp (2 * ℓ / 3) + σ * exp (ℓ / 3)</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a><span class="lc">/-- The formal solution and its derivatives, without signs. -/</span></span>
+<span class="ln" id="L106"><a id="hepMode"></a><a class="no" href="#L106">106</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepMode (α σ : ℝ) (S : Polynomial ℂ) (j : ℕ) (ℓ : ℂ) : ℂ :=</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  exp (hepTheta σ ℓ) * exp ((α - 1 - j) * ℓ / 3) * (hepS σ α S j).eval (exp (-(ℓ / 3)))</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a><span class="lc">/-- The bound of the error. The first argument `ℓ₀` determines the exponential factor. -/</span></span>
+<span class="ln" id="L110"><a id="hepSize"></a><a class="no" href="#L110">110</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepSize (α σ : ℝ) (j : ℕ) (ℓ₀ : ℂ) (x : ℝ) : ℝ :=</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  Real.exp (hepTheta σ ℓ₀).re * Real.exp ((α - 7 - j) * x / 3)</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lk">variable</span> {α σ : ℝ} {S : Polynomial ℂ}</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a></span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a><span class="lc">/-- **The expansion of the recessive solution.** -/</span></span>
+<span class="ln" id="L116"><a id="exists_hepP_sub_le"></a><a class="no" href="#L116">116</a><span class="lk">theorem</span> exists_hepP_sub_le (hS : IsHepSeries σ α 8 S) : ∃ C T : ℝ, 0 ≤ C ∧ 0 ≤ T ∧ ∀ ℓ : ℂ,</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    |ℓ.im| ≤ 3 * π / 2 → T ≤ ℓ.re → ∀ j : Fin 3, ‖hepP (α - j) σ ℓ -</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>      hepConst σ * hepMode α σ S j ℓ‖ ≤ C * hepSize α σ j ℓ ℓ.re := <span class="lk">by</span></span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">obtain</span> ⟨C, T, hC, hT, h⟩ := (hepQ_isHepSystem α σ).exists_norm_sub_le hS (tendsto_hepQ α σ)</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">refine</span> ⟨C, 3 * Real.log T, hC, mul_nonneg (<span class="lk">by</span> norm_num) (Real.log_nonneg hT), ?_⟩</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lc">-- the open strip</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">have</span> key : ∀ ℓ : ℂ, |ℓ.im| &lt; 3 * π / 2 → 3 * Real.log T ≤ ℓ.re → ∀ j : Fin 3,</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>      ‖hepP (α - j) σ ℓ - hepConst σ * hepMode α σ S j ℓ‖ ≤ C * hepSize α σ j ℓ ℓ.re := <span class="lk">by</span></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    intro ℓ hℓ hre j</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">have</span> him : (ℓ / 3).im = ℓ.im / 3 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>    <span class="lk">have</span> hre3 : (ℓ / 3).re = ℓ.re / 3 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">obtain</span> ⟨h1, h2⟩ := abs_lt.1 hℓ</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">set</span> t := exp (ℓ / 3)</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">have</span> ht1 : 0 &lt; t.re := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>      <span class="lk">rw</span> [exp_re, him]</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      <span class="lk">exact</span> mul_pos (Real.exp_pos _) (Real.cos_pos_of_mem_Ioo ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩)</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">have</span> hn : ‖t‖ = Real.exp (ℓ.re / 3) := <span class="lk">by</span> <span class="lk">rw</span> [norm_exp, hre3]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    <span class="lk">have</span> ht2 : T ≤ ‖t‖ := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>      <span class="lk">rw</span> [hn, ← Real.log_le_iff_le_exp (<span class="lk">by</span> linarith)]; linarith</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">have</span> hlog : log t = ℓ / 3 :=</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>      log_exp (<span class="lk">by</span> <span class="lk">rw</span> [him]; linarith) (<span class="lk">by</span> <span class="lk">rw</span> [him]; linarith)</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">have</span> h3 := h t ht1 ht2 j</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>    <span class="lk">set</span> E := exp (hepTheta σ ℓ + (α - 1 - (j : ℕ)) * ℓ / 3)</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">have</span> h4 : hepP (α - j) σ ℓ - hepConst σ * hepMode α σ S j ℓ =</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>        (hepQ α σ j t - hepConst σ * (hepS σ α S j).eval t⁻¹) * E := <span class="lk">by</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>      <span class="lk">have</span> e1 : t ^ 2 = exp (2 * ℓ / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>        <span class="lk">rw</span> [← exp_natCast_mul]; congr 1; push_cast; ring</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>      <span class="lk">have</span> e2 : exp (3 / 2 * t ^ 2 - σ * t + ((j : ℕ) + 1 - α) * log t) * E = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>        <span class="lk">rw</span> [← exp_add, e1, hlog, hepTheta]</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>        convert exp_zero using 2</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>        ring</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>      <span class="lk">have</span> e3 : hepMode α σ S j ℓ = E * (hepS σ α S j).eval t⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>        <span class="lk">rw</span> [hepMode, ← exp_add, exp_neg]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      <span class="lk">have</span> e4 : 3 * log t = ℓ := <span class="lk">by</span> <span class="lk">rw</span> [hlog]; ring</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      <span class="lk">rw</span> [hepQ, e3, e4]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      linear_combination -hepP (α - (j : ℕ)) σ ℓ * e2</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">have</span> h5 : ‖E‖ = Real.exp (hepTheta σ ℓ).re * Real.exp ((α - 1 - j) * ℓ.re / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>      <span class="lk">rw</span> [norm_exp, add_re, Real.exp_add]</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      congr 2</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      <span class="lk">rw</span> [<span class="lk">show</span> ((α : ℂ) - 1 - (j : ℕ)) * ℓ / 3 = (((α - 1 - (j : ℕ)) / 3 : ℝ) : ℂ) * ℓ <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>        push_cast; ring, re_ofReal_mul]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      ring</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">rw</span> [h4, norm_mul, h5]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    <span class="lk">refine</span> (mul_le_mul_of_nonneg_right h3 (<span class="lk">by</span> positivity)).trans (le_of_eq ?_)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    <span class="lk">have</span> h6 : ‖t‖ ^ 6 = Real.exp (2 * ℓ.re) := <span class="lk">by</span></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>      <span class="lk">rw</span> [hn, ← Real.exp_natCast_mul]; congr 1; push_cast; ring</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>    <span class="lk">rw</span> [h6, hepSize, div_eq_mul_inv, ← Real.exp_neg]</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    <span class="lk">have</span> h7 : Real.exp ((α - 7 - j) * ℓ.re / 3) =</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>        Real.exp (-(2 * ℓ.re)) * Real.exp ((α - 1 - j) * ℓ.re / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>      <span class="lk">rw</span> [← Real.exp_add]; congr 1; ring</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    <span class="lk">rw</span> [h7]; ring</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lc">-- the closed strip</span></span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  intro ℓ hℓ hre j</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">set</span> f : ℝ → ℂ := <span class="lk">fun</span> s ↦ ⟨ℓ.re, s * ℓ.im⟩</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">have</span> hf : Continuous f := <span class="lk">by</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>    <span class="lk">have</span> : f = <span class="lk">fun</span> s : ℝ ↦ (ℓ.re : ℂ) + ((s * ℓ.im : ℝ) : ℂ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>      funext s; apply Complex.ext &lt;;&gt; <span class="lk">simp</span> [f]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">rw</span> [this]; fun_prop</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> hf1 : f 1 = ℓ := <span class="lk">by</span> <span class="lk">simp</span> [f]</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">have</span> hc1 : Continuous <span class="lk">fun</span> s ↦ ‖hepP (α - j) σ (f s) - hepConst σ * hepMode α σ S j (f s)‖ := <span class="lk">by</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    <span class="lk">have</span> a1 := (differentiable_hepP (α - j) σ).continuous.comp hf</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">have</span> a2 : Continuous <span class="lk">fun</span> s ↦ (hepS σ α S j).eval (exp (-(f s / 3))) :=</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      (hepS σ α S j).differentiable.continuous.comp (<span class="lk">by</span> fun_prop)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">have</span> a3 : Continuous <span class="lk">fun</span> s ↦ exp (hepTheta σ (f s)) * exp ((α - 1 - (j : ℕ)) * f s / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>      unfold hepTheta; fun_prop</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    <span class="lk">exact</span> (a1.sub ((a3.mul a2).const_mul (hepConst σ))).norm</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  <span class="lk">have</span> hc2 : Continuous <span class="lk">fun</span> s ↦ C * hepSize α σ j (f s) (f s).re := <span class="lk">by</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    unfold hepSize hepTheta</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    fun_prop</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">have</span> h1 := le_of_tendsto_of_tendsto (b := 𝓝[&lt;] (1 : ℝ))</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    ((hc1.tendsto 1).mono_left nhdsWithin_le_nhds)</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    ((hc2.tendsto 1).mono_left nhdsWithin_le_nhds) (<span class="lk">by</span></span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      filter_upwards [Ioo_mem_nhdsLT (zero_lt_one' ℝ)] <span class="lk">with</span> s hs</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      <span class="lk">refine</span> key (f s) ?_ hre j</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      change |s * ℓ.im| &lt; _</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>      <span class="lk">rw</span> [abs_mul, abs_of_pos hs.1]</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      rcases (abs_nonneg ℓ.im).lt_or_eq <span class="lk">with</span> h | h</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>      · <span class="lk">exact</span> (mul_lt_of_lt_one_left h hs.2).trans_le hℓ</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      · <span class="lk">rw</span> [← h, mul_zero]; positivity)</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>  <span class="lk">simp</span> only [hf1] at h1</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a></span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a><span class="lc">/-! ### Bounds -/</span></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a></span>
+<span class="ln" id="L202"><a id="exists_hepMode_le"></a><a class="no" href="#L202">202</a><span class="lk">theorem</span> exists_hepMode_le (α σ : ℝ) (S : Polynomial ℂ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ ℓ : ℂ, 0 ≤ ℓ.re →</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    ∀ j : Fin 3, ‖hepMode α σ S j ℓ‖ ≤</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>      C * (Real.exp (hepTheta σ ℓ).re * Real.exp ((α - 1 - j) * ℓ.re / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">have</span> h1 : ∀ j : Fin 3, ∃ C : ℝ, ∀ x ∈ Metric.closedBall (0 : ℂ) 1, ‖(hepS σ α S j).eval x‖ ≤ C :=</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    <span class="lk">fun</span> j ↦ (isCompact_closedBall _ _).exists_bound_of_continuousOn</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>      (hepS σ α S j).differentiable.continuous.continuousOn</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>  choose C hC using h1</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">have</span> hC0 : ∀ j, 0 ≤ C j := <span class="lk">fun</span> j ↦</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    (norm_nonneg _).trans (hC j 0 (Metric.mem_closedBall_self zero_le_one))</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">refine</span> ⟨∑ j, C j, Finset.sum_nonneg <span class="lk">fun</span> j _ ↦ hC0 j, <span class="lk">fun</span> ℓ hℓ j ↦ ?_⟩</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>  <span class="lk">have</span> h2 : ‖exp ((α - 1 - (j : ℕ)) * ℓ / 3)‖ = Real.exp ((α - 1 - j) * ℓ.re / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    <span class="lk">rw</span> [norm_exp, <span class="lk">show</span> ((α : ℂ) - 1 - (j : ℕ)) * ℓ / 3 = (((α - 1 - (j : ℕ)) / 3 : ℝ) : ℂ) * ℓ <span class="lk">by</span></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>      push_cast; ring, re_ofReal_mul]</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    congr 1; ring</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">have</span> h3 : exp (-(ℓ / 3)) ∈ Metric.closedBall (0 : ℂ) 1 := <span class="lk">by</span></span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">rw</span> [mem_closedBall_zero_iff, norm_exp, Real.exp_le_one_iff]</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    <span class="lk">have</span> : (ℓ / 3).re = ℓ.re / 3 := <span class="lk">by</span> <span class="lk">simp</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    <span class="lk">rw</span> [neg_re, this]; linarith</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> h4 := (hC j _ h3).trans (Finset.single_le_sum (<span class="lk">fun</span> j _ ↦ hC0 j) (Finset.mem_univ j))</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">rw</span> [hepMode, norm_mul, norm_mul, h2, norm_exp, mul_comm (∑ j, C j)]</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  gcongr</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a></span>
+<span class="ln" id="L224"><a id="hepSize_le"></a><a class="no" href="#L224">224</a><span class="lk">theorem</span> hepSize_le {j : ℕ} {ℓ₀ : ℂ} {x : ℝ} (hx : 0 ≤ x) : hepSize α σ j ℓ₀ x ≤</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    Real.exp (hepTheta σ ℓ₀).re * Real.exp ((α - 1 - j) * x / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  <span class="lk">rw</span> [hepSize]; gcongr; norm_num</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a><span class="lc">/-- The recessive solution is bounded by its mode. -/</span></span>
+<span class="ln" id="L229"><a id="exists_hepP_le"></a><a class="no" href="#L229">229</a><span class="lk">theorem</span> exists_hepP_le (hS : IsHepSeries σ α 8 S) : ∃ C T : ℝ, 0 ≤ C ∧ 0 ≤ T ∧ ∀ ℓ : ℂ,</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    |ℓ.im| ≤ 3 * π / 2 → T ≤ ℓ.re → ∀ j : Fin 3, ‖hepP (α - j) σ ℓ‖ ≤</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>      C * (Real.exp (hepTheta σ ℓ).re * Real.exp ((α - 1 - j) * ℓ.re / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  <span class="lk">obtain</span> ⟨C, T, hC, hT, h⟩ := exists_hepP_sub_le hS</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>  <span class="lk">obtain</span> ⟨C', hC', h'⟩ := exists_hepMode_le α σ S</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  <span class="lk">refine</span> ⟨C + ‖hepConst σ‖ * C', T, <span class="lk">by</span> positivity, hT, <span class="lk">fun</span> ℓ hℓ hre j ↦ ?_⟩</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">have</span> h0 := hT.trans hre</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">have</span> h1 := norm_add_le (hepP (α - j) σ ℓ - hepConst σ * hepMode α σ S j ℓ)</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    (hepConst σ * hepMode α σ S j ℓ)</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>  <span class="lk">rw</span> [sub_add_cancel, norm_mul] at h1</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>  <span class="lk">have</span> h2 := (h ℓ hℓ hre j).trans (mul_le_mul_of_nonneg_left (hepSize_le (j := j) h0) hC)</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">have</span> h3 := mul_le_mul_of_nonneg_left (h' ℓ h0 j) (norm_nonneg (hepConst σ))</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  linarith</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a><span class="lc">/-! ### The integral which ends at `-∞` -/</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a></span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a><span class="lc">/-- The function `-p₋`: minus the integral from `0` to infinity along the line `im v = im a`. -/</span></span>
+<span class="ln" id="L246"><a id="hepN"></a><a class="no" href="#L246">246</a><span class="lk">noncomputable</span> <span class="lk">def</span> hepN (β σ : ℝ) (a ℓ : ℂ) : ℂ := -(exp (a * β) * hepP β (-σ) (ℓ - a))</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a></span>
+<span class="ln" id="L248"><a id="hepTheta_shift"></a><a class="no" href="#L248">248</a><span class="lk">theorem</span> hepTheta_shift (σ : ℝ) {a : ℂ} (ha : exp a = -1) (ℓ : ℂ) :</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    hepTheta (-σ) (ℓ - a) = hepTheta σ (ℓ + 2 * a) := <span class="lk">by</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>  <span class="lk">have</span> h1 : exp (2 * (ℓ + 2 * a) / 3) = exp (2 * (ℓ - a) / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    <span class="lk">rw</span> [<span class="lk">show</span> 2 * (ℓ + 2 * a) / 3 = 2 * (ℓ - a) / 3 + a + a <span class="lk">by</span> ring, exp_add, exp_add, ha]; ring</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  <span class="lk">have</span> h2 : exp ((ℓ + 2 * a) / 3) = -exp ((ℓ - a) / 3) := <span class="lk">by</span></span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">rw</span> [<span class="lk">show</span> (ℓ + 2 * a) / 3 = (ℓ - a) / 3 + a <span class="lk">by</span> ring, exp_add, ha]; ring</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  <span class="lk">rw</span> [hepTheta, hepTheta, h1, h2]; push_cast; ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a></span>
+<span class="ln" id="L256"><a id="hepMode_shift"></a><a class="no" href="#L256">256</a><span class="lk">theorem</span> hepMode_shift (α σ : ℝ) (S : Polynomial ℂ) (j : ℕ) {a : ℂ} (ha : exp a = -1) (ℓ : ℂ) :</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    -(exp (a * ((α - j : ℝ) : ℂ)) * hepMode α (-σ) (S.comp (-Polynomial.X)) j (ℓ - a)) =</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      hepMode α σ S j (ℓ + 2 * a) := <span class="lk">by</span></span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  <span class="lk">have</span> h0 : exp (-a) = -1 := <span class="lk">by</span> <span class="lk">rw</span> [exp_neg, ha]; norm_num</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>  <span class="lk">have</span> h1 : exp (-((ℓ + 2 * a) / 3)) = -exp (-((ℓ - a) / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    <span class="lk">rw</span> [<span class="lk">show</span> -((ℓ + 2 * a) / 3) = -((ℓ - a) / 3) + -a <span class="lk">by</span> ring, exp_add, h0]; ring</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>  <span class="lk">have</span> h2 : exp ((α - 1 - j) * (ℓ + 2 * a) / 3) =</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      -(exp (a * ((α - j : ℝ) : ℂ)) * exp ((α - 1 - j) * (ℓ - a) / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    <span class="lk">rw</span> [← exp_add, neg_eq_neg_one_mul, ← h0, ← exp_add]; congr 1; push_cast; ring</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  <span class="lk">rw</span> [hepMode, hepMode, hepTheta_shift σ ha, h2, h1, ofReal_neg, hepS_comp_neg,</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>    Polynomial.eval_comp, Polynomial.eval_neg, Polynomial.eval_X]</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  ring</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a></span>
+<span class="ln" id="L269"><a id="hepConst_neg"></a><a class="no" href="#L269">269</a><span class="lk">theorem</span> hepConst_neg (σ : ℝ) : hepConst (-σ) = hepConst σ := <span class="lk">by</span> <span class="lk">rw</span> [hepConst, hepConst, neg_sq]</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a></span>
+<span class="ln" id="L271"><a id="hepSize_shift"></a><a class="no" href="#L271">271</a><span class="lk">theorem</span> hepSize_shift (α σ : ℝ) (j : ℕ) {a : ℂ} (ha : exp a = -1) (ℓ : ℂ) (x : ℝ) :</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    hepSize α (-σ) j (ℓ - a) x = hepSize α σ j (ℓ + 2 * a) x := <span class="lk">by</span></span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">rw</span> [hepSize, hepSize, hepTheta_shift σ ha]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a></span>
+<span class="ln" id="L275"><a id="norm_exp_mul_ofReal"></a><a class="no" href="#L275">275</a><span class="lk">theorem</span> norm_exp_mul_ofReal {a : ℂ} (ha : a.re = 0) (β : ℝ) : ‖exp (a * β)‖ = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">rw</span> [norm_exp, re_mul_ofReal, ha, zero_mul, Real.exp_zero]</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a></span>
+<span class="ln" id="L278"><a id="exists_hepN_sub_le"></a><a class="no" href="#L278">278</a><span class="lk">theorem</span> exists_hepN_sub_le (hS : IsHepSeries σ α 8 S) : ∃ C T : ℝ, 0 ≤ C ∧ 0 ≤ T ∧ ∀ a : ℂ,</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    a.re = 0 → exp a = -1 → ∀ ℓ : ℂ, |(ℓ - a).im| ≤ 3 * π / 2 → T ≤ ℓ.re → ∀ j : Fin 3,</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      ‖hepN (α - j) σ a ℓ - hepConst σ * hepMode α σ S j (ℓ + 2 * a)‖ ≤</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>        C * hepSize α σ j (ℓ + 2 * a) ℓ.re := <span class="lk">by</span></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>  <span class="lk">have</span> hS' := hS.comp_neg</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>  <span class="lk">rw</span> [← ofReal_neg] at hS'</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  <span class="lk">obtain</span> ⟨C, T, hC, hT, h⟩ := exists_hepP_sub_le hS'</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">refine</span> ⟨C, T, hC, hT, <span class="lk">fun</span> a ha0 ha ℓ hℓ hre j ↦ ?_⟩</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>  <span class="lk">have</span> hre' : (ℓ - a).re = ℓ.re := <span class="lk">by</span> <span class="lk">rw</span> [sub_re, ha0, sub_zero]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">have</span> h1 := h (ℓ - a) hℓ (<span class="lk">by</span> rwa [hre']) j</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>  <span class="lk">rw</span> [hre', hepSize_shift α σ j ha, hepConst_neg] at h1</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">have</span> h2 : hepN (α - j) σ a ℓ - hepConst σ * hepMode α σ S j (ℓ + 2 * a) =</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>      -exp (a * ((α - (j : ℕ) : ℝ) : ℂ)) * (hepP (α - j) (-σ) (ℓ - a) -</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>        hepConst σ * hepMode α (-σ) (S.comp (-Polynomial.X)) j (ℓ - a)) := <span class="lk">by</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>    <span class="lk">rw</span> [hepN, ← hepMode_shift α σ S j ha]; ring</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>  <span class="lk">rw</span> [h2, norm_mul, norm_neg, norm_exp_mul_ofReal ha0, one_mul]</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a></span>
+<span class="ln" id="L296"><a id="exists_hepN_le"></a><a class="no" href="#L296">296</a><span class="lk">theorem</span> exists_hepN_le (hS : IsHepSeries σ α 8 S) : ∃ C T : ℝ, 0 ≤ C ∧ 0 ≤ T ∧ ∀ a : ℂ,</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>    a.re = 0 → exp a = -1 → ∀ ℓ : ℂ, |(ℓ - a).im| ≤ 3 * π / 2 → T ≤ ℓ.re → ∀ j : Fin 3,</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>      ‖hepN (α - j) σ a ℓ‖ ≤</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>        C * (Real.exp (hepTheta σ (ℓ + 2 * a)).re * Real.exp ((α - 1 - j) * ℓ.re / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> hS' := hS.comp_neg</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">rw</span> [← ofReal_neg] at hS'</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">obtain</span> ⟨C, T, hC, hT, h⟩ := exists_hepP_le hS'</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>  <span class="lk">refine</span> ⟨C, T, hC, hT, <span class="lk">fun</span> a ha0 ha ℓ hℓ hre j ↦ ?_⟩</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  <span class="lk">have</span> hre' : (ℓ - a).re = ℓ.re := <span class="lk">by</span> <span class="lk">rw</span> [sub_re, ha0, sub_zero]</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>  <span class="lk">have</span> h1 := h (ℓ - a) hℓ (<span class="lk">by</span> rwa [hre']) j</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">rw</span> [hre', hepTheta_shift σ ha] at h1</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  <span class="lk">rw</span> [hepN, norm_neg, norm_mul, norm_exp_mul_ofReal ha0, one_mul]</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a></span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a><span class="lc">/-! ### The entire integrals -/</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a></span>
+<span class="ln" id="L312"><a id="two_ninths_le_sin"></a><a class="no" href="#L312">312</a><span class="lk">theorem</span> two_ninths_le_sin {x : ℝ} (h1 : π / 9 ≤ x) (h2 : x ≤ 8 * π / 9) : 2 / 9 ≤ Real.sin x := <span class="lk">by</span></span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>  <span class="lk">have</span> key : ∀ y, π / 9 ≤ y → y ≤ π / 2 → 2 / 9 ≤ Real.sin y := <span class="lk">fun</span> y h h' ↦ <span class="lk">by</span></span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    <span class="lk">refine</span> le_trans ?_ (Real.mul_le_sin (<span class="lk">by</span> linarith) h')</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    calc (2 / 9 : ℝ) = 2 / π * (π / 9) := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      _ ≤ _ := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  rcases le_total x (π / 2) <span class="lk">with</span> h | h</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  · <span class="lk">exact</span> key x h1 h</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  · <span class="lk">rw</span> [← Real.sin_pi_sub]; <span class="lk">exact</span> key _ (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a></span>
+<span class="ln" id="L322"><a id="re_hepTheta"></a><a class="no" href="#L322">322</a><span class="lk">theorem</span> re_hepTheta (σ : ℝ) (ℓ : ℂ) : (hepTheta σ ℓ).re =</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    -(3 / 2) * (Real.exp (ℓ.re / 3) ^ 2 * Real.cos (2 * ℓ.im / 3)) +</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>      σ * (Real.exp (ℓ.re / 3) * Real.cos (ℓ.im / 3)) := <span class="lk">by</span></span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">have</span> h1 : (2 * ℓ / 3).re = ((2 : ℕ) : ℝ) * (ℓ.re / 3) ∧ (2 * ℓ / 3).im = 2 * ℓ.im / 3 := <span class="lk">by</span></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    <span class="lk">rw</span> [<span class="lk">show</span> 2 * ℓ / 3 = ((2 / 3 : ℝ) : ℂ) * ℓ <span class="lk">by</span> push_cast; ring, re_ofReal_mul, im_ofReal_mul]</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>    constructor &lt;;&gt; push_cast &lt;;&gt; ring</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">have</span> h2 : (ℓ / 3).re = ℓ.re / 3 ∧ (ℓ / 3).im = ℓ.im / 3 := <span class="lk">by</span> constructor &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">rw</span> [hepTheta, add_re, <span class="lk">show</span> (-(3 / 2) : ℂ) = ((-(3 / 2) : ℝ) : ℂ) <span class="lk">by</span> push_cast; ring,</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    re_ofReal_mul, re_ofReal_mul, exp_re, exp_re, h1.1, h1.2, h2.1, h2.2, Real.exp_natCast_mul]</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a></span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a><span class="lc">/-- Comparison of two exponential factors. -/</span></span>
+<span class="ln" id="L333"><a id="exists_exp_hepTheta_le"></a><a class="no" href="#L333">333</a><span class="lk">theorem</span> exists_exp_hepTheta_le (σ : ℝ) : ∃ C : ℝ, 0 ≤ C ∧ ∀ ℓ₁ ℓ₂ : ℂ, ℓ₁.re = ℓ₂.re → 0 ≤ ℓ₁.re →</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>    1 / 3 ≤ Real.cos (2 * ℓ₁.im / 3) - Real.cos (2 * ℓ₂.im / 3) →</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>      Real.exp (hepTheta σ ℓ₁).re ≤ C * Real.exp (hepTheta σ ℓ₂).re * Real.exp (-(2 * ℓ₁.re)) := <span class="lk">by</span></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>  <span class="lk">refine</span> ⟨Real.exp (2 * (|σ| + 3) ^ 2), (Real.exp_pos _).le, <span class="lk">fun</span> ℓ₁ ℓ₂ h h0 hc ↦ ?_⟩</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>  <span class="lk">rw</span> [← Real.exp_add, ← Real.exp_add, Real.exp_le_exp, re_hepTheta, re_hepTheta, ← h]</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">set</span> u := Real.exp (ℓ₁.re / 3)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">have</span> hu : ℓ₁.re / 3 ≤ u := <span class="lk">by</span> linarith [Real.add_one_le_exp (ℓ₁.re / 3)]</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">have</span> hu0 : 0 &lt; u := Real.exp_pos _</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">have</span> h1 : σ * (u * Real.cos (ℓ₁.im / 3)) - σ * (u * Real.cos (ℓ₂.im / 3)) ≤ 2 * |σ| * u := <span class="lk">by</span></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>    <span class="lk">have</span> h2 : |Real.cos (ℓ₁.im / 3) - Real.cos (ℓ₂.im / 3)| ≤ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a>      <span class="lk">have</span> := abs_sub (Real.cos (ℓ₁.im / 3)) (Real.cos (ℓ₂.im / 3))</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>      linarith [Real.abs_cos_le_one (ℓ₁.im / 3), Real.abs_cos_le_one (ℓ₂.im / 3)]</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    <span class="lk">have</span> h3 := le_abs_self (σ * (Real.cos (ℓ₁.im / 3) - Real.cos (ℓ₂.im / 3)))</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    <span class="lk">rw</span> [abs_mul] at h3</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    <span class="lk">have</span> h4 := h3.trans (mul_le_mul_of_nonneg_left h2 (abs_nonneg σ))</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>    <span class="lk">have</span> h5 := mul_le_mul_of_nonneg_right h4 hu0.le</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>    linarith</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">have</span> h6 := mul_le_mul_of_nonneg_left hc (sq_nonneg u)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  nlinarith [sq_nonneg (u - 2 * (|σ| + 3))]</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a></span>
+<span class="ln" id="L353"><a id="im_add_mul"></a><a class="no" href="#L353">353</a><span class="lk">theorem</span> im_add_mul (ℓ : ℂ) (s c : ℝ) : (ℓ + c * (s * π * I)).im = ℓ.im + c * (s * π) := <span class="lk">by</span></span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">rw</span> [<span class="lk">show</span> ℓ + c * (s * π * I) = ℓ + ((c * (s * π) : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span></span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a></span>
+<span class="ln" id="L356"><a id="cos_mul_sign"></a><a class="no" href="#L356">356</a><span class="lk">theorem</span> cos_mul_sign {s : ℝ} (hs : s = 1 ∨ s = -1) (x : ℝ) : Real.cos (s * x) = Real.cos x := <span class="lk">by</span></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  rcases hs <span class="lk">with</span> rfl | rfl &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a></span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a><span class="lc">/-- **The expansion of the entire solutions.** For `s = 1` this is the integral through the upper</span></span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a><span class="lc">half plane, and for `s = -1` through the lower half plane. -/</span></span>
+<span class="ln" id="L361"><a id="exists_hepV_sub_le"></a><a class="no" href="#L361">361</a><span class="lk">theorem</span> exists_hepV_sub_le (hS : IsHepSeries σ α 8 S) : ∃ C T : ℝ, 0 ≤ C ∧ 0 ≤ T ∧ ∀ s : ℝ,</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    s = 1 ∨ s = -1 → ∀ ℓ : ℂ, -π ≤ s * ℓ.im → s * ℓ.im ≤ π / 3 → T ≤ ℓ.re → ∀ j : Fin 3,</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>      ‖hepV (α - j) σ (s * π * I) (exp ℓ) - hepConst σ * hepMode α σ S j (ℓ + 2 * (s * π * I))‖ ≤</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>        C * hepSize α σ j (ℓ + 2 * (s * π * I)) ℓ.re := <span class="lk">by</span></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>  <span class="lk">obtain</span> ⟨C₁, T₁, hC₁, hT₁, h₁⟩ := exists_hepP_sub_le hS</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>  <span class="lk">obtain</span> ⟨C₂, T₂, hC₂, hT₂, h₂⟩ := exists_hepP_le hS</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">obtain</span> ⟨C₃, T₃, hC₃, hT₃, h₃⟩ := exists_hepN_sub_le hS</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>  <span class="lk">obtain</span> ⟨C₄, T₄, hC₄, hT₄, h₄⟩ := exists_hepN_le hS</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">obtain</span> ⟨D, hD, h₅⟩ := exists_exp_hepTheta_le σ</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">refine</span> ⟨C₁ + C₂ * D + C₃ + C₄ * D, T₁ + T₂ + T₃ + T₄, <span class="lk">by</span> positivity, <span class="lk">by</span> positivity, ?_⟩</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  intro s hs ℓ hl hu hre j</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> hs2 : s * s = 1 := <span class="lk">by</span> rcases hs <span class="lk">with</span> rfl | rfl &lt;;&gt; norm_num</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">set</span> a : ℂ := s * π * I <span class="lk">with</span> ha</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">have</span> ha0 : a.re = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>    <span class="lk">rw</span> [ha, <span class="lk">show</span> (s * π * I : ℂ) = ((s * π : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>  <span class="lk">have</span> ha1 : exp a = -1 := <span class="lk">by</span></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>    rcases hs <span class="lk">with</span> rfl | rfl</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    · <span class="lk">rw</span> [ha, ofReal_one, one_mul, exp_pi_mul_I]</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>    · <span class="lk">rw</span> [ha, <span class="lk">show</span> ((-1 : ℝ) : ℂ) * π * I = -(π * I) <span class="lk">by</span> push_cast; ring, exp_neg, exp_pi_mul_I]</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>      norm_num</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>  <span class="lk">have</span> h0 : 0 ≤ ℓ.re := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">have</span> habs : ∀ x : ℝ, |x| = |s * x| := <span class="lk">fun</span> x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>    rcases hs <span class="lk">with</span> rfl | rfl &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>  <span class="lk">have</span> him : ∀ c : ℝ, (ℓ + c * a).im = ℓ.im + c * (s * π) := im_add_mul ℓ s</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>  <span class="lk">have</span> hre2 : ∀ c : ℝ, (ℓ + c * a).re = ℓ.re := <span class="lk">fun</span> c ↦ <span class="lk">by</span></span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>    <span class="lk">rw</span> [add_re, re_ofReal_mul, ha0, mul_zero, add_zero]</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  <span class="lk">have</span> hcast : ∀ ℓ : ℂ, ℓ + 2 * a = ℓ + ((2 : ℝ) : ℂ) * a := <span class="lk">fun</span> ℓ ↦ <span class="lk">by</span> push_cast; rfl</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  <span class="lk">have</span> hsize : ∀ ℓ₀ : ℂ, Real.exp (hepTheta σ ℓ₀).re * Real.exp (-(2 * ℓ.re)) *</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>      Real.exp ((α - 1 - j) * ℓ.re / 3) = hepSize α σ j ℓ₀ ℓ.re := <span class="lk">fun</span> ℓ₀ ↦ <span class="lk">by</span></span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>    <span class="lk">rw</span> [hepSize, mul_assoc, ← Real.exp_add]; congr 2; ring</span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  <span class="lk">have</span> hsq : (17 / 10 : ℝ) ≤ √3 := Real.le_sqrt_of_sq_le (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">have</span> hs0 : 0 ≤ hepSize α σ j (ℓ + 2 * a) ℓ.re := <span class="lk">by</span> unfold hepSize; positivity</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>  <span class="lk">have</span> hcos : ∀ x : ℝ, Real.cos (2 * x / 3) = Real.cos (2 * (s * x) / 3) := <span class="lk">fun</span> x ↦ <span class="lk">by</span></span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    <span class="lk">rw</span> [<span class="lk">show</span> 2 * (s * x) / 3 = s * (2 * x / 3) <span class="lk">by</span> ring, cos_mul_sign hs]</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  rcases le_total (-(π / 2)) (s * ℓ.im) <span class="lk">with</span> hy | hy</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>  · <span class="lc">-- the first formula</span></span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>    <span class="lk">have</span> e : hepV (α - j) σ a (exp ℓ) = hepP (α - j) σ ℓ + hepN (α - j) σ a ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>      <span class="lk">rw</span> [← hepP_sub_shift _ σ ha1, hepN]; ring</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>    <span class="lk">have</span> b1 := h₂ ℓ (<span class="lk">by</span> <span class="lk">rw</span> [habs, abs_le]; constructor &lt;;&gt; linarith) (<span class="lk">by</span> linarith) j</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>    <span class="lk">have</span> b2 := h₃ a ha0 ha1 ℓ (<span class="lk">by</span></span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>      <span class="lk">have</span> := him (-1)</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>      <span class="lk">rw</span> [<span class="lk">show</span> ℓ - a = ℓ + ((-1 : ℝ) : ℂ) * a <span class="lk">by</span> push_cast; ring, this, habs,</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>        <span class="lk">show</span> s * (ℓ.im + -1 * (s * π)) = s * ℓ.im - s * s * π <span class="lk">by</span> ring, hs2, abs_le]</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>      constructor &lt;;&gt; linarith) (<span class="lk">by</span> linarith) j</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>    <span class="lk">have</span> b3 := h₅ ℓ (ℓ + 2 * a) (<span class="lk">by</span> <span class="lk">rw</span> [hcast, hre2]) h0 (<span class="lk">by</span></span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>      <span class="lk">rw</span> [hcast, him, hcos ℓ.im, hcos (ℓ.im + _),</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>        <span class="lk">show</span> 2 * (s * (ℓ.im + 2 * (s * π))) / 3 = 2 * (s * ℓ.im) / 3 + 4 * (s * s) * π / 3 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>        hs2, Real.cos_sub_cos,</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>        <span class="lk">show</span> (2 * (s * ℓ.im) / 3 - (2 * (s * ℓ.im) / 3 + 4 * 1 * π / 3)) / 2 = -(π - π / 3) <span class="lk">by</span> ring,</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>        Real.sin_neg, Real.sin_pi_sub, Real.sin_pi_div_three]</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>      <span class="lk">have</span> := two_ninths_le_sin</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>        (x := (2 * (s * ℓ.im) / 3 + (2 * (s * ℓ.im) / 3 + 4 * 1 * π / 3)) / 2)</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>        (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      nlinarith)</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>    <span class="lk">have</span> b4 : ‖hepP (α - j) σ ℓ‖ ≤ C₂ * D * hepSize α σ j (ℓ + 2 * a) ℓ.re := <span class="lk">by</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>      <span class="lk">refine</span> b1.trans ?_</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>      <span class="lk">rw</span> [← hsize]</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>      calc _ ≤ C₂ * (D * Real.exp (hepTheta σ (ℓ + 2 * a)).re * Real.exp (-(2 * ℓ.re)) *</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>            Real.exp ((α - 1 - j) * ℓ.re / 3)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>        _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    <span class="lk">rw</span> [e, add_sub_assoc]</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    <span class="lk">refine</span> (norm_add_le _ _).trans ((add_le_add b4 b2).trans ?_)</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>    <span class="lk">have</span> : 0 ≤ (C₁ + C₄ * D) * hepSize α σ j (ℓ + 2 * a) ℓ.re := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    linarith</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>  · <span class="lc">-- the second formula</span></span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    <span class="lk">set</span> ℓ' := ℓ + 2 * a</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    <span class="lk">have</span> hre' : ℓ'.re = ℓ.re := <span class="lk">by</span> <span class="lk">simp</span> only [ℓ']; <span class="lk">rw</span> [hcast, hre2]</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>    <span class="lk">have</span> him' : ℓ'.im = ℓ.im + 2 * (s * π) := <span class="lk">by</span> <span class="lk">simp</span> only [ℓ']; <span class="lk">rw</span> [hcast, him]</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    <span class="lk">have</span> e0 : exp ℓ' = exp ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>      <span class="lk">simp</span> only [ℓ']; <span class="lk">rw</span> [two_mul, exp_add, exp_add, ha1]; ring</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    <span class="lk">have</span> e : hepV (α - j) σ a (exp ℓ) = hepP (α - j) σ ℓ' + hepN (α - j) σ a ℓ' := <span class="lk">by</span></span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>      <span class="lk">rw</span> [← e0, ← hepP_sub_shift _ σ ha1, hepN]; ring</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    <span class="lk">have</span> b1 := h₁ ℓ' (<span class="lk">by</span></span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>      <span class="lk">rw</span> [him', habs, <span class="lk">show</span> s * (ℓ.im + 2 * (s * π)) = s * ℓ.im + 2 * (s * s) * π <span class="lk">by</span> ring, hs2,</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>        abs_le]</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>      constructor &lt;;&gt; linarith) (<span class="lk">by</span> <span class="lk">rw</span> [hre']; linarith) j</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>    <span class="lk">have</span> b2 := h₄ a ha0 ha1 ℓ' (<span class="lk">by</span></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>      <span class="lk">rw</span> [sub_im, him', habs, <span class="lk">show</span> s * (ℓ.im + 2 * (s * π) - a.im) =</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>        s * ℓ.im + 2 * (s * s) * π - s * a.im <span class="lk">by</span> ring, hs2, <span class="lk">show</span> a.im = s * π <span class="lk">by</span></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>          <span class="lk">rw</span> [ha, <span class="lk">show</span> (s * π * I : ℂ) = ((s * π : ℝ) : ℂ) * I <span class="lk">by</span> push_cast; ring]; <span class="lk">simp</span>,</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>        <span class="lk">show</span> s * (s * π) = s * s * π <span class="lk">by</span> ring, hs2, abs_le]</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>      constructor &lt;;&gt; linarith) (<span class="lk">by</span> <span class="lk">rw</span> [hre']; linarith) j</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    <span class="lk">rw</span> [hre'] at b1 b2</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    <span class="lk">have</span> b3 := h₅ (ℓ' + 2 * a) ℓ' (<span class="lk">by</span> <span class="lk">rw</span> [hcast, add_re, re_ofReal_mul, ha0]; ring) (<span class="lk">by</span></span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>      <span class="lk">rw</span> [hcast, add_re, re_ofReal_mul, ha0, hre']; linarith) (<span class="lk">by</span></span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      <span class="lk">have</span> q1 : (ℓ' + 2 * a).im = ℓ.im + 4 * (s * π) := <span class="lk">by</span></span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>        <span class="lk">have</span> : ℓ' + 2 * a = ℓ + ((4 : ℝ) : ℂ) * a := <span class="lk">by</span> <span class="lk">simp</span> only [ℓ']; push_cast; ring</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>        <span class="lk">rw</span> [this, him]</span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>      <span class="lk">rw</span> [q1, him', hcos (ℓ.im + _), hcos (ℓ.im + 2 * _),</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>        <span class="lk">show</span> 2 * (s * (ℓ.im + 2 * (s * π))) / 3 = 2 * (s * ℓ.im) / 3 + 4 * (s * s) * π / 3 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>        <span class="lk">show</span> 2 * (s * (ℓ.im + 4 * (s * π))) / 3 = 2 * (s * ℓ.im) / 3 + 8 * (s * s) * π / 3 <span class="lk">by</span> ring,</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>        hs2, Real.cos_sub_cos,</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>        <span class="lk">show</span> (2 * (s * ℓ.im) / 3 + 8 * 1 * π / 3 + (2 * (s * ℓ.im) / 3 + 4 * 1 * π / 3)) / 2 =</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>          2 * (s * ℓ.im) / 3 + 2 * π <span class="lk">by</span> ring,</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>        <span class="lk">show</span> (2 * (s * ℓ.im) / 3 + 8 * 1 * π / 3 - (2 * (s * ℓ.im) / 3 + 4 * 1 * π / 3)) / 2 =</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>          π - π / 3 <span class="lk">by</span> ring, Real.sin_add_two_pi, Real.sin_pi_sub, Real.sin_pi_div_three]</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>      <span class="lk">have</span> := two_ninths_le_sin (x := -(2 * (s * ℓ.im) / 3)) (<span class="lk">by</span> linarith) (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>      <span class="lk">rw</span> [Real.sin_neg] at this</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>      nlinarith)</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    <span class="lk">have</span> hre'' : (ℓ' + 2 * a).re = ℓ.re := <span class="lk">by</span> <span class="lk">rw</span> [hcast, add_re, re_ofReal_mul, ha0, hre']; ring</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>    <span class="lk">rw</span> [hre''] at b3</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>    <span class="lk">have</span> b4 : ‖hepN (α - j) σ a ℓ'‖ ≤ C₄ * D * hepSize α σ j ℓ' ℓ.re := <span class="lk">by</span></span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>      <span class="lk">refine</span> b2.trans ?_</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      <span class="lk">rw</span> [← hsize]</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>      calc _ ≤ C₄ * (D * Real.exp (hepTheta σ ℓ').re * Real.exp (-(2 * ℓ.re)) *</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>            Real.exp ((α - 1 - j) * ℓ.re / 3)) := <span class="lk">by</span> gcongr</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a>        _ = _ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a>    <span class="lk">rw</span> [e, add_sub_right_comm]</span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a>    <span class="lk">refine</span> (norm_add_le _ _).trans ((add_le_add b1 b4).trans ?_)</span>
+<span class="ln" id="L471"><a class="no" href="#L471">471</a>    <span class="lk">have</span> : 0 ≤ (C₃ + C₂ * D) * hepSize α σ j ℓ' ℓ.re := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>    linarith</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a></span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

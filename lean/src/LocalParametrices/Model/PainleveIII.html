@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIII.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIII.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIII.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.SqrtProblem</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.EssentialForm</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The hard-edge Painlevé III (D₇) parametrix</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">The jumps are those of the Bessel problem, and `Ψ ~ ζ ^ (-σ₃/4) M exp (2 ζ ^ (1/2) σ₃)` at infinity.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">At the origin, `Ψ = (Q + O(ζ)) exp (-s/(2ζ) σ₃) ζ ^ (β/2 σ₃) E k` in the `k`-th sector, with</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">constant matrices `E k`. The rays are listed by increasing angle, `-2π/3, 2π/3, π`, so that the</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">sectors `0, 1, 2` are `Ω₃, Ω₁, Ω₂`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsPIIIData α β E s`: consistency of this local form with the jumps.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `isPIIIData_of_lower`, `isPIIIData_neg`, `isPIIIData_self`: two choices of the matrices `E k`, for</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">  `β = -α` and for `β = α`. In the first one, `E k` differs from the matrices `1, J₁, J₃⁻¹` in the</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  literature by `[[0, 1], [-1, 0]]`, which exchanges the two exponentials.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `piii_admissible`: determinant one and uniqueness, for every choice of the matrices `E k`.</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">* `piii_isLaxProblem`: the conditions for the Lax pair.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">-/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lk">variable</span> {α β s : ℂ} {E : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a><span class="lc">/-- The angles of the rays `Σ₃, Σ₁, Σ₂`. -/</span></span>
+<span class="ln" id="L32"><a id="piiiAngle"></a><a class="no" href="#L32">32</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiiAngle : Fin 3 → ℝ := ![-(2 * π / 3), 2 * π / 3, π]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a></span>
+<span class="ln" id="L34"><a id="piiiAngle_sector"></a><a class="no" href="#L34">34</a><span class="lk">theorem</span> piiiAngle_sector : IsSectorAngles piiiAngle := <span class="lk">by</span></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a>  <span class="lk">have</span> := Real.pi_pos</span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  <span class="lk">refine</span> ⟨?_, ?_, rfl⟩</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>  · <span class="lk">rw</span> [Fin.strictMono_iff_lt_succ]</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>    intro i</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>    fin_cases i</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    · change -(2 * π / 3) &lt; 2 * π / 3; linarith</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>    · change 2 * π / 3 &lt; π; linarith</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>  · change -π &lt; -(2 * π / 3); linarith</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a><span class="lc">/-- The jumps `J₃, J₁, J₂`. -/</span></span>
+<span class="ln" id="L45"><a id="piiiJump"></a><a class="no" href="#L45">45</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiiJump (α : ℂ) : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  ![!![1, 0; -exp (-(I * π * α)), 1], !![1, 0; -exp (I * π * α), 1], !![0, -1; 1, 0]]</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a></span>
+<span class="ln" id="L48"><a id="det_piiiJump"></a><a class="no" href="#L48">48</a><span class="lk">theorem</span> det_piiiJump (k : Fin 3) : (piiiJump α k).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>  fin_cases k &lt;;&gt; <span class="lk">simp</span> [piiiJump, Matrix.det_fin_two]</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- The local form `exp (-s/(2ζ) σ₃) ζ ^ (β/2 σ₃) E k`. -/</span></span>
+<span class="ln" id="L52"><a id="piiiForm"></a><a class="no" href="#L52">52</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiiForm (β : ℂ) (E : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    ℂ → Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  essForm piiiAngle E ![β / 2, -(β / 2)] ![-(s / 2), s / 2]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a></span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a><span class="lc">/-- The local form is consistent with the jumps, up to exponentially small terms. -/</span></span>
+<span class="ln" id="L57"><a id="IsPIIIData"></a><a class="no" href="#L57">57</a><span class="lk">abbrev</span> IsPIIIData (α β : ℂ) (E : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) : Prop :=</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  IsEssForm piiiAngle (piiiJump α) E ![β / 2, -(β / 2)] ![-(s / 2), s / 2]</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a><span class="lc">/-- The data are consistent for `re s &gt; 0`, if the matrices `E k` absorb the jumps on `Σ₁` and `Σ₃`,</span></span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a><span class="lc">and the remaining jump on the negative axis is lower triangular. -/</span></span>
+<span class="ln" id="L62"><a id="isPIIIData_of_lower"></a><a class="no" href="#L62">62</a><span class="lk">theorem</span> isPIIIData_of_lower {t : ℂ} (hs : 0 &lt; s.re) (hE : ∀ k, (E k).det = 1)</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    (h0 : E 0 * piiiJump α 0 = E 1) (h1 : E 1 * piiiJump α 1 = E 2)</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    (h2 : E 2 * piiiJump α 2 = !![exp (-(I * π * β)), 0; t, exp (I * π * β)] * E 0) :</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    IsPIIIData α β E s := <span class="lk">by</span></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  <span class="lk">set</span> q := exp (I * π * β) <span class="lk">with</span> hq</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  <span class="lk">have</span> hq' : exp (-(I * π * β)) = q⁻¹ := exp_neg _</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  <span class="lk">have</span> hq0 : q ≠ 0 := exp_ne_zero _</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  <span class="lk">have</span> hΔ : (Matrix.diagonal <span class="lk">fun</span> i ↦ exp (-(2 * π * I * (![β / 2, -(β / 2)] : Fin 2 → ℂ) i))) =</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>      !![q⁻¹, 0; 0, q] := <span class="lk">by</span></span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>    <span class="lk">rw</span> [← hq', hq]</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    ext i j</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring_nf</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  <span class="lk">refine</span> ⟨<span class="lk">by</span> <span class="lk">simp</span>, <span class="lk">by</span> <span class="lk">simp</span>, hE, ![1, 1, !![1, 0; t * q, 1]], ![1, 1, !![1, 0; t * q⁻¹, 1]],</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>    <span class="lk">fun</span> j ↦ ?_, <span class="lk">fun</span> j ↦ ?_, ?_, ?_, <span class="lk">fun</span> k i j hij ↦ ?_⟩</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  · fin_cases j</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    · <span class="lk">exact</span> h0.trans (Matrix.one_mul _).symm</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>    · <span class="lk">exact</span> h1.trans (Matrix.one_mul _).symm</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  · fin_cases j &lt;;&gt; rfl</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  · <span class="lk">rw</span> [hΔ]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>    <span class="lk">refine</span> h2.trans ?_</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>    <span class="lk">rw</span> [hq']</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>    congr 1</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    ext i j</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hq0]</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  · <span class="lk">rw</span> [hΔ]</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    ext i j</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hq0]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    field_simp</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  · fin_cases k</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>    · <span class="lk">simp</span> at hij</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    · <span class="lk">simp</span> at hij</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    · <span class="lk">have</span> h3 : i = 1 ∧ j = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>        change ((!![1, 0; t * q, 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>          ((!![1, 0; t * q⁻¹, 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ - 1) i j ≠ 0 at hij</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>        <span class="lk">rw</span> [lower_inv] at hij</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>        fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>      <span class="lk">obtain</span> ⟨rfl, rfl⟩ := h3</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>      change (conj (s / 2 - -(s / 2)) * exp ((π : ℝ) * I)).re &lt; 0</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>      <span class="lk">rw</span> [sub_neg_eq_add, add_halves, exp_pi_mul_I, mul_neg_one, neg_re, conj_re]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      linarith</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a><span class="lc">/-- The product of the jumps around the origin. -/</span></span>
+<span class="ln" id="L104"><a id="piii_cyclic"></a><a class="no" href="#L104">104</a><span class="lk">theorem</span> piii_cyclic (α : ℂ) : piiiJump α 1 * piiiJump α 2 * piiiJump α 0 =</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    !![exp (-(I * π * α)), -1; 0, exp (I * π * α)] := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  <span class="lk">have</span> h : exp (I * π * α) * exp (-(I * π * α)) = 1 := <span class="lk">by</span> <span class="lk">rw</span> [← exp_add, add_neg_cancel, exp_zero]</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  ext i j</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [piiiJump, h]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a></span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a><span class="lc">/-- The matrices `E k` which absorb the jumps on `Σ₁` and `Σ₃`. -/</span></span>
+<span class="ln" id="L111"><a id="piiiConn"></a><a class="no" href="#L111">111</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiiConn (α : ℂ) (S : Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    Fin 3 → Matrix (Fin 2) (Fin 2) ℂ := ![S * (piiiJump α 0)⁻¹, S, S * piiiJump α 1]</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a></span>
+<span class="ln" id="L114"><a id="isPIIIData_conn"></a><a class="no" href="#L114">114</a><span class="lk">theorem</span> isPIIIData_conn {t : ℂ} (hs : 0 &lt; s.re) {S : Matrix (Fin 2) (Fin 2) ℂ} (hS : S.det = 1)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    (h : S * !![exp (-(I * π * α)), -1; 0, exp (I * π * α)] =</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>      !![exp (-(I * π * β)), 0; t, exp (I * π * β)] * S) :</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    IsPIIIData α β (piiiConn α S) s := <span class="lk">by</span></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  <span class="lk">have</span> hu : IsUnit (piiiJump α 0).det := <span class="lk">by</span> <span class="lk">rw</span> [det_piiiJump]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  <span class="lk">refine</span> isPIIIData_of_lower (t := t) hs (<span class="lk">fun</span> k ↦ ?_) ?_ rfl ?_</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  · fin_cases k &lt;;&gt; <span class="lk">simp</span> [piiiConn, hS, det_piiiJump, Matrix.det_nonsing_inv]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  · change S * (piiiJump α 0)⁻¹ * piiiJump α 0 = S</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>    <span class="lk">rw</span> [Matrix.mul_assoc, Matrix.nonsing_inv_mul _ hu, Matrix.mul_one]</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  · change S * piiiJump α 1 * piiiJump α 2 = _ * (S * (piiiJump α 0)⁻¹)</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    <span class="lk">rw</span> [← Matrix.mul_assoc, ← h, ← piii_cyclic]</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    <span class="lk">rw</span> [Matrix.mul_nonsing_inv _ hu, Matrix.mul_one]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a><span class="lc">/-- The choice in the literature: `β = -α`, and `E = S, S J₁, S J₃⁻¹` in `Ω₁, Ω₂, Ω₃`, where</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a><span class="lc">`S = [[0, 1], [-1, 0]]` exchanges the two exponentials. -/</span></span>
+<span class="ln" id="L130"><a id="isPIIIData_neg"></a><a class="no" href="#L130">130</a><span class="lk">theorem</span> isPIIIData_neg (α : ℂ) (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    IsPIIIData α (-α) (piiiConn α !![0, 1; -1, 0]) s := <span class="lk">by</span></span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">refine</span> isPIIIData_conn (t := 1) hs (<span class="lk">by</span> <span class="lk">simp</span> [Matrix.det_fin_two]) ?_</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  ext i j</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a><span class="lc">/-- A choice of the matrices `E k` for `β = α`. -/</span></span>
+<span class="ln" id="L137"><a id="isPIIIData_self"></a><a class="no" href="#L137">137</a><span class="lk">theorem</span> isPIIIData_self (α : ℂ) (hs : 0 &lt; s.re) :</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    IsPIIIData α α (piiiConn α !![exp (I * π * α) - exp (-(I * π * α)), 1; -1, 0]) s := <span class="lk">by</span></span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>  <span class="lk">refine</span> isPIIIData_conn (t := 1) hs (<span class="lk">by</span> <span class="lk">simp</span> [Matrix.det_fin_two]) ?_</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>  ext i j</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> &lt;;&gt; ring</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a></span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a><span class="lc">/-! ### The problem -/</span></span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a></span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a><span class="lc">/-- The rays and the jumps. -/</span></span>
+<span class="ln" id="L146"><a id="piiiJumpData"></a><a class="no" href="#L146">146</a><span class="lk">noncomputable</span> <span class="lk">abbrev</span> piiiJumpData (α : ℂ) : JumpData (Fin 2) (Fin 3) :=</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>  rayJumpData piiiAngle (piiiJump α)</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a><span class="lc">/-- **The hard-edge Painlevé III model problem.** -/</span></span>
+<span class="ln" id="L150"><a id="piiiRHP"></a><a class="no" href="#L150">150</a><span class="lk">noncomputable</span> <span class="lk">def</span> piiiRHP (α β : ℂ) (E : Fin 3 → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    ModelRHP (Fin 2) (Fin 3) <span class="lk">where</span></span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  toJumpData := piiiJumpData α</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  localBehavior Ψ := ∃ Q : Matrix (Fin 2) (Fin 2) ℂ, Q.det = 1 ∧</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (<span class="lk">fun</span> ζ ↦ Ψ ζ * (piiiForm β E s ζ)⁻¹ - Q) =O[𝓝[(piiiJumpData α).contourᶜ] 0] <span class="lk">fun</span> ζ ↦ ‖ζ‖</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  leftFactor _ := 1</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  rightFactor := sqrtGauge (<span class="lk">fun</span> _ _ ↦ -2) 0</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  expansion _ := 1</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  decay := 1</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a></span>
+<span class="ln" id="L160"><a id="piii_disjoint"></a><a class="no" href="#L160">160</a><span class="lk">theorem</span> piii_disjoint : Pairwise <span class="lk">fun</span> j k ↦</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    Disjoint ((piiiJumpData α).ray j).carrier ((piiiJumpData α).ray k).carrier :=</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  piiiAngle_sector.disjoint</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a id="piii_basePoints"></a><a class="no" href="#L164">164</a><span class="lk">theorem</span> piii_basePoints : (piiiJumpData α).basePoints = {0} := basePoints_of_angles <span class="lk">fun</span> _ ↦ rfl</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a id="piii_mem_slitPlane"></a><a class="no" href="#L166">166</a><span class="lk">theorem</span> piii_mem_slitPlane {ζ : ℂ} (hζ : ζ ∈ (piiiJumpData α).contourᶜ) : ζ ∈ slitPlane :=</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  piiiAngle_sector.mem_slitPlane (<span class="lk">fun</span> _ ↦ rfl) hζ</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a></span>
+<span class="ln" id="L169"><a id="piii_zero_mem"></a><a class="no" href="#L169">169</a><span class="lk">theorem</span> piii_zero_mem : (0 : ℂ) ∈ (piiiJumpData α).contour :=</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  not_not.1 <span class="lk">fun</span> h ↦ slitPlane_ne_zero (piii_mem_slitPlane h) rfl</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a></span>
+<span class="ln" id="L172"><a id="piii_neBot"></a><a class="no" href="#L172">172</a><span class="lk">theorem</span> piii_neBot : (𝓝[(piiiJumpData α).contourᶜ] (0 : ℂ)).NeBot :=</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  mem_closure_iff_nhdsWithin_neBot.1</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    (((piiiJumpData α).isPiecewiseLinear piii_disjoint).dense_compl 0)</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a></span>
+<span class="ln" id="L176"><a id="det_piiiForm"></a><a class="no" href="#L176">176</a><span class="lk">theorem</span> det_piiiForm (hE : ∀ k, (E k).det = 1) (ζ : ℂ) : (piiiForm β E s ζ).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  classical</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">rw</span> [piiiForm, essForm, Matrix.det_mul, det_essGauge (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span>), one_mul, sectorMat]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  split_ifs</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  exacts [hE _, Matrix.det_one]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a></span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a><span class="lc">/-- **Determinant one and uniqueness.** -/</span></span>
+<span class="ln" id="L183"><a id="piii_admissible"></a><a class="no" href="#L183">183</a><span class="lk">theorem</span> piii_admissible (hE : ∀ k, (E k).det = 1) (s : ℂ) : (piiiRHP α β E s).Admissible := <span class="lk">by</span></span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">refine</span> .of_isBigO_one (F := piiiForm β E s) piii_disjoint piii_basePoints</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    (<span class="lk">fun</span> k _ ↦ det_piiiJump k) (<span class="lk">fun</span> _ ↦ rfl) ?_ (<span class="lk">fun</span> _ ↦ rfl) one_pos (<span class="lk">fun</span> Ψ ⟨Q, _, hΨ⟩ ↦ ?_)</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    (.of_forall (det_piiiForm hE))</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  · filter_upwards [mem_inf_of_right (mem_principal_self _)] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">exact</span> det_sqrtGauge (slitPlane_ne_zero (piii_mem_slitPlane hζ))</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  · <span class="lk">have</span> h1 : (<span class="lk">fun</span> ζ : ℂ ↦ ‖ζ‖) =O[𝓝[(piiiJumpData α).contourᶜ] 0] <span class="lk">fun</span> _ ↦ (1 : ℝ) :=</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>      ((continuous_norm.tendsto (0 : ℂ)).mono_left nhdsWithin_le_nhds).isBigO_one ℝ</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    <span class="lk">exact</span> ((hΨ.trans h1).add (isBigO_const_const Q one_ne_zero _)).congr_left <span class="lk">fun</span> ζ ↦</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      sub_add_cancel _ _</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a></span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a><span class="lc">/-- `exp (-c w ^ (1/2))` decays faster than any power along a ray other than the negative axis. -/</span></span>
+<span class="ln" id="L195"><a id="isBigO_exp_sqrt"></a><a class="no" href="#L195">195</a><span class="lk">theorem</span> isBigO_exp_sqrt {φ : ℝ} (hφ : φ ∈ Ioo (-π) π) {κ : ℝ} (hκ : 0 &lt; κ) (M : ℝ) :</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    (<span class="lk">fun</span> w : ℂ ↦ exp (-κ * w ^ (1 / 2 : ℂ))) =O[cobounded ℂ ⊓</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>      𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier)] <span class="lk">fun</span> w ↦ ‖w‖ ^ M := <span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>  <span class="lk">set</span> l := cobounded ℂ ⊓ 𝓟 (thickening (2 * 1) (Ray.ofAngle φ).carrier)</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>  <span class="lk">have</span> hn : Tendsto (<span class="lk">fun</span> w : ℂ ↦ ‖w‖) l atTop := tendsto_norm_cobounded_atTop.mono_left inf_le_left</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">have</span> h1 : arg (exp (φ * I)) = φ := <span class="lk">by</span></span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    <span class="lk">rw</span> [arg_exp_mul_I, toIocMod_eq_self]</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>    <span class="lk">exact</span> ⟨hφ.1, <span class="lk">by</span> linarith [hφ.2]⟩</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">have</span> hsl : (Ray.ofAngle φ).dir ∈ slitPlane := <span class="lk">by</span></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">rw</span> [Ray.dir_ofAngle]</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">exact</span> mem_slitPlane_iff_arg.2 ⟨<span class="lk">by</span> <span class="lk">rw</span> [h1]; <span class="lk">exact</span> hφ.2.ne, exp_ne_zero _⟩</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>  <span class="lk">have</span> hpow : ((Ray.ofAngle φ).dir ^ ((1 / 2 : ℝ) : ℂ)).re = Real.cos (φ / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    <span class="lk">have</span> h2 : log (exp (φ * I)) = φ * I := <span class="lk">by</span></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      <span class="lk">rw</span> [log_exp] &lt;;&gt; <span class="lk">simp</span> [hφ.1, hφ.2.le]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">rw</span> [Ray.dir_ofAngle, cpow_def_of_ne_zero (exp_ne_zero _), h2,</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>      <span class="lk">show</span> φ * I * ((1 / 2 : ℝ) : ℂ) = (φ / 2 : ℝ) * I <span class="lk">by</span> push_cast; ring, exp_ofReal_mul_I_re]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>  <span class="lk">have</span> hcos : 0 &lt; Real.cos (φ / 2) :=</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    Real.cos_pos_of_mem_Ioo ⟨<span class="lk">by</span> linarith [hφ.1], <span class="lk">by</span> linarith [hφ.2]⟩</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">have</span> h3 := ((continuous_re.tendsto _).comp</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    (Ray.tendsto_cpow_div (Ray.base_ofAngle φ) 1 hsl (1 / 2))).eventually</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    (lt_mem_nhds (<span class="lk">show</span> Real.cos (φ / 2) / 2 &lt; _ <span class="lk">by</span> <span class="lk">rw</span> [hpow]; linarith))</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>  <span class="lk">set</span> ε := κ * (Real.cos (φ / 2) / 2)</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>  <span class="lk">have</span> hε : 0 &lt; ε := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>  <span class="lk">have</span> h4 : (<span class="lk">fun</span> w : ℂ ↦ exp (-κ * w ^ (1 / 2 : ℂ))) =O[l]</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>      <span class="lk">fun</span> w ↦ Real.exp (-ε * ‖w‖ ^ (1 / 2 : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>    <span class="lk">refine</span> .of_bound 1 ?_</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>    filter_upwards [h3, hn.eventually_gt_atTop 0] <span class="lk">with</span> w hw hw0</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>    <span class="lk">have</span> hp : 0 &lt; ‖w‖ ^ (1 / 2 : ℝ) := <span class="lk">by</span> positivity</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>    <span class="lk">rw</span> [Function.comp_apply, div_ofReal_re, lt_div_iff₀ hp] at hw</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>    push_cast at hw</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>    <span class="lk">rw</span> [norm_exp, Real.norm_of_nonneg (Real.exp_pos _).le, one_mul]</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    <span class="lk">refine</span> Real.exp_le_exp.2 ?_</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    <span class="lk">rw</span> [← ofReal_neg, re_ofReal_mul]</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">have</span> := mul_le_mul_of_nonneg_left hw.le hκ.le</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    <span class="lk">simp</span> only [ε]</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    linarith</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">refine</span> h4.trans ((((isLittleO_exp_neg_mul_rpow_atTop hε (2 * M)).comp_tendsto</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    ((tendsto_rpow_atTop (<span class="lk">by</span> norm_num : (0 : ℝ) &lt; 1 / 2)).comp hn)).isBigO).congr'</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      (.of_forall <span class="lk">fun</span> _ ↦ rfl) ?_)</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>  filter_upwards <span class="lk">with</span> w</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">simp</span> only [Function.comp_apply]</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  <span class="lk">rw</span> [← Real.rpow_mul (norm_nonneg w)]</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>  congr 1; ring</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a></span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a><span class="lc">/-- The conditions for the Lax pair, at infinity. -/</span></span>
+<span class="ln" id="L240"><a id="piii_isLaxProblem"></a><a class="no" href="#L240">240</a><span class="lk">theorem</span> piii_isLaxProblem (hE : ∀ k, (E k).det = 1) {U : Set ℂ} (hU : IsOpen U) :</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>    IsLaxProblem (piiiRHP α β E) (piiiJumpData α) (piiiJump α) U (<span class="lk">fun</span> _ ζ ↦ sqrtQ (-2) 0 ζ)</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>      <span class="lk">fun</span> _ ζ ↦ sqrtQs 0 ζ := <span class="lk">by</span></span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>  <span class="lk">have</span> hπ := Real.pi_pos</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">refine</span> isLaxProblem_sqrtGauge (p := <span class="lk">fun</span> _ _ ↦ -2) (pz := <span class="lk">fun</span> _ _ ↦ 0) (ps := <span class="lk">fun</span> _ _ ↦ 0)</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    piiiAngle_sector (<span class="lk">fun</span> _ ↦ rfl) hU (<span class="lk">fun</span> _ ↦ rfl) (<span class="lk">fun</span> s _ ↦ piii_admissible hE s)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    (<span class="lk">fun</span> _ _ ↦ rfl) det_piiiJump (<span class="lk">fun</span> _ _ ↦ rfl) (<span class="lk">fun</span> _ _ ↦ rfl) (<span class="lk">fun</span> _ _ ↦ rfl)</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>    (<span class="lk">fun</span> _ _ ↦ hasDerivAt_const _ _) (<span class="lk">fun</span> _ _ ↦ hasDerivAt_const _ _) continuous_const rfl</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>    <span class="lk">fun</span> s _ k i j hij M ↦ ?_</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>  <span class="lk">have</span> h1 : i = 1 ∧ j = 0 ∧ piiiAngle k.castSucc ∈ Ioo (-π) π := <span class="lk">by</span></span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    fin_cases k</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    · change ((!![1, 0; -exp (-(I * π * α)), 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>        ((!![1, 0; -exp (-(I * π * α)), 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ - 1) i j ≠ 0 at hij</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>      <span class="lk">have</span> h2 : -(2 * π / 3) ∈ Ioo (-π) π := ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>      <span class="lk">rw</span> [lower_inv] at hij</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      <span class="lk">have</span> h3 : i = 1 ∧ j = 0 := <span class="lk">by</span> fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>      <span class="lk">exact</span> ⟨h3.1, h3.2, h2⟩</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    · change ((!![1, 0; -exp (I * π * α), 1] : Matrix (Fin 2) (Fin 2) ℂ) - 1) i j ≠ 0 ∨</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>        ((!![1, 0; -exp (I * π * α), 1] : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ - 1) i j ≠ 0 at hij</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>      <span class="lk">have</span> h2 : 2 * π / 3 ∈ Ioo (-π) π := ⟨<span class="lk">by</span> linarith, <span class="lk">by</span> linarith⟩</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>      <span class="lk">rw</span> [lower_inv] at hij</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      <span class="lk">have</span> h3 : i = 1 ∧ j = 0 := <span class="lk">by</span> fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> at hij ⊢</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      <span class="lk">exact</span> ⟨h3.1, h3.2, h2⟩</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  <span class="lk">obtain</span> ⟨rfl, rfl, h2⟩ := h1</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>  <span class="lk">refine</span> (isBigO_exp_sqrt h2 (<span class="lk">by</span> norm_num : (0 : ℝ) &lt; 4) M).congr_left <span class="lk">fun</span> w ↦ ?_</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>  congr 1</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  change _ = (1 - -1 : ℂ) * (w ^ (1 / 2 : ℂ) * -2)</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  push_cast; ring</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a></span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/BesselI.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/BesselI.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/BesselI.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.BesselK</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.Hypergeometric</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Modified Bessel functions: differential system, Wronskian, connection formula</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">The pairs `(I_ν, I_{ν+1})` and `(K_ν, -K_{ν+1})` solve the same first order system, `BesselSystem`.</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">All identities are obtained from the constancy of `w (f₁ g₂ - g₁ f₂)` for two solutions.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">-/</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lk">open</span> Complex Filter Topology Set MeasureTheory</span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lk">namespace</span> Complex</span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">/-! ### Definitions -/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lc">/-- The modified Bessel function of the first kind [DLMF 10.25.2]. -/</span></span>
+<span class="ln" id="L23"><a id="besselI"></a><a class="no" href="#L23">23</a><span class="lk">noncomputable</span> <span class="lk">def</span> besselI (a x : ℂ) : ℂ := (x / 2) ^ a * regularizedHGFun 0 {a + 1} ((x / 2) ^ 2)</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-- The modified Bessel function of the second kind, for real order [DLMF 10.32.8]. -/</span></span>
+<span class="ln" id="L26"><a id="besselK"></a><a class="no" href="#L26">26</a><span class="lk">noncomputable</span> <span class="lk">def</span> besselK (ν : ℝ) (w : ℂ) : ℂ :=</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a>  (Real.sqrt π / Real.Gamma (|ν| + 1 / 2) : ℝ) * (2 * w) ^ (-|ν| : ℂ) * exp (-w) *</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>    besselLaplace (|ν| - 1 / 2) (|ν| - 1 / 2) w</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a id="besselK_abs"></a><a class="no" href="#L30">30</a><span class="lk">theorem</span> besselK_abs (ν : ℝ) : besselK |ν| = besselK ν := <span class="lk">by</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  funext w; <span class="lk">simp</span> [besselK]</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a></span>
+<span class="ln" id="L33"><a id="besselK_neg"></a><a class="no" href="#L33">33</a><span class="lk">theorem</span> besselK_neg (ν : ℝ) : besselK (-ν) = besselK ν := <span class="lk">by</span></span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  <span class="lk">rw</span> [← besselK_abs, abs_neg, besselK_abs]</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lc">/-! ### The first order system -/</span></span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- The first order system satisfied by `(I_ν, I_{ν+1})`. -/</span></span>
+<span class="ln" id="L39"><a id="BesselSystem"></a><a class="no" href="#L39">39</a><span class="lk">def</span> BesselSystem (ν : ℂ) (s : Set ℂ) (f g : ℂ → ℂ) : Prop :=</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  ∀ w ∈ s, HasDerivAt f (ν / w * f w + g w) w ∧ HasDerivAt g (f w - (ν + 1) / w * g w) w</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a id="BesselSystem.wronskian_const"></a><a class="no" href="#L42">42</a><span class="lk">theorem</span> BesselSystem.wronskian_const {ν : ℂ} {s : Set ℂ} {f₁ g₁ f₂ g₂ : ℂ → ℂ}</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    (h₁ : BesselSystem ν s f₁ g₁) (h₂ : BesselSystem ν s f₂ g₂) (hs : IsOpen s)</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    (hs' : IsPreconnected s) (h0 : ∀ w ∈ s, w ≠ 0) {z w : ℂ} (hz : z ∈ s) (hw : w ∈ s) :</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>    z * (f₁ z * g₂ z - g₁ z * f₂ z) = w * (f₁ w * g₂ w - g₁ w * f₂ w) := <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">have</span> hd : ∀ w ∈ s, HasDerivAt (<span class="lk">fun</span> w ↦ w * (f₁ w * g₂ w - g₁ w * f₂ w)) 0 w := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    intro w hw</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>    <span class="lk">obtain</span> ⟨a, b⟩ := h₁ w hw</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    <span class="lk">obtain</span> ⟨c, d⟩ := h₂ w hw</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    <span class="lk">refine</span> ((hasDerivAt_id w).mul ((a.mul d).sub (b.mul c))).congr_deriv ?_</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    <span class="lk">have</span> := h0 w hw</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    <span class="lk">simp</span> only [id, Pi.sub_apply, Pi.mul_apply]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    field_simp</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    ring</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  <span class="lk">exact</span> hs.is_const_of_deriv_eq_zero hs'</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    (<span class="lk">fun</span> w hw ↦ (hd w hw).differentiableAt.differentiableWithinAt)</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    (<span class="lk">fun</span> w hw ↦ (hd w hw).deriv) hz hw</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a id="BesselSystem.mono"></a><a class="no" href="#L59">59</a><span class="lk">theorem</span> BesselSystem.mono {ν : ℂ} {s t : Set ℂ} {f g : ℂ → ℂ} (h : BesselSystem ν s f g)</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    (hts : t ⊆ s) : BesselSystem ν t f g := <span class="lk">fun</span> w hw ↦ h w (hts hw)</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a><span class="lc">/-- Three solutions of the system: expansion in a basis with Wronskian one. -/</span></span>
+<span class="ln" id="L63"><a id="BesselSystem.eq_add"></a><a class="no" href="#L63">63</a><span class="lk">theorem</span> BesselSystem.eq_add {ν : ℂ} {s : Set ℂ} {f g i i' k k' : ℂ → ℂ}</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    (_ : BesselSystem ν s f g) {w : ℂ}</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>    (hW : w * (k w * i' w - k' w * i w) = 1) :</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    f w = -(w * (f w * k' w - g w * k w)) * i w + w * (f w * i' w - g w * i w) * k w := <span class="lk">by</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  linear_combination -f w * hW</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a></span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a><span class="lc">/-! ### `I` solves the system -/</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a></span>
+<span class="ln" id="L71"><a id="half_ne_zero"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> half_ne_zero {x : ℂ} (h : x ≠ 0) : x / 2 ≠ 0 := div_ne_zero h two_ne_zero</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a></span>
+<span class="ln" id="L73"><a id="besselI_recurrence"></a><a class="no" href="#L73">73</a><span class="lk">theorem</span> besselI_recurrence (a : ℂ) {x : ℂ} (h : x ≠ 0) :</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>    besselI a x = 2 * (a + 1) / x * besselI (a + 1) x + besselI (a + 2) x := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">have</span> h1 := regularizedHGFun_zero_singleton_eq_mul_add_mul (a + 1) ((x / 2) ^ 2)</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a>  <span class="lk">have</span> h2 := half_ne_zero h</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>  <span class="lk">have</span> p1 : (x / 2) ^ (a + 1) = (x / 2) ^ a * (x / 2) := <span class="lk">by</span> <span class="lk">rw</span> [cpow_add _ _ h2, cpow_one]</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">have</span> p2 : (x / 2) ^ (a + 2) = (x / 2) ^ a * (x / 2) ^ 2 := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>    <span class="lk">rw</span> [cpow_add _ _ h2]; norm_cast</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">simp</span> only [besselI, p1, p2, h1, <span class="lk">show</span> a + 2 + 1 = a + 1 + 2 <span class="lk">by</span> ring]</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  field_simp</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a id="hasDerivAt_besselI"></a><a class="no" href="#L83">83</a><span class="lk">theorem</span> hasDerivAt_besselI (a : ℂ) {x : ℂ} (h : x ∈ slitPlane) :</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>    HasDerivAt (besselI a) (a / x * besselI a x + besselI (a + 1) x) x := <span class="lk">by</span></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> h0 := slitPlane_ne_zero h</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> h2 := half_ne_zero h0</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>  <span class="lk">have</span> hs : x / 2 ∈ slitPlane := <span class="lk">by</span> <span class="lk">simpa</span> [mem_slitPlane_iff] using h</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">have</span> d1 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ x / 2) (1 / 2) x := (hasDerivAt_id x).div_const 2</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">have</span> d2 := d1.cpow_const (c := a) hs</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">have</span> d3 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ regularizedHGFun 0 {a + 1} ((x / 2) ^ 2))</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>      (regularizedHGFun 0 {a + 1 + 1} ((x / 2) ^ 2) * (2 * (x / 2) * (1 / 2))) x := <span class="lk">by</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a>    <span class="lk">have</span> e1 : HasDerivAt (regularizedHGFun 0 {a + 1}) (regularizedHGFun 0 {a + 1 + 1} ((x / 2) ^ 2))</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>        ((x / 2) ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>      <span class="lk">simpa</span> using hasDerivAt_regularizedHGFun (a := 0) (b := {a + 1}) (z := (x / 2) ^ 2) (<span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>    <span class="lk">have</span> d4 : HasDerivAt (<span class="lk">fun</span> x : ℂ ↦ (x / 2) ^ 2) (2 * (x / 2) * (1 / 2)) x := <span class="lk">by</span></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>      <span class="lk">refine</span> (d1.fun_pow 2).congr_deriv ?_</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>      norm_num</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">exact</span> HasDerivAt.comp (h₂ := regularizedHGFun 0 {a + 1}) (h := <span class="lk">fun</span> x : ℂ ↦ (x / 2) ^ 2) x e1 d4</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">refine</span> (d2.mul d3).congr_deriv ?_</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>  <span class="lk">have</span> p1 : (x / 2) ^ (a + 1) = (x / 2) ^ a * (x / 2) := <span class="lk">by</span> <span class="lk">rw</span> [cpow_add _ _ h2, cpow_one]</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> p2 : (x / 2) ^ (a - 1) = (x / 2) ^ a / (x / 2) := <span class="lk">by</span> <span class="lk">rw</span> [cpow_sub _ _ h2, cpow_one]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">simp</span> only [besselI, p1, p2]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  field_simp</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a></span>
+<span class="ln" id="L105"><a id="besselSystem_I"></a><a class="no" href="#L105">105</a><span class="lk">theorem</span> besselSystem_I (ν : ℂ) : BesselSystem ν slitPlane (besselI ν) (besselI (ν + 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>  intro w hw</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">refine</span> ⟨hasDerivAt_besselI ν hw, (hasDerivAt_besselI (ν + 1) hw).congr_deriv ?_⟩</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  <span class="lk">have</span> h := besselI_recurrence ν (slitPlane_ne_zero hw)</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">rw</span> [h, <span class="lk">show</span> ν + 1 + 1 = ν + 2 <span class="lk">by</span> ring]; ring</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a id="besselSystem_I_neg"></a><a class="no" href="#L111">111</a><span class="lk">theorem</span> besselSystem_I_neg (ν : ℂ) :</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    BesselSystem ν slitPlane (besselI (-ν)) (besselI (-ν - 1)) := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  intro w hw</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">have</span> h := besselI_recurrence (-ν - 1) (slitPlane_ne_zero hw)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  <span class="lk">rw</span> [<span class="lk">show</span> -ν - 1 + 1 = -ν <span class="lk">by</span> ring, <span class="lk">show</span> -ν - 1 + 2 = -ν + 1 <span class="lk">by</span> ring] at h</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  <span class="lk">refine</span> ⟨(hasDerivAt_besselI (-ν) hw).congr_deriv ?_,</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    (hasDerivAt_besselI (-ν - 1) hw).congr_deriv ?_⟩</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  · <span class="lk">rw</span> [h]; ring</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  · <span class="lk">rw</span> [<span class="lk">show</span> -ν - 1 + 1 = -ν <span class="lk">by</span> ring]; ring</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lc">/-! ### `K` solves the system -/</span></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a id="besselK_of_nonneg"></a><a class="no" href="#L123">123</a><span class="lk">theorem</span> besselK_of_nonneg {ν : ℝ} (hν : 0 ≤ ν) (w : ℂ) : besselK ν w =</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>    (Real.sqrt π / Real.Gamma (ν + 1 / 2) : ℝ) * (2 * w) ^ (-ν : ℂ) * exp (-w) *</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>      besselLaplace (ν - 1 / 2) (ν - 1 / 2) w := <span class="lk">by</span></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>  <span class="lk">rw</span> [besselK, abs_of_nonneg hν]</span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a id="hasDerivAt_K_prefactor"></a><a class="no" href="#L128">128</a><span class="lk">private</span> <span class="lk">theorem</span> hasDerivAt_K_prefactor (ν : ℝ) {w : ℂ} (hw : w ∈ besselSector) :</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    HasDerivAt (<span class="lk">fun</span> w ↦ (2 * w) ^ (-ν : ℂ) * exp (-w))</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>      (-(ν / w + 1) * ((2 * w) ^ (-ν : ℂ) * exp (-w))) w := <span class="lk">by</span></span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> h0 := ne_zero_of_mem_besselSector hw</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">have</span> hs : 2 * w ∈ slitPlane := <span class="lk">by</span> <span class="lk">simpa</span> using two_mul_add_mem_slitPlane hw le_rfl</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> w : ℂ ↦ 2 * w) 2 w := <span class="lk">by</span> <span class="lk">simpa</span> using (hasDerivAt_id w).const_mul 2</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">have</span> h2 := (h1.cpow_const (c := (-ν : ℂ)) hs).mul (hasDerivAt_neg w).cexp</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">refine</span> h2.congr_deriv ?_</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  <span class="lk">rw</span> [cpow_sub _ _ (mul_ne_zero two_ne_zero h0), cpow_one]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  field_simp</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>  ring</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a></span>
+<span class="ln" id="L140"><a id="besselSystem_K"></a><a class="no" href="#L140">140</a><span class="lk">theorem</span> besselSystem_K {ν : ℝ} (hν : 0 ≤ ν) :</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    BesselSystem ν besselSector (besselK ν) (<span class="lk">fun</span> w ↦ -besselK (ν + 1) w) := <span class="lk">by</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  intro w hw</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  <span class="lk">have</span> h0 := ne_zero_of_mem_besselSector hw</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  <span class="lk">have</span> hμ : -1 &lt; ν - 1 / 2 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  <span class="lk">have</span> hμ1 : -1 &lt; ν - 1 / 2 + 1 := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  <span class="lk">have</span> hG : Real.Gamma (ν + 1 + 1 / 2) = (ν + 1 / 2) * Real.Gamma (ν + 1 / 2) := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">rw</span> [<span class="lk">show</span> ν + 1 + 1 / 2 = (ν + 1 / 2) + 1 <span class="lk">by</span> ring, Real.Gamma_add_one (<span class="lk">by</span> linarith)]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  <span class="lk">have</span> hG0 : Real.Gamma (ν + 1 / 2) ≠ 0 := (Real.Gamma_pos_of_pos (<span class="lk">by</span> linarith)).ne'</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  <span class="lk">have</span> hν2 : (ν + 1 / 2 : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">have</span> h1 : ((ν + 1 / 2 : ℝ) : ℂ) ≠ 0 := ofReal_ne_zero.2 (<span class="lk">by</span> linarith)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    push_cast at h1; <span class="lk">exact</span> h1</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>  <span class="lk">have</span> hν3 : (2 * ν + 1 : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    intro h; <span class="lk">exact</span> hν2 (<span class="lk">by</span> linear_combination h / 2)</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>  <span class="lk">have</span> eK : besselK ν = <span class="lk">fun</span> w ↦ (Real.sqrt π / Real.Gamma (ν + 1 / 2) : ℝ) *</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      ((2 * w) ^ (-ν : ℂ) * exp (-w)) * besselLaplace (ν - 1 / 2) (ν - 1 / 2) w := <span class="lk">by</span></span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    funext w; <span class="lk">rw</span> [besselK_of_nonneg hν]; ring</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">have</span> eK1 : besselK (ν + 1) = <span class="lk">fun</span> w ↦ (Real.sqrt π / Real.Gamma (ν + 1 + 1 / 2) : ℝ) *</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>      ((2 * w) ^ (-(ν + 1 : ℝ) : ℂ) * exp (-w)) *</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>        besselLaplace (ν - 1 / 2 + 1) (ν - 1 / 2 + 1) w := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    funext w</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    <span class="lk">rw</span> [besselK_of_nonneg (<span class="lk">by</span> linarith), <span class="lk">show</span> ν + 1 - 1 / 2 = ν - 1 / 2 + 1 <span class="lk">by</span> ring]; ring</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>  <span class="lc">-- the integral identities</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  <span class="lk">have</span> a1 := besselLaplace_by_parts hμ (ν - 1 / 2) hw</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  <span class="lk">have</span> a2 := besselLaplace_add_one_left hμ (ν - 1 / 2 - 1) hw</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>  <span class="lk">have</span> a3 := besselLaplace_by_parts hμ (ν - 1 / 2 + 1) hw</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>  <span class="lk">have</span> a4 := besselLaplace_add_one_left hμ (ν - 1 / 2) hw</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>  <span class="lk">rw</span> [sub_add_cancel] at a2</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">rw</span> [add_sub_cancel_right] at a3</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  <span class="lk">have</span> d1 := hasDerivAt_besselLaplace hμ (ν - 1 / 2) hw</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> d2 := hasDerivAt_besselLaplace hμ1 (ν - 1 / 2 + 1) hw</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">rw</span> [add_sub_cancel_right] at d2</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>  <span class="lk">have</span> p1 : (2 * w) ^ (-(ν + 1 : ℝ) : ℂ) = (2 * w) ^ (-ν : ℂ) / (2 * w) := <span class="lk">by</span></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>    push_cast</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    <span class="lk">rw</span> [<span class="lk">show</span> (-(ν + 1) : ℂ) = -ν - 1 <span class="lk">by</span> ring, cpow_sub _ _ (mul_ne_zero two_ne_zero h0), cpow_one]</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  constructor</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  · <span class="lk">have</span> h := ((hasDerivAt_K_prefactor ν hw).const_mul</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      ((Real.sqrt π / Real.Gamma (ν + 1 / 2) : ℝ) : ℂ)).mul d1</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">rw</span> [eK, eK1]</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    <span class="lk">refine</span> h.congr_deriv ?_</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">simp</span> only [p1, hG]</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>    generalize (2 * w) ^ (-ν : ℂ) = T</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    push_cast at a1 a2 a3 a4 ⊢</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    generalize besselLaplace (ν - 1 / 2) (ν - 1 / 2 - 1) w = X at *</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    generalize besselLaplace (ν - 1 / 2) (ν - 1 / 2 + 1) w = Y at *</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">rw</span> [a4] at a1 a3</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">rw</span> [a2] at a1</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">rw</span> [a3]</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">have</span> hG0' : (Real.Gamma (ν + 1 / 2) : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hG0</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">have</span> hY : Y = 2 * w * besselLaplace (ν - 1 / 2) (ν - 1 / 2) w + (2 * ν *</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>        besselLaplace (ν - 1 / 2) (ν - 1 / 2) w - 2 * w * (ν - 1 / 2) * X) := <span class="lk">by</span></span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>      linear_combination a1</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">rw</span> [hY]</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    generalize besselLaplace (ν - 1 / 2) (ν - 1 / 2) w = Z</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    generalize (Real.Gamma (ν + 1 / 2) : ℂ) = G at hG0' ⊢</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">obtain</span> ⟨m, hm⟩ : ∃ m : ℂ, m = ν + 1 / 2 := ⟨_, rfl⟩</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    <span class="lk">rw</span> [← hm] at hν2</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">have</span> hν4 : (ν : ℂ) = m - 1 / 2 := <span class="lk">by</span> <span class="lk">rw</span> [hm]; ring</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>    <span class="lk">rw</span> [hν4, <span class="lk">show</span> m - 1 / 2 + 1 / 2 = m <span class="lk">by</span> ring, <span class="lk">show</span> m - 1 / 2 - 1 / 2 + 1 = m <span class="lk">by</span> ring]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    field_simp</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>    ring</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  · <span class="lk">have</span> h := (((hasDerivAt_K_prefactor (ν + 1) hw).const_mul</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      ((Real.sqrt π / Real.Gamma (ν + 1 + 1 / 2) : ℝ) : ℂ)).mul d2).neg</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>    <span class="lk">rw</span> [eK, eK1]</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>    <span class="lk">refine</span> h.congr_deriv ?_</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>    <span class="lk">simp</span> only [p1, hG]</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    generalize (2 * w) ^ (-ν : ℂ) = T</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    push_cast at a1 a2 a3 a4 ⊢</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    generalize besselLaplace (ν - 1 / 2) (ν - 1 / 2 + 1) w = Y at *</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    <span class="lk">rw</span> [a4] at a3 ⊢</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    <span class="lk">rw</span> [a3]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    <span class="lk">have</span> hG0' : (Real.Gamma (ν + 1 / 2) : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast hG0</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    generalize besselLaplace (ν - 1 / 2) (ν - 1 / 2) w = Z</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    generalize (Real.Gamma (ν + 1 / 2) : ℂ) = G at hG0' ⊢</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>    <span class="lk">obtain</span> ⟨m, hm⟩ : ∃ m : ℂ, m = ν + 1 / 2 := ⟨_, rfl⟩</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    <span class="lk">rw</span> [← hm] at hν2</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    <span class="lk">have</span> hν4 : (ν : ℂ) = m - 1 / 2 := <span class="lk">by</span> <span class="lk">rw</span> [hm]; ring</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    <span class="lk">rw</span> [hν4, <span class="lk">show</span> m - 1 / 2 + 1 / 2 = m <span class="lk">by</span> ring, <span class="lk">show</span> m - 1 / 2 - 1 / 2 + 1 = m <span class="lk">by</span> ring]</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    field_simp</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    ring</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a><span class="lk">end</span> Complex</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

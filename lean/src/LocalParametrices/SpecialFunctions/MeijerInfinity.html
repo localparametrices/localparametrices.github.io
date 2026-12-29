@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/SpecialFunctions/MeijerInfinity.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/SpecialFunctions/MeijerInfinity.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/SpecialFunctions/MeijerInfinity.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.CyclicInfinity</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.SpecialFunctions.MeijerLaplace</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a><span class="lk">public</span> <span class="lk">import</span> Mathlib.Algebra.Polynomial.BigOperators</span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc">/-!</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a><span class="lc"># The Meijer function `G^{q,0}_{0,q}` at infinity</span></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">* `eulerProd_eq_sum`: the operator `∏ (ϑ - b)` in terms of iterated derivatives.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `exists_norm_meijerMode_sub_le`: the full asymptotic expansion of `G^{q,0}_{0,q}` and of its</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  derivatives, in the variable `t = z ^ (1 / q)`, uniformly for `|arg t| &lt; π`. This is the largest</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">  sector: it covers `q` sheets of the logarithm.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">-/</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lk">open</span> Complex Filter Topology Polynomial</span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lk">open</span> <span class="lk">scoped</span> Real</span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lc">/-! ### The operator in terms of iterated derivatives -/</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lc">/-- The polynomial `∏ (X - b)`. -/</span></span>
+<span class="ln" id="L26"><a id="eulerPoly"></a><a class="no" href="#L26">26</a><span class="lk">noncomputable</span> <span class="lk">def</span> eulerPoly (L : List ℝ) : ℂ[X] := (L.map <span class="lk">fun</span> b : ℝ ↦ X - C (b : ℂ)).prod</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a id="natDegree_eulerPoly_le"></a><a class="no" href="#L28">28</a><span class="lk">theorem</span> natDegree_eulerPoly_le (L : List ℝ) : (eulerPoly L).natDegree ≤ L.length := <span class="lk">by</span></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a>  induction L <span class="lk">with</span></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a>  | nil =&gt; <span class="lk">simp</span> [eulerPoly]</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a>  | cons b L ih =&gt;</span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a>    <span class="lk">have</span> h1 : eulerPoly (b :: L) = (X - C (b : ℂ)) * eulerPoly L := <span class="lk">by</span> <span class="lk">simp</span> [eulerPoly]</span>
+<span class="ln" id="L33"><a class="no" href="#L33">33</a>    <span class="lk">rw</span> [h1, List.length_cons, add_comm]</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>    <span class="lk">exact</span> (natDegree_mul_le).trans (add_le_add (natDegree_X_sub_C_le _) ih)</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a id="eulerProd_eq_sum"></a><a class="no" href="#L36">36</a><span class="lk">theorem</span> eulerProd_eq_sum (L : List ℝ) {f : ℂ → ℂ} (hf : Differentiable ℂ f) (ℓ : ℂ) :</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a>    eulerProd L f ℓ =</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>      ∑ m ∈ Finset.range (L.length + 1), (eulerPoly L).coeff m * iteratedDeriv m f ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a>  induction L generalizing f <span class="lk">with</span></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>  | nil =&gt; <span class="lk">simp</span> [eulerPoly]</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  | cons b L ih =&gt;</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    <span class="lk">have</span> h1 : eulerPoly (b :: L) = X * eulerPoly L - C (b : ℂ) * eulerPoly L := <span class="lk">by</span></span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>      <span class="lk">simp</span> [eulerPoly, sub_mul]</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    <span class="lk">have</span> h2 : ∀ m, iteratedDeriv m (eulerOp b f) ℓ =</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>        iteratedDeriv (m + 1) f ℓ - b * iteratedDeriv m f ℓ := <span class="lk">fun</span> m ↦ <span class="lk">by</span></span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>      <span class="lk">have</span> h3 : ContDiff ℂ m (deriv f) := hf.deriv.contDiff</span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>      <span class="lk">have</span> h4 : ContDiff ℂ m f := hf.contDiff</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>      <span class="lk">have</span> h5 : eulerOp b f = <span class="lk">fun</span> ℓ ↦ deriv f ℓ - (b : ℂ) * f ℓ := rfl</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>      <span class="lk">rw</span> [h5, iteratedDeriv_succ', iteratedDeriv_fun_sub h3.contDiffAt</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>        (contDiff_const.mul h4).contDiffAt, iteratedDeriv_const_mul_field]</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>    <span class="lk">have</span> h3 : (eulerPoly L).coeff (L.length + 1) = 0 :=</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>      coeff_eq_zero_of_natDegree_lt (Nat.lt_succ_of_le (natDegree_eulerPoly_le L))</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    <span class="lk">rw</span> [eulerProd_cons, ih (differentiable_eulerOp b hf), h1, List.length_cons]</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    <span class="lk">simp</span> only [coeff_sub, coeff_C_mul, sub_mul, Finset.sum_sub_distrib]</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>    <span class="lk">rw</span> [Finset.sum_range_succ' (<span class="lk">fun</span> m ↦ (X * eulerPoly L : ℂ[X]).coeff m * iteratedDeriv m f ℓ)</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>        (L.length + 1),</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>      Finset.sum_range_succ (<span class="lk">fun</span> m ↦ (b : ℂ) * (eulerPoly L).coeff m * iteratedDeriv m f ℓ)</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>        (L.length + 1), h3]</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>    <span class="lk">simp</span> only [coeff_X_mul, coeff_X_mul_zero, h2, mul_sub, Finset.sum_sub_distrib, zero_mul,</span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>      add_zero, mul_zero]</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    congr 1</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">exact</span> Finset.sum_congr rfl <span class="lk">fun</span> m _ ↦ <span class="lk">by</span> ring</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a><span class="lk">variable</span> {ι : Type*} [Fintype ι] [DecidableEq ι]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-- The coefficients of the polynomial `∏ j, (X - b j)`. -/</span></span>
+<span class="ln" id="L67"><a id="meijerCoeff"></a><a class="no" href="#L67">67</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerCoeff (b : ι → ℝ) (m : ℕ) : ℂ :=</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  (∏ j, (X - C (b j : ℂ)) : ℂ[X]).coeff m</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L71"><a id="eulerPoly_paramList"></a><a class="no" href="#L71">71</a><span class="lk">theorem</span> eulerPoly_paramList (b : ι → ℝ) :</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>    eulerPoly (paramList b Finset.univ) = ∏ j, (X - C (b j : ℂ)) := <span class="lk">by</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>  <span class="lk">rw</span> [eulerPoly, paramList, List.map_map, Finset.prod_map_toList]</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a>  rfl</span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a></span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L77"><a id="meijerCoeff_card"></a><a class="no" href="#L77">77</a><span class="lk">theorem</span> meijerCoeff_card (b : ι → ℝ) : meijerCoeff b (Fintype.card ι) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>  <span class="lk">have</span> h1 := monic_prod_X_sub_C (<span class="lk">fun</span> j ↦ (b j : ℂ)) (Finset.univ : Finset ι)</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">have</span> h2 := natDegree_finsetProd_X_sub_C_eq_card (Finset.univ : Finset ι) (<span class="lk">fun</span> j ↦ (b j : ℂ))</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  <span class="lk">rw</span> [Monic, leadingCoeff, h2] at h1</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L84"><a id="meijerCoeff_pred"></a><a class="no" href="#L84">84</a><span class="lk">theorem</span> meijerCoeff_pred {r : ℕ} (hr : Fintype.card ι = r + 1) (b : ι → ℝ) :</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    meijerCoeff b r = -∑ j, (b j : ℂ) := <span class="lk">by</span></span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> h1 := prod_X_sub_C_coeff_card_pred (Finset.univ : Finset ι) (<span class="lk">fun</span> j ↦ (b j : ℂ))</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    (<span class="lk">by</span> <span class="lk">rw</span> [Finset.card_univ, hr]; <span class="lk">exact</span> r.succ_pos)</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [Finset.card_univ, hr, Nat.add_sub_cancel] at h1</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lk">omit</span> [DecidableEq ι] <span class="lk">in</span></span>
+<span class="ln" id="L92"><a id="meijerGamma_eq"></a><a class="no" href="#L92">92</a><span class="lk">theorem</span> meijerGamma_eq {r : ℕ} (hr : Fintype.card ι = r + 1) (b : ι → ℝ) :</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    (meijerGamma b : ℂ) = -meijerCoeff b r - r / 2 := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">rw</span> [meijerCoeff_pred hr, meijerGamma, hr]; push_cast; ring</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a></span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a><span class="lc">/-- The equation, solved for the highest derivative. -/</span></span>
+<span class="ln" id="L97"><a id="iteratedDeriv_meijerG_card"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> iteratedDeriv_meijerG_card [Nonempty ι] {r : ℕ} (hr : Fintype.card ι = r + 1)</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    (b : ι → ℝ) (J : Finset ι) (ℓ : ℂ) :</span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>    iteratedDeriv (r + 1) (meijerG b J) ℓ = (-1) ^ J.card * exp ℓ * meijerG b J ℓ -</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>      ∑ m ∈ Finset.range (r + 1), meijerCoeff b m * iteratedDeriv m (meijerG b J) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  <span class="lk">have</span> h1 := eulerProd_meijerG b J ℓ</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  <span class="lk">have</span> h2 : (paramList b Finset.univ).length = r + 1 := <span class="lk">by</span> <span class="lk">simp</span> [paramList, hr]</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">have</span> h3 := meijerCoeff_card b</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">rw</span> [hr] at h3</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  <span class="lk">rw</span> [eulerProd_eq_sum _ (differentiable_meijerG b J), h2, eulerPoly_paramList,</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    Finset.sum_range_succ] at h1</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  <span class="lk">rw</span> [← h1]</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  change _ = _ + meijerCoeff b (r + 1) * _ - ∑ m ∈ Finset.range (r + 1), meijerCoeff b m * _</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  <span class="lk">rw</span> [h3]; <span class="lk">simp</span> only [meijerCoeff]; ring</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a></span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a><span class="lc">/-! ### The cyclic system -/</span></span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lc">/-- The normalized derivatives of `G^{q,0}_{0,q}`, as functions of `t = z ^ (1 / q)`. -/</span></span>
+<span class="ln" id="L114"><a id="meijerMode"></a><a class="no" href="#L114">114</a><span class="lk">noncomputable</span> <span class="lk">def</span> meijerMode (b : ι → ℝ) (j : ℕ) (t : ℂ) : ℂ :=</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  exp (Fintype.card ι * t - meijerGamma b * log t) *</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    iteratedDeriv j (meijerG b Finset.univ) (Fintype.card ι * log t) * (-t)⁻¹ ^ j</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a id="hasDerivAt_iteratedDeriv"></a><a class="no" href="#L118">118</a><span class="lk">theorem</span> hasDerivAt_iteratedDeriv {f : ℂ → ℂ} (hf : Differentiable ℂ f) (m : ℕ) (ℓ : ℂ) :</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>    HasDerivAt (iteratedDeriv m f) (iteratedDeriv (m + 1) f ℓ) ℓ := <span class="lk">by</span></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  <span class="lk">rw</span> [iteratedDeriv_succ]</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a>  <span class="lk">have</span> h1 : ContDiff ℂ (m + 1) f := hf.contDiff</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a>  <span class="lk">exact</span> ((h1.differentiable_iteratedDeriv m (<span class="lk">by</span> exact_mod_cast m.lt_succ_self)) ℓ).hasDerivAt</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a id="isCyclicSolution_meijerMode"></a><a class="no" href="#L124">124</a><span class="lk">theorem</span> isCyclicSolution_meijerMode [Nonempty ι] {r : ℕ} (hr : Fintype.card ι = r + 1)</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a>    (b : ι → ℝ) :</span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a>    IsCyclicSolution r (meijerGamma b) (meijerCoeff b) slitPlane (meijerMode b) <span class="lk">where</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a>  hasDerivAt t ht j _ := <span class="lk">by</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    <span class="lk">have</span> ht0 : t ≠ 0 := slitPlane_ne_zero ht</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    <span class="lk">have</span> hq : ((Fintype.card ι : ℕ) : ℂ) = r + 1 := <span class="lk">by</span> <span class="lk">rw</span> [hr]; push_cast; rfl</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    <span class="lk">have</span> hlog := hasDerivAt_log ht</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>    <span class="lk">have</span> h1 := (((hasDerivAt_id t).const_mul ((Fintype.card ι : ℕ) : ℂ)).sub</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>      (hlog.const_mul (meijerGamma b : ℂ))).cexp</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>    <span class="lk">have</span> h2 := (hasDerivAt_iteratedDeriv (differentiable_meijerG b Finset.univ) j</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>      (Fintype.card ι * log t)).comp t (hlog.const_mul ((Fintype.card ι : ℕ) : ℂ))</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">have</span> h3 : HasDerivAt (<span class="lk">fun</span> t : ℂ ↦ (-t)⁻¹ ^ j) (-(j / t) * (-t)⁻¹ ^ j) t := <span class="lk">by</span></span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>      <span class="lk">have</span> h4 : HasDerivAt (<span class="lk">fun</span> t : ℂ ↦ (-t)⁻¹ ^ j) _ t :=</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>        (((hasDerivAt_id' t).fun_neg).fun_inv (neg_ne_zero.2 ht0)).fun_pow j</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>      <span class="lk">refine</span> h4.congr_deriv ?_</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      cases j <span class="lk">with</span></span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>      | zero =&gt; <span class="lk">simp</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      | succ j =&gt; <span class="lk">simp</span> only [Nat.add_sub_cancel, pow_succ]; field_simp</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">refine</span> ((h1.mul h2).mul h3).congr_deriv ?_</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">simp</span> only [meijerMode, Function.comp_apply, id, hq, pow_succ, Pi.sub_apply, Pi.mul_apply]</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    field_simp</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>    ring</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>  closing t ht := <span class="lk">by</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    <span class="lk">have</span> ht0 : t ≠ 0 := slitPlane_ne_zero ht</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    <span class="lk">have</span> hq : exp (Fintype.card ι * log t) = t ^ (r + 1) := <span class="lk">by</span></span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      <span class="lk">rw</span> [exp_natCast_mul, exp_log ht0, hr]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">simp</span> only [meijerMode]</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    <span class="lk">rw</span> [iteratedDeriv_meijerG_card hr, Finset.card_univ, hr]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>    <span class="lk">rw</span> [hr] at hq</span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>    <span class="lk">rw</span> [hq, iteratedDeriv_zero]</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    <span class="lk">have</span> h1 : (-1 : ℂ) ^ (r + 1) * t ^ (r + 1) * (-t)⁻¹ ^ (r + 1) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>      <span class="lk">rw</span> [← mul_pow, ← mul_pow]</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      <span class="lk">have</span> : (-1 : ℂ) * t * (-t)⁻¹ = 1 := <span class="lk">by</span> field_simp</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>      <span class="lk">rw</span> [this, one_pow]</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>    <span class="lk">rw</span> [mul_sub, sub_mul, Finset.mul_sum, Finset.sum_mul]</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    <span class="lk">refine</span> congrArg₂ (· - ·) ?_ (Finset.sum_congr rfl <span class="lk">fun</span> m hm ↦ ?_)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    · linear_combination (exp (((r + 1 : ℕ) : ℂ) * t - meijerGamma b * log t) *</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>        meijerG b Finset.univ (((r + 1 : ℕ) : ℂ) * log t)) * h1</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    · <span class="lk">have</span> h2 : (-t)⁻¹ ^ (r + 1) = (-t)⁻¹ ^ (r + 1 - m) * (-t)⁻¹ ^ m := <span class="lk">by</span></span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>        <span class="lk">rw</span> [← pow_add, Nat.sub_add_cancel (Finset.mem_range.1 hm).le]</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>      <span class="lk">rw</span> [h2]; ring</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a id="tendsto_meijerMode"></a><a class="no" href="#L166">166</a><span class="lk">theorem</span> tendsto_meijerMode [Nonempty ι] (b : ι → ℝ) (j : ℕ) :</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    Tendsto (<span class="lk">fun</span> x : ℝ ↦ meijerMode b j x) atTop (𝓝 (meijerConst (Fintype.card ι))) := <span class="lk">by</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">refine</span> (tendsto_meijerG_univ b j).congr' ?_</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  filter_upwards [eventually_gt_atTop 0] <span class="lk">with</span> x hx</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">rw</span> [meijerMode, ofReal_mul, ofReal_log hx.le, inv_pow, div_eq_mul_inv]</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>  <span class="lk">simp</span></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a></span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a><span class="lc">/-- **The asymptotic expansion of `G^{q,0}_{0,q}`** and of its derivatives, uniformly for</span></span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a><span class="lc">`|arg t| &lt; π`, where `t = z ^ (1 / q)`. -/</span></span>
+<span class="ln" id="L175"><a id="exists_norm_meijerMode_sub_le"></a><a class="no" href="#L175">175</a><span class="lk">theorem</span> exists_norm_meijerMode_sub_le {r : ℕ} (hr : Fintype.card ι = r + 1) (hr0 : 0 &lt; r)</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>    (b : ι → ℝ) {N : ℕ} (hN : 0 &lt; N) : ∃ C R : ℝ, 0 ≤ C ∧ ∀ t ∈ slitPlane, R ≤ ‖t‖ → ∀ j ≤ r,</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>      ‖meijerMode b j t - meijerConst (r + 1) *</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>        cyclicSum r (meijerGamma b) (meijerCoeff b) N j t‖ ≤ C / ‖t‖ ^ N := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>  <span class="lk">have</span> : Nonempty ι := Fintype.card_pos_iff.1 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">have</span> h1 := tendsto_meijerMode b</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">rw</span> [hr] at h1</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>  <span class="lk">exact</span> (isCyclicSolution_meijerMode hr b).exists_norm_sub_le_slitPlane hr0</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    (meijerGamma_eq hr b) (<span class="lk">fun</span> j _ ↦ h1 j) hN</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a></span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

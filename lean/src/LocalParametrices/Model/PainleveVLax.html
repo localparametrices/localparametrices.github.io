@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveVLax.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveVLax.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveVLax.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveV</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIISymmetry</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The Lax pair of the Painlevé V model problem</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">For a family of solutions of the model problem which is holomorphic in `s`, with an expansion</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">`Ψ R⁻¹ = 1 + Ψ₁ / ζ + Ψ₂ / ζ² + O(ζ⁻³)` which is locally uniform in `s`, this file proves</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `IsPVFamily.lax_zeta`: `∂_ζ Ψ = A Ψ` with `A = (i s / 2) σ₃ + A₋₁ / (ζ + 1) + A₁ / (ζ - 1)`;</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `IsPVFamily.lax_s`: `∂_s Ψ = B Ψ` with `B = (i ζ / 2) σ₃ + B₀`;</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsPVFamily.det_ALeft`, `IsPVFamily.det_ARight`: `det A₋₁ = -α₁²` and `det A₁ = -α₂²`;</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `pvA_sum`, `pvB₀_eq`: `A₋₁ + A₁ = β σ₃ - (i s / 2) [σ₃, Ψ₁]` and `B₀ = -(i / 2) [σ₃, Ψ₁]`;</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsPVFamily.hasDerivAt_ALeft`, `IsPVFamily.hasDerivAt_ARight`: the equations in `s`,</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  `A₋₁' = [B₀ - (i / 2) σ₃, A₋₁]` and `A₁' = [B₀ + (i / 2) σ₃, A₁]`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">-/</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">variable</span> {q : PVParam} {s : ℂ} {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a>  {C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ}</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### The functions of `s` -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- The matrix `(i / 2) σ₃`. -/</span></span>
+<span class="ln" id="L33"><a id="pvLead"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvLead : Matrix (Fin 2) (Fin 2) ℂ := !![I / 2, 0; 0, -(I / 2)]</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a><span class="lc">/-- The matrix `β σ₃`. -/</span></span>
+<span class="ln" id="L36"><a id="pvExp"></a><a class="no" href="#L36">36</a><span class="lk">def</span> pvExp (β : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![β, 0; 0, -β]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a><span class="lc">/-- The coefficient of `1 / ζ` in `A`, which is `A₋₁ + A₁`. -/</span></span>
+<span class="ln" id="L39"><a id="pvSum"></a><a class="no" href="#L39">39</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvSum (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a>    Matrix (Fin 2) (Fin 2) ℂ := pvExp β + s • (C 1 s * pvLead - pvLead * C 1 s)</span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a></span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a><span class="lc">/-- The coefficient of `1 / ζ²` in `A`, which is `A₁ - A₋₁`. -/</span></span>
+<span class="ln" id="L43"><a id="pvDiff"></a><a class="no" href="#L43">43</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvDiff (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  -C 1 s + C 1 s * pvExp β + s • (C 2 s * pvLead - pvLead * C 2 s) - pvSum β C s * C 1 s</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a><span class="lc">/-- The residue `A₋₁` of `A` at `-1`. -/</span></span>
+<span class="ln" id="L48"><a id="pvALeft"></a><a class="no" href="#L48">48</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvALeft (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    Matrix (Fin 2) (Fin 2) ℂ := (1 / 2 : ℂ) • (pvSum β C s - pvDiff β C s)</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a></span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a><span class="lc">/-- The residue `A₁` of `A` at `1`. -/</span></span>
+<span class="ln" id="L52"><a id="pvARight"></a><a class="no" href="#L52">52</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvARight (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    Matrix (Fin 2) (Fin 2) ℂ := (1 / 2 : ℂ) • (pvSum β C s + pvDiff β C s)</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a></span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a><span class="lc">/-- The constant term of `B`. -/</span></span>
+<span class="ln" id="L56"><a id="pvB₀"></a><a class="no" href="#L56">56</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvB₀ (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    Matrix (Fin 2) (Fin 2) ℂ := C 1 s * pvLead - pvLead * C 1 s</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a></span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a><span class="lc">/-- The matrix `A` of `∂_ζ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L60"><a id="pvA"></a><a class="no" href="#L60">60</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvA (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  s • pvLead + (ζ + 1)⁻¹ • pvALeft β C s + (ζ - 1)⁻¹ • pvARight β C s</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a></span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a><span class="lc">/-- The matrix `B` of `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L65"><a id="pvB"></a><a class="no" href="#L65">65</a><span class="lk">noncomputable</span> <span class="lk">def</span> pvB (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s ζ : ℂ) :</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>    Matrix (Fin 2) (Fin 2) ℂ := ζ • pvLead + pvB₀ C s</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a id="smul_sub_mul_eq"></a><a class="no" href="#L68">68</a><span class="lk">private</span> <span class="lk">theorem</span> smul_sub_mul_eq (X : Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>    s • (X * pvLead - pvLead * X) = -((I * s / 2) • (pauli₃ * X - X * pauli₃)) := <span class="lk">by</span></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  <span class="lk">rw</span> [Matrix.eta_fin_two X]</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a>  ext i j</span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pvLead, pauli₃, -mul_eq_zero, -zero_eq_mul,</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a>    mul_comm I] &lt;;&gt; ring</span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a><span class="lc">/-- `A₋₁ + A₁ = β σ₃ - (i s / 2) [σ₃, Ψ₁]`. -/</span></span>
+<span class="ln" id="L76"><a id="pvA_sum"></a><a class="no" href="#L76">76</a><span class="lk">theorem</span> pvA_sum (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a>    pvALeft β C s + pvARight β C s =</span>
+<span class="ln" id="L78"><a class="no" href="#L78">78</a>      β • pauli₃ - (I * s / 2) • (pauli₃ * C 1 s - C 1 s * pauli₃) := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">have</span> h1 : pvALeft β C s + pvARight β C s = pvSum β C s := <span class="lk">by</span></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>    <span class="lk">rw</span> [pvALeft, pvARight, ← smul_add, sub_add_add_cancel, ← two_smul ℂ, smul_smul]; norm_num</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a>  <span class="lk">rw</span> [h1, pvSum, smul_sub_mul_eq]</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a>  ext i j</span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pvExp, pauli₃, sub_eq_add_neg]</span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a></span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a><span class="lc">/-- `B₀ = -(i / 2) [σ₃, Ψ₁]`. -/</span></span>
+<span class="ln" id="L86"><a id="pvB₀_eq"></a><a class="no" href="#L86">86</a><span class="lk">theorem</span> pvB₀_eq (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    pvB₀ C s = -(I / 2) • (pauli₃ * C 1 s - C 1 s * pauli₃) := <span class="lk">by</span></span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>  <span class="lk">rw</span> [pvB₀, Matrix.eta_fin_two (C 1 s)]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>  ext i j</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pvLead, pauli₃] &lt;;&gt; ring</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a></span>
+<span class="ln" id="L92"><a id="pvSum_eq"></a><a class="no" href="#L92">92</a><span class="lk">theorem</span> pvSum_eq (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a>    pvALeft β C s + pvARight β C s = pvExp β + s • pvB₀ C s := <span class="lk">by</span></span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>  <span class="lk">rw</span> [pvALeft, pvARight, ← smul_add, sub_add_add_cancel, ← two_smul ℂ, smul_smul, pvSum, pvB₀]</span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  norm_num</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a></span>
+<span class="ln" id="L97"><a id="pvDiff_eq"></a><a class="no" href="#L97">97</a><span class="lk">theorem</span> pvDiff_eq (β : ℂ) (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) :</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    pvARight β C s - pvALeft β C s = pvDiff β C s := <span class="lk">by</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">rw</span> [pvALeft, pvARight, ← smul_sub, add_sub_sub_cancel, ← two_smul ℂ, smul_smul]; norm_num</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a></span>
+<span class="ln" id="L101"><a id="half_add_sub_sub"></a><a class="no" href="#L101">101</a><span class="lk">private</span> <span class="lk">theorem</span> half_add_sub_sub (X Y : Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    (1 / 2 : ℂ) • (X + Y - (Y - X)) = X := <span class="lk">by</span></span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  ext i j</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  <span class="lk">simp</span> only [Matrix.smul_apply, Matrix.sub_apply, Matrix.add_apply, smul_eq_mul]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>  ring</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a></span>
+<span class="ln" id="L107"><a id="half_add_add_sub"></a><a class="no" href="#L107">107</a><span class="lk">private</span> <span class="lk">theorem</span> half_add_add_sub (X Y : Matrix (Fin 2) (Fin 2) ℂ) :</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>    (1 / 2 : ℂ) • (X + Y + (Y - X)) = Y := <span class="lk">by</span></span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  ext i j</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">simp</span> only [Matrix.smul_apply, Matrix.sub_apply, Matrix.add_apply, smul_eq_mul]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  ring</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a><span class="lc">/-- A family of solutions, with an expansion with `N + 3` terms. The chapter has `N = 0`. -/</span></span>
+<span class="ln" id="L114"><a id="IsPVFamily"></a><a class="no" href="#L114">114</a><span class="lk">structure</span> IsPVFamily (q : PVParam) (U : Set ℂ) (N : ℕ) (Ψ : ℂ → ℂ → Matrix (Fin 2) (Fin 2) ℂ)</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>    (C : ℕ → ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>  isOpen : IsOpen U</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>  subset : U ⊆ pvSector</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>  re_α₁ : -(1 / 2) &lt; q.α₁.re</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  re_α₂ : -(1 / 2) &lt; q.α₂.re</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a>  family : IsSolutionFamily (pvRHP q) (pvJumpData q) U (N + 3) Ψ C</span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a id="ne_zero_of_mem_pvSector"></a><a class="no" href="#L122">122</a><span class="lk">theorem</span> ne_zero_of_mem_pvSector (h : s ∈ pvSector) : s ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a>  rintro rfl</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  <span class="lk">simp</span> [pvSector] at h</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a><span class="lc">/-! ### Expansions -/</span></span>
+<span class="ln" id="L127"><a class="no" href="#L127">127</a></span>
+<span class="ln" id="L128"><a id="HasExpansion.const"></a><a class="no" href="#L128">128</a><span class="lk">theorem</span> HasExpansion.const {E : Type*} [NormedAddCommGroup E] [NormedSpace ℂ E] {l : Filter ℂ}</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>    (hl : l ≤ cobounded ℂ) (N : ℕ) (x : E) :</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>    HasExpansion l N (<span class="lk">fun</span> k ↦ <span class="lk">if</span> k = 0 <span class="lk">then</span> x <span class="lk">else</span> 0) <span class="lk">fun</span> _ ↦ x :=</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  .of_sum hl N 1 (<span class="lk">fun</span> k hk ↦ ite_eq_right (<span class="lk">by</span> omega)) (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a></span>
+<span class="ln" id="L133"><a id="pvQ_expansion"></a><a class="no" href="#L133">133</a><span class="lk">theorem</span> pvQ_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) (β s : ℂ) :</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>    HasExpansion l N (coeffs [s • pvLead, pvExp β]) <span class="lk">fun</span> z ↦ (z ^ 0)⁻¹ • pvQ β s z := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>  <span class="lk">refine</span> .of_list hl N 0 _ (.of_forall <span class="lk">fun</span> z _ ↦ ?_)</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  ext i j</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">simp</span> [pvQ, pvLead, pvExp, coeffs, Finset.sum_range_succ] &lt;;&gt; ring</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a></span>
+<span class="ln" id="L140"><a id="pvQs_expansion"></a><a class="no" href="#L140">140</a><span class="lk">theorem</span> pvQs_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ) :</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>    HasExpansion l N (coeff₃ pvLead 0 0) <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • pvQs z := <span class="lk">by</span></span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  <span class="lk">refine</span> .of_laurent hl N (.of_forall <span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>  ext i j</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [pvQs, pvLead] &lt;;&gt; ring</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a></span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a><span class="lc">/-- The coefficients of `K + X / (ζ + 1) + Y / (ζ - 1)`. -/</span></span>
+<span class="ln" id="L147"><a id="pvPole"></a><a class="no" href="#L147">147</a><span class="lk">def</span> pvPole (K X Y : Matrix (Fin 2) (Fin 2) ℂ) (k : ℕ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  (<span class="lk">if</span> k = 0 <span class="lk">then</span> K <span class="lk">else</span> 0) + poleCoeff (-1) k • X + poleCoeff 1 k • Y</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a></span>
+<span class="ln" id="L150"><a id="pvPole_expansion"></a><a class="no" href="#L150">150</a><span class="lk">theorem</span> pvPole_expansion {l : Filter ℂ} (hl : l ≤ cobounded ℂ) (N : ℕ)</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    (K X Y : Matrix (Fin 2) (Fin 2) ℂ) : HasExpansion l N (pvPole K X Y)</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a>      <span class="lk">fun</span> z ↦ (z ^ 0)⁻¹ • (K + (z + 1)⁻¹ • X + (z - 1)⁻¹ • Y) := <span class="lk">by</span></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a>  <span class="lk">have</span> h1 := ((HasExpansion.const hl N K).add ((hasExpansion_inv_sub hl (-1) N).smul_const X)).add</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    ((hasExpansion_inv_sub hl 1 N).smul_const Y)</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">simp</span> only [sub_neg_eq_add] at h1</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>  <span class="lk">simp</span> only [pow_zero, inv_one, one_smul]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">exact</span> h1</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a></span>
+<span class="ln" id="L159"><a id="defectCoeff_zero_eq"></a><a class="no" href="#L159">159</a><span class="lk">theorem</span> defectCoeff_zero_eq {n : Type*} [Fintype n] (p q c c' : ℕ → Matrix n n ℂ)</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>    (k : ℕ) : defectCoeff 0 p q c c' k = c' k + mulCoeff c q k - mulCoeff p c k := rfl</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a></span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a><span class="lk">namespace</span> IsPVFamily</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a></span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a><span class="lk">variable</span> (h : IsPVFamily q U N Ψ C)</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>include h</span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a></span>
+<span class="ln" id="L167"><a id="isLaxProblem"></a><a class="no" href="#L167">167</a><span class="lk">theorem</span> isLaxProblem : IsLaxProblem (pvRHP q) (pvJumpData q) (pvJumpInf q) U (pvQ q.β)</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>    <span class="lk">fun</span> _ ↦ pvQs := pv_isLaxProblem h.isOpen h.subset</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a></span>
+<span class="ln" id="L170"><a id="ne_zero"></a><a class="no" href="#L170">170</a><span class="lk">theorem</span> ne_zero (hs : s ∈ U) : s ≠ 0 := ne_zero_of_mem_pvSector (h.subset hs)</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a></span>
+<span class="ln" id="L172"><a id="coeff_zero"></a><a class="no" href="#L172">172</a><span class="lk">theorem</span> coeff_zero (hs : s ∈ U) : C 0 s = 1 := h.family.coeff_zero h.isLaxProblem hs</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a></span>
+<span class="ln" id="L174"><a id="coeff_trace"></a><a class="no" href="#L174">174</a><span class="lk">theorem</span> coeff_trace (hs : s ∈ U) : C 1 s 1 1 = -C 1 s 0 0 :=</span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  h.family.coeff_trace (N := N + 1) h.isLaxProblem hs</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a></span>
+<span class="ln" id="L177"><a id="det_eq_one"></a><a class="no" href="#L177">177</a><span class="lk">theorem</span> det_eq_one (hs : s ∈ U) : ∀ ζ ∈ (pvJumpData q).contourᶜ, (Ψ s ζ).det = 1 :=</span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  h.family.det_eq_one h.isLaxProblem hs</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a></span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a><span class="lk">omit</span> h <span class="lk">in</span></span>
+<span class="ln" id="L181"><a id="pv_pole"></a><a class="no" href="#L181">181</a><span class="lk">private</span> <span class="lk">theorem</span> pv_pole {α c : ℂ} (hα : -(1 / 2) &lt; α.re) :</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    -pvMu α c = 0 ∨ α = 0 ∨ 1 ≤ 2 * α.re := <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>  by_cases h1 : ∃ k : ℤ, 2 * α = k</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  · <span class="lk">obtain</span> ⟨k, hk⟩ := h1</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">have</span> h2 : 2 * α.re = k := <span class="lk">by</span> <span class="lk">simpa</span> using congrArg re hk</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">have</span> h3 : (-1 : ℝ) &lt; k := <span class="lk">by</span> linarith</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>    <span class="lk">have</span> h4 : 0 ≤ k := <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>      <span class="lk">have</span> : -1 &lt; k := <span class="lk">by</span> exact_mod_cast h3</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>      omega</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>    rcases h4.eq_or_lt <span class="lk">with</span> h5 | h5</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    · <span class="lk">rw</span> [← h5] at hk</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>      <span class="lk">exact</span> Or.inr (Or.inl (<span class="lk">by</span> <span class="lk">simpa</span> using hk))</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    · <span class="lk">refine</span> Or.inr (Or.inr ?_)</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>      <span class="lk">rw</span> [h2]; exact_mod_cast h5</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>  · left; <span class="lk">rw</span> [pvMu, ite_eq_right h1, neg_zero]</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a><span class="lc">/-- The residues at `±1` have trace zero and the prescribed determinants. -/</span></span>
+<span class="ln" id="L198"><a id="exists_residues"></a><a class="no" href="#L198">198</a><span class="lk">private</span> <span class="lk">theorem</span> exists_residues (hs : s ∈ U) : ∃ X Y : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>    (X 1 1 = -X 0 0 ∧ X.det = -q.α₁ ^ 2 ∧ (<span class="lk">fun</span> z ↦ deriv (Ψ s) z * (Ψ s z)⁻¹ - (z + 1)⁻¹ • X)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      =O[𝓝[(pvJumpData q).contourᶜ] (-1)] <span class="lk">fun</span> _ ↦ (1 : ℝ)) ∧</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>    (Y 1 1 = -Y 0 0 ∧ Y.det = -q.α₂ ^ 2 ∧ (<span class="lk">fun</span> z ↦ deriv (Ψ s) z * (Ψ s z)⁻¹ - (z - 1)⁻¹ • Y)</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>      =O[𝓝[(pvJumpData q).contourᶜ] 1] <span class="lk">fun</span> _ ↦ (1 : ℝ)) := <span class="lk">by</span></span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  <span class="lk">have</span> hpl := pv_isPiecewiseLinear (q := q)</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  <span class="lk">obtain</span> ⟨hl, hr⟩ := (h.family.isSolution s hs).localBehavior</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">obtain</span> ⟨X, hX⟩ := exists_logResidue_at pvAngleLeft_sector</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>    (D := rayJumpData pvAngleLeft q.jumpLeft)</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    (<span class="lk">fun</span> _ ↦ rfl) det_pvConnLeft (pv_pole h.re_α₁) hpl.isClosed.isOpen_compl hpl.dense_compl</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>    (hpl.subset (<span class="lk">by</span> <span class="lk">rw</span> [pv_basePoints]; <span class="lk">simp</span>)) (<span class="lk">fun</span> _ ↦ pv_mem_left) hl (h.det_eq_one hs)</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>  <span class="lk">obtain</span> ⟨Y, hY⟩ := exists_logResidue_at pvAngleRight_sector</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>    (D := rayJumpData pvAngleRight q.jumpRight)</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    (<span class="lk">fun</span> _ ↦ rfl) det_pvConnRight (pv_pole h.re_α₂) hpl.isClosed.isOpen_compl hpl.dense_compl</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    (hpl.subset (<span class="lk">by</span> <span class="lk">rw</span> [pv_basePoints]; <span class="lk">simp</span>)) (<span class="lk">fun</span> _ ↦ pv_mem_right) hr (h.det_eq_one hs)</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>  <span class="lk">simp</span> only [sub_neg_eq_add] at hX</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  <span class="lk">exact</span> ⟨X, Y, hX, hY⟩</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a></span>
+<span class="ln" id="L216"><a id="lax_aux"></a><a class="no" href="#L216">216</a><span class="lk">private</span> <span class="lk">theorem</span> lax_aux (hs : s ∈ U) :</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    (pvALeft q.β C s).det = -q.α₁ ^ 2 ∧ (pvARight q.β C s).det = -q.α₂ ^ 2 ∧</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>    pvALeft q.β C s 1 1 = -pvALeft q.β C s 0 0 ∧ pvARight q.β C s 1 1 = -pvARight q.β C s 0 0 ∧</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>    ∀ ζ ∈ (pvJumpData q).contourᶜ, HasDerivAt (Ψ s) (pvA q.β C s ζ * Ψ s ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">have</span> hpl := pv_isPiecewiseLinear (q := q)</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a>  <span class="lk">have</span> h0 := h.coeff_zero hs</span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  <span class="lk">obtain</span> ⟨X, Y, ⟨hX1, hX2, hX⟩, hY1, hY2, hY⟩ := h.exists_residues hs</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">set</span> P : ℂ → Matrix (Fin 2) (Fin 2) ℂ := <span class="lk">fun</span> ζ ↦ s • pvLead + (ζ + 1)⁻¹ • X + (ζ - 1)⁻¹ • Y <span class="lk">with</span> hP</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> hP' : ∀ N, HasExpansion (cobounded ℂ ⊓ 𝓟 (pvJumpData q).contourᶜ) N</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>      (pvPole (s • pvLead) X Y) <span class="lk">fun</span> z ↦ (z ^ 0)⁻¹ • P z := <span class="lk">fun</span> N ↦</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>    pvPole_expansion inf_le_left N _ X Y</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  <span class="lk">have</span> hbig : ∀ {b : ℂ} {F : ℂ → Matrix (Fin 2) (Fin 2) ℂ}, ContinuousAt F b →</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>      F =O[𝓝[(pvJumpData q).contourᶜ] b] <span class="lk">fun</span> _ ↦ (1 : ℝ) := <span class="lk">fun</span> hF ↦</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    (hF.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">have</span> hlax : ∀ ζ ∈ (pvJumpData q).contourᶜ, HasDerivAt (Ψ s) (P ζ * Ψ s ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    <span class="lk">refine</span> h.family.lax_z (d := 0) hR hs ?_ ?_ (hP' _) (pvQ_expansion inf_le_left _ q.β s)</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>    · <span class="lk">rw</span> [pv_basePoints]</span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>      intro ζ hζ</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>      <span class="lk">simp</span> only [mem_compl_iff, mem_insert_iff, mem_singleton_iff, not_or] at hζ</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>      <span class="lk">have</span> h1 : ζ + 1 ≠ 0 := <span class="lk">fun</span> e ↦ hζ.1 (eq_neg_of_add_eq_zero_left e)</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>      <span class="lk">have</span> h2 : ζ - 1 ≠ 0 := sub_ne_zero.2 hζ.2</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>      <span class="lk">have</span> h3 : DifferentiableAt ℂ (<span class="lk">fun</span> ζ : ℂ ↦ (ζ + 1)⁻¹) ζ := <span class="lk">by</span> fun_prop (disch := assumption)</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>      <span class="lk">have</span> h4 : DifferentiableAt ℂ (<span class="lk">fun</span> ζ : ℂ ↦ (ζ - 1)⁻¹) ζ := <span class="lk">by</span> fun_prop (disch := assumption)</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>      <span class="lk">exact</span> (((h3.smul_const X).const_add _).add (h4.smul_const Y)).differentiableWithinAt</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a>    · intro b hb</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>      <span class="lk">have</span> : (𝓝[(pvJumpData q).contourᶜ] b).NeBot :=</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>        mem_closure_iff_nhdsWithin_neBot.1 (hpl.dense_compl b)</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      <span class="lk">refine</span> .of_isBigO_one (hpl.subset hb) ?_</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>      <span class="lk">rw</span> [pv_basePoints] at hb</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>      rcases hb <span class="lk">with</span> rfl | rfl</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      · <span class="lk">have</span> h2 : ContinuousAt (<span class="lk">fun</span> ζ : ℂ ↦ s • pvLead + (ζ - 1)⁻¹ • Y) (-1) := <span class="lk">by</span></span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>          <span class="lk">have</span> : (-1 : ℂ) - 1 ≠ 0 := <span class="lk">by</span> norm_num</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>          fun_prop (disch := assumption)</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>        <span class="lk">refine</span> (hX.sub (hbig h2)).congr_left <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>        ext i j</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>        <span class="lk">simp</span> only [hP, Matrix.sub_apply, Matrix.add_apply]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>        ring</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>      · <span class="lk">have</span> h2 : ContinuousAt (<span class="lk">fun</span> ζ : ℂ ↦ s • pvLead + (ζ + 1)⁻¹ • X) 1 := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>          <span class="lk">have</span> : (1 : ℂ) + 1 ≠ 0 := <span class="lk">by</span> norm_num</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>          fun_prop (disch := assumption)</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>        <span class="lk">refine</span> (hY.sub (hbig h2)).congr_left <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>        ext i j</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>        <span class="lk">simp</span> only [hP, Matrix.sub_apply, Matrix.add_apply]</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>        ring</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    · intro k hk</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      <span class="lk">obtain</span> rfl : k = 0 := <span class="lk">by</span> omega</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>      <span class="lk">rw</span> [defectCoeff_zero_eq, mulCoeff_zero, mulCoeff_zero, h0]</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>      <span class="lk">simp</span> [pvPole, poleCoeff, coeffs, derivCoeff]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  <span class="lk">have</span> hc := h.family.coeff_z (d := 0) hR hs (hP' _) (pvQ_expansion inf_le_left _ q.β s) hlax</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>  <span class="lk">have</span> h1 : X + Y = pvSum q.β C s := <span class="lk">by</span></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    <span class="lk">have</span> := hc 1 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>    <span class="lk">rw</span> [defectCoeff_zero_eq, mulCoeff_one, mulCoeff_one, h0] at this</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    <span class="lk">simp</span> only [pvPole, poleCoeff, coeffs, derivCoeff, List.getD_cons_zero, List.getD_cons_succ,</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      Matrix.one_mul, Matrix.mul_one, one_ne_zero, ite_false, ite_true, zero_smul, add_zero,</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>      zero_add, pow_zero, one_smul, CharP.cast_eq_zero, neg_zero, Matrix.mul_smul,</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>      Matrix.smul_mul] at this</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>    <span class="lk">rw</span> [pvSum, smul_sub, ← sub_eq_zero, ← neg_eq_zero, ← this]</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>    abel</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  <span class="lk">have</span> h2 : Y - X = pvDiff q.β C s := <span class="lk">by</span></span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    <span class="lk">have</span> := hc 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">rw</span> [defectCoeff_zero_eq, mulCoeff_two, mulCoeff_two, h0] at this</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    <span class="lk">simp</span> only [pvPole, poleCoeff, coeffs, derivCoeff, List.getD_cons_zero, List.getD_cons_succ,</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      List.getD_nil, Matrix.one_mul, Matrix.mul_one, one_ne_zero, two_ne_zero, ite_false, ite_true,</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>      zero_smul, add_zero, zero_add, pow_zero, pow_one, one_smul, Nat.cast_one, neg_smul,</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>      Matrix.mul_smul, Matrix.smul_mul, h1] at this</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">rw</span> [pvDiff, smul_sub, ← sub_eq_zero, ← neg_eq_zero, ← this]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    abel</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>  <span class="lk">have</span> hXe : X = pvALeft q.β C s := <span class="lk">by</span></span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">rw</span> [pvALeft, ← h1, ← h2, half_add_sub_sub]</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>  <span class="lk">have</span> hYe : Y = pvARight q.β C s := <span class="lk">by</span></span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    <span class="lk">rw</span> [pvARight, ← h1, ← h2, half_add_add_sub]</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  <span class="lk">rw</span> [← hXe, ← hYe]</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a>  <span class="lk">refine</span> ⟨hX2, hY2, hX1, hY1, <span class="lk">fun</span> ζ hζ ↦ ?_⟩</span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a>  <span class="lk">have</span> := hlax ζ hζ</span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a>  rwa [hP, hXe, hYe] at this</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a></span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a><span class="lc">/-- **The Lax equation in `ζ`**: `∂_ζ Ψ = A Ψ`. -/</span></span>
+<span class="ln" id="L295"><a id="lax_zeta"></a><a class="no" href="#L295">295</a><span class="lk">theorem</span> lax_zeta (hs : s ∈ U) :</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    ∀ ζ ∈ (pvJumpData q).contourᶜ, HasDerivAt (Ψ s) (pvA q.β C s ζ * Ψ s ζ) ζ :=</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  (h.lax_aux hs).2.2.2.2</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a></span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a><span class="lc">/-- `det A₋₁ = -α₁²`. -/</span></span>
+<span class="ln" id="L300"><a id="det_ALeft"></a><a class="no" href="#L300">300</a><span class="lk">theorem</span> det_ALeft (hs : s ∈ U) : (pvALeft q.β C s).det = -q.α₁ ^ 2 := (h.lax_aux hs).1</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a></span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a><span class="lc">/-- `det A₁ = -α₂²`. -/</span></span>
+<span class="ln" id="L303"><a id="det_ARight"></a><a class="no" href="#L303">303</a><span class="lk">theorem</span> det_ARight (hs : s ∈ U) : (pvARight q.β C s).det = -q.α₂ ^ 2 := (h.lax_aux hs).2.1</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a></span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a><span class="lc">/-- `A₋₁` has trace zero. -/</span></span>
+<span class="ln" id="L306"><a id="trace_ALeft"></a><a class="no" href="#L306">306</a><span class="lk">theorem</span> trace_ALeft (hs : s ∈ U) : pvALeft q.β C s 1 1 = -pvALeft q.β C s 0 0 :=</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>  (h.lax_aux hs).2.2.1</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a></span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a><span class="lc">/-- `A₁` has trace zero. -/</span></span>
+<span class="ln" id="L310"><a id="trace_ARight"></a><a class="no" href="#L310">310</a><span class="lk">theorem</span> trace_ARight (hs : s ∈ U) : pvARight q.β C s 1 1 = -pvARight q.β C s 0 0 :=</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>  (h.lax_aux hs).2.2.2.1</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a></span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a><span class="lc">/-- **The Lax equation in `s`**: `∂_s Ψ = B Ψ`. -/</span></span>
+<span class="ln" id="L314"><a id="lax_s"></a><a class="no" href="#L314">314</a><span class="lk">theorem</span> lax_s (hs : s ∈ U) :</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>    ∀ ζ ∈ (pvJumpData q).contourᶜ, HasDerivAt (<span class="lk">fun</span> s ↦ Ψ s ζ) (pvB C s ζ * Ψ s ζ) s := <span class="lk">by</span></span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">have</span> h0 := h.coeff_zero hs</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">refine</span> h.family.lax_s (d := 1) (p := coeff₃ pvLead (pvB₀ C s) 0) hR (<span class="lk">fun</span> _ _ ↦ rfl) hs</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>    (P := pvB C s) ?_</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>    (.of_laurent inf_le_left _ (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [pvB, smul_zero, add_zero]))</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    (pvQs_expansion inf_le_left _) (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>  · unfold pvB; fun_prop</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>  · intro k hk</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>    | 0 =&gt; <span class="lk">rw</span> [defectCoeff_zero, h0]; <span class="lk">simp</span> [coeff₃]</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    | 1 =&gt;</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">rw</span> [defectCoeff_one, h0, h.family.deriv_coeff_zero hR hs]</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      <span class="lk">simp</span> only [coeff₃, Matrix.one_mul, Matrix.mul_one, pvB₀]</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      abel</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a></span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a><span class="lc">/-- `Ψ₁' = (i / 2) [σ₃, Ψ₂] + B₀ Ψ₁`. -/</span></span>
+<span class="ln" id="L332"><a id="hasDerivAt_coeff_one"></a><a class="no" href="#L332">332</a><span class="lk">theorem</span> hasDerivAt_coeff_one (hs : s ∈ U) :</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    HasDerivAt (C 1) (pvLead * C 2 s - C 2 s * pvLead + pvB₀ C s * C 1 s) s := <span class="lk">by</span></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>  <span class="lk">have</span> h2 := h.family.coeff_s (d := 1) (P := pvB C s) (p := coeff₃ pvLead (pvB₀ C s) 0) hR hs</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    (.of_laurent inf_le_left _ (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [pvB, smul_zero, add_zero]))</span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>    (pvQs_expansion inf_le_left _) (h.lax_s hs) 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>  <span class="lk">rw</span> [defectCoeff_two, h.coeff_zero hs] at h2</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>  <span class="lk">simp</span> only [coeff₃, Matrix.mul_zero, Matrix.zero_mul, add_zero, zero_add] at h2</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">refine</span> (h.family.differentiableAt_coeff hR hs (k := 1) (<span class="lk">by</span> omega)).hasDerivAt.congr_deriv ?_</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a>  <span class="lk">rw</span> [← sub_eq_zero, ← h2]</span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a>  abel</span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a></span>
+<span class="ln" id="L344"><a id="compatibility_aux"></a><a class="no" href="#L344">344</a><span class="lk">private</span> <span class="lk">theorem</span> compatibility_aux (hs : s ∈ U) :</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    HasDerivAt (pvALeft q.β C) ((pvB₀ C s - pvLead) * pvALeft q.β C s -</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>        pvALeft q.β C s * (pvB₀ C s - pvLead)) s ∧</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>      HasDerivAt (pvARight q.β C) ((pvB₀ C s + pvLead) * pvARight q.β C s -</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>        pvARight q.β C s * (pvB₀ C s + pvLead)) s := <span class="lk">by</span></span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">have</span> hR := h.isLaxProblem</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">have</span> := hR.neBot hs</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  <span class="lk">have</span> hBd : Differentiable ℂ (pvB C s) := <span class="lk">by</span> unfold pvB; fun_prop</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> h1 := h.family.compatibility hR hs (A := pvA q.β C) (B := pvB C s)</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    (<span class="lk">fun</span> s hs ↦ h.lax_zeta hs) (h.lax_s hs) hBd</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  <span class="lk">set</span> X := pvALeft q.β C <span class="lk">with</span> hX</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  <span class="lk">set</span> Y := pvARight q.β C <span class="lk">with</span> hY</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">set</span> L := pvLead <span class="lk">with</span> hL</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>  <span class="lk">set</span> B := pvB₀ C s <span class="lk">with</span> hB</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">set</span> X' := (B - L) * X s - X s * (B - L)</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  <span class="lk">set</span> Y' := (B + L) * Y s - Y s * (B + L)</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>  <span class="lk">have</span> hsum : L * (X s + Y s) - (X s + Y s) * L = s • (L * B - B * L) := <span class="lk">by</span></span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>    <span class="lk">rw</span> [hX, hY, pvSum_eq]</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>    <span class="lk">have</span> : L * pvExp q.β = pvExp q.β * L := <span class="lk">by</span></span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>      <span class="lk">rw</span> [hL, pvLead, pvExp, Matrix.mul_fin_two, Matrix.mul_fin_two]</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a>      ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [mul_comm]</span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a>    <span class="lk">rw</span> [Matrix.mul_add, Matrix.add_mul, this, Matrix.mul_smul, Matrix.smul_mul, smul_sub]</span>
+<span class="ln" id="L366"><a class="no" href="#L366">366</a>    abel</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>  <span class="lk">have</span> hdB : ∀ z, deriv (pvB C s) z = L := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    <span class="lk">have</span> : HasDerivAt (pvB C s) ((1 : ℂ) • L) z := ((hasDerivAt_id z).smul_const _).add_const _</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>    <span class="lk">rw</span> [this.deriv, one_smul]</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">have</span> h2 : ∀ᶠ z <span class="lk">in</span> cobounded ℂ ⊓ 𝓟 (pvJumpData q).contourᶜ,</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>      HasDerivAt (<span class="lk">fun</span> s ↦ (X s + Y s) + z⁻¹ • (Y s - X s)) ((X' + Y') + z⁻¹ • (Y' - X')) s := <span class="lk">by</span></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>    filter_upwards [h1,</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>      (tendsto_norm_cobounded_atTop.eventually_gt_atTop 1).filter_mono inf_le_left] <span class="lk">with</span> z hz hz1</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>    <span class="lk">have</span> hz0 : z ≠ 0 := <span class="lk">fun</span> e ↦ <span class="lk">by</span> <span class="lk">rw</span> [e, norm_zero] at hz1; linarith</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>    <span class="lk">have</span> hzp : z + 1 ≠ 0 := <span class="lk">fun</span> e ↦ <span class="lk">by</span></span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>      <span class="lk">rw</span> [eq_neg_of_add_eq_zero_left e, norm_neg, norm_one] at hz1; <span class="lk">exact</span> lt_irrefl _ hz1</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a>    <span class="lk">have</span> hzm : z - 1 ≠ 0 := <span class="lk">fun</span> e ↦ <span class="lk">by</span></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a>      <span class="lk">rw</span> [sub_eq_zero.1 e, norm_one] at hz1; <span class="lk">exact</span> lt_irrefl _ hz1</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a>    <span class="lk">have</span> h3 : HasDerivAt (<span class="lk">fun</span> s : ℂ ↦ s • L) L s :=</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a>      ((hasDerivAt_id' s).smul_const L).congr_deriv (one_smul _ _)</span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a>    <span class="lk">refine</span> (((hz.sub h3).const_smul (z⁻¹ * (z + 1) * (z - 1))).congr_of_eventuallyEq</span>
+<span class="ln" id="L382"><a class="no" href="#L382">382</a>      (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>    · <span class="lk">simp</span> only [Pi.smul_apply, Pi.sub_apply, pvA]</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a>      ext i j</span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a>      <span class="lk">simp</span> only [Matrix.add_apply, Matrix.smul_apply, Matrix.sub_apply, smul_eq_mul]</span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a>      field_simp</span>
+<span class="ln" id="L387"><a class="no" href="#L387">387</a>      ring</span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>    · <span class="lk">have</span> e1 : pvB C s z * pvA q.β C s z - pvA q.β C s z * pvB C s z =</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>          (z + 1)⁻¹ • X' + (z - 1)⁻¹ • Y' := <span class="lk">by</span></span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a>        <span class="lk">have</span> e2 : z • ((z + 1)⁻¹ • (L * X s - X s * L)) =</span>
+<span class="ln" id="L391"><a class="no" href="#L391">391</a>            (L * X s - X s * L) - (z + 1)⁻¹ • (L * X s - X s * L) := <span class="lk">by</span></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>          <span class="lk">rw</span> [smul_smul, eq_sub_iff_add_eq, ← add_smul]</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>          <span class="lk">rw</span> [<span class="lk">show</span> z * (z + 1)⁻¹ + (z + 1)⁻¹ = 1 <span class="lk">by</span> field_simp, one_smul]</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>        <span class="lk">have</span> e3 : z • ((z - 1)⁻¹ • (L * Y s - Y s * L)) =</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>            (L * Y s - Y s * L) + (z - 1)⁻¹ • (L * Y s - Y s * L) := <span class="lk">by</span></span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>          <span class="lk">rw</span> [smul_smul, ← sub_eq_iff_eq_add, ← sub_smul]</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a>          <span class="lk">rw</span> [<span class="lk">show</span> z * (z - 1)⁻¹ - (z - 1)⁻¹ = 1 <span class="lk">by</span> field_simp, one_smul]</span>
+<span class="ln" id="L398"><a class="no" href="#L398">398</a>        calc _ = s • (B * L - L * B) + z • ((z + 1)⁻¹ • (L * X s - X s * L)) +</span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>              z • ((z - 1)⁻¹ • (L * Y s - Y s * L)) + (z + 1)⁻¹ • (B * X s - X s * B) +</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>              (z - 1)⁻¹ • (B * Y s - Y s * B) := <span class="lk">by</span></span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>              <span class="lk">simp</span> only [pvA, pvB, Matrix.mul_add, Matrix.add_mul, Matrix.mul_smul,</span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>                Matrix.smul_mul, smul_sub, smul_add, smul_comm z]</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>              abel</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>          _ = s • (B * L - L * B) + (L * (X s + Y s) - (X s + Y s) * L) +</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>              ((z + 1)⁻¹ • X' + (z - 1)⁻¹ • Y') := <span class="lk">by</span></span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>              <span class="lk">rw</span> [e2, e3]</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>              <span class="lk">simp</span> only [X', Y', Matrix.mul_add, Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul,</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a>                smul_sub, smul_add]</span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a>              abel</span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a>          _ = _ := <span class="lk">by</span> <span class="lk">rw</span> [hsum, ← smul_add, sub_add_sub_cancel, sub_self, smul_zero, zero_add]</span>
+<span class="ln" id="L411"><a class="no" href="#L411">411</a>      <span class="lk">rw</span> [hdB, add_sub_assoc, e1, add_sub_cancel_left]</span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>      ext i j</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>      <span class="lk">simp</span> only [Matrix.add_apply, Matrix.smul_apply, Matrix.sub_apply, smul_eq_mul]</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>      field_simp</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>      ring</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">obtain</span> ⟨h3, h4⟩ := hasDerivAt_of_laurent inf_le_left h2</span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>  constructor</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>  · <span class="lk">refine</span> (((h3.sub h4).const_smul (1 / 2 : ℂ)).congr_of_eventuallyEq</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>      (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>    · <span class="lk">simp</span> only [Pi.smul_apply, Pi.sub_apply]</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>      <span class="lk">rw</span> [half_add_sub_sub]</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>    · <span class="lk">rw</span> [half_add_sub_sub]</span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>  · <span class="lk">refine</span> (((h3.add h4).const_smul (1 / 2 : ℂ)).congr_of_eventuallyEq</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>      (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    · <span class="lk">simp</span> only [Pi.smul_apply, Pi.add_apply]</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>      <span class="lk">rw</span> [half_add_add_sub]</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>    · <span class="lk">rw</span> [half_add_add_sub]</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a></span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a><span class="lc">/-- `A₋₁' = [B₀ - (i / 2) σ₃, A₋₁]`. -/</span></span>
+<span class="ln" id="L430"><a id="hasDerivAt_ALeft"></a><a class="no" href="#L430">430</a><span class="lk">theorem</span> hasDerivAt_ALeft (hs : s ∈ U) : HasDerivAt (pvALeft q.β C)</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>    ((pvB₀ C s - pvLead) * pvALeft q.β C s - pvALeft q.β C s * (pvB₀ C s - pvLead)) s :=</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>  (h.compatibility_aux hs).1</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a></span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a><span class="lc">/-- `A₁' = [B₀ + (i / 2) σ₃, A₁]`. -/</span></span>
+<span class="ln" id="L435"><a id="hasDerivAt_ARight"></a><a class="no" href="#L435">435</a><span class="lk">theorem</span> hasDerivAt_ARight (hs : s ∈ U) : HasDerivAt (pvARight q.β C)</span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>    ((pvB₀ C s + pvLead) * pvARight q.β C s - pvARight q.β C s * (pvB₀ C s + pvLead)) s :=</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>  (h.compatibility_aux hs).2</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a></span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a><span class="lk">end</span> IsPVFamily</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a></span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

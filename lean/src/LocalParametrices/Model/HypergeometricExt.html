@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/HypergeometricExt.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/HypergeometricExt.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/HypergeometricExt.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.Hypergeometric</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.RiemannHilbert.Gauge</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># Chapter 6 extensions: monodromy traces, diagonal/Jimbo gauge, cut move, and sign symmetries</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">Additional structural results for the Gauss hypergeometric parametrix (Chapter 6):</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a><span class="lc">* `HGParam.trace_MInf`, `HGParam.trace_M₁`, `HGParam.trace_M₀`: traces of the three monodromy</span></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">  matrices `Tr M_k = 2 cos(2π θ_k)`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `HGData.diagGauge`, `HGData.diagGauge_hgSol`, `HGParam.hgSol_diagGauge_isSolution`,</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">  `HGParam.jimbo_gauge_eq`, `HGParam.jimbo_gauge_exists`: diagonal gauge family and Jimbo's</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">  purely rational residue gauge (Remark 6.3).</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `HGParam.altPsi`, `HGParam.altPsi_hasJump`, `HGParam.altPsi_analytic_neg`: equivalent branch</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  cut on `[0, 1] ∪ (1, +∞)` with holomorphic continuation across `(-∞, 0)` (Remark 6.4).</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `HGParam.hgSol_negθ₀`, `HGParam.hgSol_negθ`, `HGParam.hgSol_negθ₁`: exact Weyl-type sign</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  symmetries under `θ₀ ↦ -θ₀`, `θ_∞ ↦ -θ_∞`, and `θ₁ ↦ -θ₁` (Remark 6.6).</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">-/</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a><span class="lk">open</span> Complex Filter Topology Set Metric Bornology Asymptotics</span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator Real</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a></span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a></span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a><span class="lc">/-- The constant diagonal gauge matrix `s^{σ₃} = diag(s, s⁻¹)`. -/</span></span>
+<span class="ln" id="L30"><a id="hgDiag"></a><a class="no" href="#L30">30</a><span class="lk">noncomputable</span> <span class="lk">def</span> hgDiag (s : ℂ) : Matrix (Fin 2) (Fin 2) ℂ := !![s, 0; 0, s⁻¹]</span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- The Pauli matrix `σ₁`. -/</span></span>
+<span class="ln" id="L33"><a id="hgSigma1"></a><a class="no" href="#L33">33</a><span class="lk">def</span> hgSigma1 : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; 1, 0]</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a></span>
+<span class="ln" id="L35"><a id="hgSigma1_sq"></a><a class="no" href="#L35">35</a><span class="lk">theorem</span> hgSigma1_sq : hgSigma1 * hgSigma1 = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hgSigma1]</span>
+<span class="ln" id="L37"><a class="no" href="#L37">37</a></span>
+<span class="ln" id="L38"><a id="det_hgSigma1"></a><a class="no" href="#L38">38</a><span class="lk">theorem</span> det_hgSigma1 : hgSigma1.det = -1 := <span class="lk">by</span> <span class="lk">simp</span> [hgSigma1]</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a id="det_hgDiag"></a><a class="no" href="#L40">40</a><span class="lk">theorem</span> det_hgDiag {s : ℂ} (hs : s ≠ 0) : (hgDiag s).det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L41"><a class="no" href="#L41">41</a>  <span class="lk">simp</span> [hgDiag, hs]</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a></span>
+<span class="ln" id="L43"><a id="hgDiag_mul_inv"></a><a class="no" href="#L43">43</a><span class="lk">theorem</span> hgDiag_mul_inv {s : ℂ} (hs : s ≠ 0) : hgDiag s * hgDiag s⁻¹ = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hgDiag, hs]</span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a></span>
+<span class="ln" id="L46"><a id="hgDiag_inv_mul"></a><a class="no" href="#L46">46</a><span class="lk">theorem</span> hgDiag_inv_mul {s : ℂ} (hs : s ≠ 0) : hgDiag s⁻¹ * hgDiag s = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>  ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt; <span class="lk">simp</span> [hgDiag, hs]</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a></span>
+<span class="ln" id="L49"><a id="hgDiag_inv"></a><a class="no" href="#L49">49</a><span class="lk">theorem</span> hgDiag_inv {s : ℂ} (hs : s ≠ 0) : (hgDiag s)⁻¹ = hgDiag s⁻¹ :=</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>  Matrix.inv_eq_right_inv (hgDiag_mul_inv hs)</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a></span>
+<span class="ln" id="L52"><a id="hgDiag_conj_expDiag"></a><a class="no" href="#L52">52</a><span class="lk">theorem</span> hgDiag_conj_expDiag {s : ℂ} (hs : s ≠ 0) (x L : ℂ) :</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    hgDiag s * expDiag x L * hgDiag s⁻¹ = expDiag x L := <span class="lk">by</span></span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>  ext i j</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>    <span class="lk">simp</span> [hgDiag, expDiag, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>  · field_simp [hs]</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  · field_simp [hs]</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a></span>
+<span class="ln" id="L60"><a id="hgSigma1_conj_expDiag"></a><a class="no" href="#L60">60</a><span class="lk">theorem</span> hgSigma1_conj_expDiag (x L : ℂ) :</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>    hgSigma1 * expDiag x L * hgSigma1 = expDiag (-x) L := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>  ext i j</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>    <span class="lk">simp</span> [hgSigma1, expDiag, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a></span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a><span class="lc">/-! ### Monodromy traces and determinants -/</span></span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a></span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a><span class="lk">namespace</span> HGParam</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a></span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a><span class="lk">variable</span> (Q : HGParam)</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a id="det_MInf"></a><a class="no" href="#L72">72</a><span class="lk">theorem</span> det_MInf : Q.MInf.det = 1 := det_expDiag _ _</span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a id="det_M₀"></a><a class="no" href="#L74">74</a><span class="lk">theorem</span> det_M₀ : Q.M₀.det = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L75"><a class="no" href="#L75">75</a>  <span class="lk">rw</span> [M₀, Matrix.det_mul, Q.det_M₁_inv, MInf, expDiag_inv, det_expDiag, one_mul]</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lc">/-- `Tr M_∞ = 2 cos(2π θ_∞)`. -/</span></span>
+<span class="ln" id="L78"><a id="trace_MInf"></a><a class="no" href="#L78">78</a><span class="lk">theorem</span> trace_MInf : Q.MInf.trace = 2 * cos (2 * π * Q.θ) := <span class="lk">by</span></span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a>  <span class="lk">rw</span> [MInf, expDiag, Matrix.trace_fin_two_of, two_cos]</span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a>  congr 2 &lt;;&gt; ring</span>
+<span class="ln" id="L81"><a class="no" href="#L81">81</a></span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a><span class="lc">/-- `Tr M₁ = 2 cos(2π θ₁)`. -/</span></span>
+<span class="ln" id="L83"><a id="trace_M₁"></a><a class="no" href="#L83">83</a><span class="lk">theorem</span> trace_M₁ : Q.M₁.trace = 2 * cos (2 * π * Q.θ₁) := <span class="lk">by</span></span>
+<span class="ln" id="L84"><a class="no" href="#L84">84</a>  <span class="lk">have</span> hs := Q.sin_ne_zero</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>  <span class="lk">have</span> hIs : I * sin (2 * π * Q.θ) ≠ 0 := mul_ne_zero I_ne_zero hs</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a>  <span class="lk">have</span> he : exp (2 * π * I * Q.θ) - exp (-(2 * π * I * Q.θ)) = 2 * I * sin (2 * π * Q.θ) := <span class="lk">by</span></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a>    <span class="lk">rw</span> [sin, <span class="lk">show</span> 2 * π * Q.θ * I = 2 * π * I * Q.θ <span class="lk">by</span> ring,</span>
+<span class="ln" id="L88"><a class="no" href="#L88">88</a>      <span class="lk">show</span> -(2 * π * Q.θ) * I = -(2 * π * I * Q.θ) <span class="lk">by</span> ring]</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    linear_combination -((exp (-(2 * π * I * Q.θ)) - exp (2 * π * I * Q.θ)) * I_sq)</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a>  <span class="lk">rw</span> [M₁, Matrix.trace_smul, Matrix.trace_fin_two_of, smul_eq_mul, inv_mul_eq_iff_eq_mul₀ hIs]</span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a>  linear_combination cos (2 * π * Q.θ₁) * he</span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a></span>
+<span class="ln" id="L93"><a class="no" href="#L93">93</a><span class="lc">/-- `Tr M₀ = 2 cos(2π θ₀)`. -/</span></span>
+<span class="ln" id="L94"><a id="trace_M₀"></a><a class="no" href="#L94">94</a><span class="lk">theorem</span> trace_M₀ : Q.M₀.trace = 2 * cos (2 * π * Q.θ₀) := <span class="lk">by</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  <span class="lk">have</span> hs := Q.sin_ne_zero</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  <span class="lk">have</span> hIs : I * sin (2 * π * Q.θ) ≠ 0 := mul_ne_zero I_ne_zero hs</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  <span class="lk">have</span> he1 : exp (2 * π * I * Q.θ) * exp (-(2 * π * I * Q.θ)) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a>    <span class="lk">rw</span> [← exp_add]; <span class="lk">simp</span></span>
+<span class="ln" id="L99"><a class="no" href="#L99">99</a>  <span class="lk">have</span> he2 : exp (2 * π * I * Q.θ) - exp (-(2 * π * I * Q.θ)) = 2 * I * sin (2 * π * Q.θ) := <span class="lk">by</span></span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    <span class="lk">rw</span> [sin, <span class="lk">show</span> 2 * π * Q.θ * I = 2 * π * I * Q.θ <span class="lk">by</span> ring,</span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>      <span class="lk">show</span> -(2 * π * Q.θ) * I = -(2 * π * I * Q.θ) <span class="lk">by</span> ring]</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>    linear_combination -((exp (-(2 * π * I * Q.θ)) - exp (2 * π * I * Q.θ)) * I_sq)</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  <span class="lk">have</span> htr : Q.M₀.trace = Q.M₁ 1 1 * exp (-(2 * π * I * Q.θ)) +</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>      Q.M₁ 0 0 * exp (2 * π * I * Q.θ) := <span class="lk">by</span></span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a>    <span class="lk">rw</span> [M₀, Q.M₁_inv, MInf, expDiag_inv]</span>
+<span class="ln" id="L106"><a class="no" href="#L106">106</a>    <span class="lk">simp</span> only [Matrix.trace_fin_two, Matrix.mul_apply, Fin.sum_univ_two, Matrix.adjugate_fin_two,</span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>      expDiag, Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, mul_zero,</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>      add_zero, zero_add]</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>    congr 2 &lt;;&gt; congr 1 &lt;;&gt; ring</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  <span class="lk">rw</span> [htr]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a>  <span class="lk">simp</span> only [M₁, Matrix.smul_apply, smul_eq_mul, Matrix.of_apply, Matrix.cons_val_zero,</span>
+<span class="ln" id="L112"><a class="no" href="#L112">112</a>    Matrix.cons_val_one]</span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">rw</span> [mul_assoc (I * sin (2 * π * Q.θ))⁻¹, mul_assoc (I * sin (2 * π * Q.θ))⁻¹, ← mul_add,</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>    inv_mul_eq_iff_eq_mul₀ hIs]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a>  linear_combination cos (2 * π * Q.θ₀) * he2 + cos (2 * π * Q.θ₁) * he1 -</span>
+<span class="ln" id="L116"><a class="no" href="#L116">116</a>    cos (2 * π * Q.θ₁) * he1</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a></span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a><span class="lk">end</span> HGParam</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a></span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a><span class="lc">/-! ### Diagonal gauge family and Jimbo's rational gauge (Remark 6.3) -/</span></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a></span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a><span class="lk">namespace</span> HGData</span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a></span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a><span class="lk">variable</span> (P : HGData)</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a><span class="lc">/-- Diagonal gauge action on `HGData`: `(p₁₂, p₂₁) ↦ (s² p₁₂, s⁻² p₂₁)`. -/</span></span>
+<span class="ln" id="L127"><a id="diagGauge"></a><a class="no" href="#L127">127</a><span class="lk">noncomputable</span> <span class="lk">def</span> diagGauge {s : ℂ} (hs : s ≠ 0) : HGData <span class="lk">where</span></span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>  θ₀ := P.θ₀</span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  θ₁ := P.θ₁</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  θ := P.θ</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  p := s ^ 2 * P.p</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  q := (s ^ 2)⁻¹ * P.q</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  two_θ := P.two_θ</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  prod_eq := <span class="lk">by</span></span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    <span class="lk">have</span> hs2 : s ^ 2 ≠ 0 := pow_ne_zero 2 hs</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>    <span class="lk">have</span> : s ^ 2 * P.p * ((s ^ 2)⁻¹ * P.q) = P.p * P.q := <span class="lk">by</span> field_simp [hs2]</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">rw</span> [this]; <span class="lk">exact</span> P.prod_eq</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a></span>
+<span class="ln" id="L139"><a id="diagGauge_A₁"></a><a class="no" href="#L139">139</a><span class="lk">theorem</span> diagGauge_A₁ {s : ℂ} (hs : s ≠ 0) :</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    (P.diagGauge hs).A₁ = hgDiag s * P.A₁ * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>  ext i j</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">simp</span> [diagGauge, A₁, a₁, hgDiag, Matrix.mul_apply, Fin.sum_univ_two] &lt;;&gt;</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>    field_simp [hs]</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a></span>
+<span class="ln" id="L146"><a id="diagGauge_A₀"></a><a class="no" href="#L146">146</a><span class="lk">theorem</span> diagGauge_A₀ {s : ℂ} (hs : s ≠ 0) :</span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    (P.diagGauge hs).A₀ = hgDiag s * P.A₀ * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>  ext i j</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>    <span class="lk">simp</span> [diagGauge, A₀, a₁, hgDiag, Matrix.mul_apply, Fin.sum_univ_two] &lt;;&gt;</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>    field_simp [hs]</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a></span>
+<span class="ln" id="L153"><a id="diagGauge_coef"></a><a class="no" href="#L153">153</a><span class="lk">theorem</span> diagGauge_coef {s : ℂ} (hs : s ≠ 0) (ζ : ℂ) :</span>
+<span class="ln" id="L154"><a class="no" href="#L154">154</a>    (P.diagGauge hs).coef ζ = hgDiag s * P.coef ζ * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>  <span class="lk">rw</span> [coef, coef, P.diagGauge_A₁ hs, P.diagGauge_A₀ hs, Matrix.mul_add, Matrix.add_mul,</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>    Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_smul, Matrix.smul_mul]</span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a></span>
+<span class="ln" id="L158"><a id="diagGauge_hgMat"></a><a class="no" href="#L158">158</a><span class="lk">theorem</span> diagGauge_hgMat {s : ℂ} (hs : s ≠ 0) (w : ℂ) :</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>    (P.diagGauge hs).hgMat w = hgDiag s * P.hgMat w * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  ext i j</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    <span class="lk">simp</span> [diagGauge, hgMat, diagFun, offFun, swap, hgDiag, Matrix.mul_apply,</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>      Fin.sum_univ_two] &lt;;&gt;</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>    field_simp [hs]</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a></span>
+<span class="ln" id="L166"><a id="diagGauge_hgExplicit"></a><a class="no" href="#L166">166</a><span class="lk">theorem</span> diagGauge_hgExplicit {s : ℂ} (hs : s ≠ 0) (ζ : ℂ) :</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    (P.diagGauge hs).hgExplicit ζ = hgDiag s * P.hgExplicit ζ * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>  <span class="lk">rw</span> [hgExplicit, hgExplicit, P.diagGauge_hgMat hs]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>  change hgDiag s * P.hgMat ζ⁻¹ * hgDiag s⁻¹ * expDiag P.θ (-log ζ) = _</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>  <span class="lk">have</span> hcomm : hgDiag s⁻¹ * expDiag P.θ (-log ζ) = expDiag P.θ (-log ζ) * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a>      <span class="lk">simp</span> [hgDiag, expDiag, Matrix.mul_apply, Fin.sum_univ_two, mul_comm]</span>
+<span class="ln" id="L173"><a class="no" href="#L173">173</a>  <span class="lk">simp</span> only [Matrix.mul_assoc, hcomm]</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a><span class="lc">/-- On all of `ℂ \ (-∞, 1]`, the diagonally gauged solution is `s^{σ₃} Ψ(ζ) s^{-σ₃}`. -/</span></span>
+<span class="ln" id="L176"><a id="diagGauge_hgSol"></a><a class="no" href="#L176">176</a><span class="lk">theorem</span> diagGauge_hgSol {s : ℂ} (hs : s ≠ 0) {ζ : ℂ} (hζ : ζ ∈ hgDomain) :</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>    (P.diagGauge hs).hgSol ζ = hgDiag s * P.hgSol ζ * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>  <span class="lk">have</span> hst : StarConvex ℝ (2 : ℂ) hgDomain := <span class="lk">by</span></span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>    exact_mod_cast starConvex_hgDomain (c := 2) one_lt_two</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>  <span class="lk">have</span> h2 : (2 : ℂ) ∈ hgDomain := mem_hgDomain.2 (Or.inl (<span class="lk">by</span> norm_num))</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> hY : ∀ z ∈ hgDomain, HasDerivAt (<span class="lk">fun</span> w ↦ hgDiag s * P.hgSol w * hgDiag s⁻¹)</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>      ((P.diagGauge hs).coef z * (hgDiag s * P.hgSol z * hgDiag s⁻¹)) z := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">refine</span> (((P.hasDerivAt_hgSol hz).const_mul (hgDiag s)).mul_const (hgDiag s⁻¹)).congr_deriv ?_</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>    <span class="lk">rw</span> [P.diagGauge_coef hs]</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>    <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag s⁻¹) (hgDiag s), hgDiag_inv_mul hs, Matrix.one_mul]</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">have</span> hdet : ∀ z ∈ hgDomain, (hgDiag s * P.hgSol z * hgDiag s⁻¹).det ≠ 0 := <span class="lk">fun</span> z hz ↦ <span class="lk">by</span></span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    <span class="lk">rw</span> [Matrix.det_mul, Matrix.det_mul, det_hgDiag hs, det_hgDiag (inv_ne_zero hs), P.det_hgSol hz]</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>    <span class="lk">simp</span></span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">obtain</span> ⟨C, hC⟩ := exists_eq_mul_const isOpen_hgDomain</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>    (hst.isPathConnected h2).isConnected.2 hY hdet <span class="lk">fun</span> z hz ↦ (P.diagGauge hs).hasDerivAt_hgSol hz</span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>  <span class="lk">have</span> h2out : (2 : ℂ) ∈ hgOuter := ⟨mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> norm_num)), <span class="lk">by</span> norm_num⟩</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>  <span class="lk">have</span> hC1 : C = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    <span class="lk">have</span> h2eq := hC 2 h2</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    <span class="lk">rw</span> [(P.diagGauge hs).hgSol_eq h2out.1 h2out.2, P.hgSol_eq h2out.1 h2out.2,</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>      P.diagGauge_hgExplicit hs] at h2eq</span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>    <span class="lk">exact</span> mul_cancel_det (hdet 2 h2) (<span class="lk">by</span></span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>      <span class="lk">rw</span> [P.hgSol_eq h2out.1 h2out.2, Matrix.mul_one]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>      <span class="lk">exact</span> h2eq.symm)</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>  <span class="lk">rw</span> [hC ζ hζ, hC1, Matrix.mul_one]</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a></span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a><span class="lk">end</span> HGData</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a></span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a><span class="lk">namespace</span> HGParam</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a></span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a><span class="lk">variable</span> (Q : HGParam)</span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a></span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a><span class="lc">/-- The diagonally conjugated local Frobenius condition for `Ψ^{(s)} = s^{σ₃} Ψ s^{-σ₃}`. -/</span></span>
+<span class="ln" id="L209"><a id="IsLocalGauge"></a><a class="no" href="#L209">209</a><span class="lk">structure</span> IsLocalGauge (s : ℂ) (Ψ : ℂ → Matrix (Fin 2) (Fin 2) ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  one : ∃ (G : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (C : Matrix (Fin 2) (Fin 2) ℂ),</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a>    (∀ᶠ ζ <span class="lk">in</span> 𝓝 1, DifferentiableAt ℂ G ζ ∧ (G ζ).det ≠ 0) ∧ C.det ≠ 0 ∧</span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a>    C * (hgDiag s * Q.M₁ * hgDiag s⁻¹) = expDiag Q.θ₁ (2 * π * I) * C ∧</span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a>    ∀ᶠ ζ <span class="lk">in</span> 𝓝 1, ζ ∈ hgDomain → Ψ ζ = G ζ * expDiag Q.θ₁ (log (ζ - 1)) * C</span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a>  zero : ∃ (G : ℂ → Matrix (Fin 2) (Fin 2) ℂ) (C : Matrix (Fin 2) (Fin 2) ℂ),</span>
+<span class="ln" id="L215"><a class="no" href="#L215">215</a>    (∀ᶠ ζ <span class="lk">in</span> 𝓝 0, DifferentiableAt ℂ G ζ ∧ (G ζ).det ≠ 0) ∧ C.det ≠ 0 ∧</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    C * (hgDiag s * Q.M₀ * hgDiag s⁻¹) = expDiag Q.θ₀ (2 * π * I) * C ∧</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>    ∀ᶠ ζ <span class="lk">in</span> 𝓝 0, (0 &lt; ζ.im → Ψ ζ = G ζ * expDiag Q.θ₀ (log ζ) * C) ∧</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      (ζ.im &lt; 0 → Ψ ζ = G ζ * expDiag Q.θ₀ (log ζ) * (C * (hgDiag s * Q.M₁⁻¹ * hgDiag s⁻¹)))</span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a></span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a><span class="lc">/-- The diagonally gauged model RHP (Remark 6.3): `M_∞` is preserved, while `M₁` and `Ψ₁`</span></span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a><span class="lc">are conjugated by `s^{σ₃}`, scaling `(p₁₂, p₂₁) ↦ (s² p₁₂, s⁻² p₂₁)`. -/</span></span>
+<span class="ln" id="L222"><a id="hgRHP_diagGauge"></a><a class="no" href="#L222">222</a><span class="lk">noncomputable</span> <span class="lk">def</span> hgRHP_diagGauge (s : ℂ) : ModelRHP (Fin 2) (Fin 2) <span class="lk">where</span></span>
+<span class="ln" id="L223"><a class="no" href="#L223">223</a>  ray := ![leftRay 1, leftRay 0]</span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  jump k ζ := <span class="lk">if</span> k = 0 ∧ 0 &lt; ζ.re <span class="lk">then</span> hgDiag s * Q.M₁⁻¹ * hgDiag s⁻¹ <span class="lk">else</span> Q.MInf</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  localBehavior := Q.IsLocalGauge s</span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>  leftFactor _ := 1</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  rightFactor ζ := expDiag Q.θ (-log ζ)</span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>  expansion ζ := 1 + ζ⁻¹ • (hgDiag s * Q.coeffOne * hgDiag s⁻¹)</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>  decay := 2</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a></span>
+<span class="ln" id="L231"><a id="diagGauge_coeffOne"></a><a class="no" href="#L231">231</a><span class="lk">theorem</span> diagGauge_coeffOne {s : ℂ} (hs : s ≠ 0) :</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>    hgDiag s * Q.coeffOne * hgDiag s⁻¹ =</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a>      !![-Q.toData.a₁, s ^ 2 * pCoeff Q.θ₀ Q.θ₁ Q.θ;</span>
+<span class="ln" id="L234"><a class="no" href="#L234">234</a>        (s ^ 2)⁻¹ * pCoeff Q.θ₀ Q.θ₁ (-Q.θ), Q.toData.a₁] := <span class="lk">by</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  ext i j</span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>  fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    <span class="lk">simp</span> [hgDiag, coeffOne, Matrix.mul_apply, Fin.sum_univ_two] &lt;;&gt;</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    field_simp [hs]</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a></span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a><span class="lc">/-- **Diagonal gauge invariance of the model RHP** (Remark 6.3): `Ψ^{(s)} = s^{σ₃} Ψ s^{-σ₃}`</span></span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a><span class="lc">solves the conjugated RHP `Q.hgRHP_diagGauge s`. -/</span></span>
+<span class="ln" id="L242"><a id="hgSol_diagGauge_isSolution"></a><a class="no" href="#L242">242</a><span class="lk">theorem</span> hgSol_diagGauge_isSolution {s : ℂ} (hs : s ≠ 0) :</span>
+<span class="ln" id="L243"><a class="no" href="#L243">243</a>    (Q.hgRHP_diagGauge s).IsSolution <span class="lk">fun</span> ζ ↦ hgDiag s * Q.toData.hgSol ζ * hgDiag s⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>  <span class="lk">refine</span> Q.hgSol_isSolution.const_conj (M' := Q.hgRHP_diagGauge s) rfl (hgDiag s) (hgDiag s⁻¹)</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>    (hgDiag_mul_inv hs) (hgDiag_inv_mul hs) (<span class="lk">fun</span> k z ↦ ?_) (<span class="lk">fun</span> _ ↦ ?_) (<span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>    (<span class="lk">fun</span> z ↦ ?_) rfl ?_</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a>  · change (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> hgDiag s * Q.M₁⁻¹ * hgDiag s⁻¹ <span class="lk">else</span> Q.MInf) =</span>
+<span class="ln" id="L248"><a class="no" href="#L248">248</a>      hgDiag s * (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.M₁⁻¹ <span class="lk">else</span> Q.MInf) * hgDiag s⁻¹</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a>    split_ifs</span>
+<span class="ln" id="L250"><a class="no" href="#L250">250</a>    · rfl</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a>    · <span class="lk">exact</span> (hgDiag_conj_expDiag hs Q.θ (2 * π * I)).symm</span>
+<span class="ln" id="L252"><a class="no" href="#L252">252</a>  · change (1 : Matrix (Fin 2) (Fin 2) ℂ) = hgDiag s * 1 * hgDiag s⁻¹</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a>    <span class="lk">rw</span> [Matrix.mul_one, hgDiag_mul_inv hs]</span>
+<span class="ln" id="L254"><a class="no" href="#L254">254</a>  · <span class="lk">exact</span> (hgDiag_conj_expDiag hs Q.θ (-log z)).symm</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>  · change 1 + z⁻¹ • (hgDiag s * Q.coeffOne * hgDiag s⁻¹) =</span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>      hgDiag s * (1 + z⁻¹ • Q.coeffOne) * hgDiag s⁻¹</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    <span class="lk">rw</span> [Matrix.mul_add, Matrix.add_mul, Matrix.mul_one, hgDiag_mul_inv hs,</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>      Matrix.mul_smul, Matrix.smul_mul]</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a>  · <span class="lk">obtain</span> ⟨⟨G₁, C₁, hG₁, hC₁, hCM₁, hf₁⟩, ⟨G₀, C₀, hG₀, hC₀, hCM₀, hf₀⟩⟩ := Q.hgSol_isLocal</span>
+<span class="ln" id="L260"><a class="no" href="#L260">260</a>    <span class="lk">refine</span> ⟨⟨<span class="lk">fun</span> ζ ↦ hgDiag s * G₁ ζ, C₁ * hgDiag s⁻¹, ?_, ?_, ?_, ?_⟩,</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>      ⟨<span class="lk">fun</span> ζ ↦ hgDiag s * G₀ ζ, C₀ * hgDiag s⁻¹, ?_, ?_, ?_, ?_⟩⟩</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>    · filter_upwards [hG₁] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>      <span class="lk">exact</span> ⟨hζ.1.const_mul _, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.det_mul, det_hgDiag hs, one_mul]; <span class="lk">exact</span> hζ.2⟩</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    · <span class="lk">rw</span> [Matrix.det_mul, det_hgDiag (inv_ne_zero hs), mul_one]; <span class="lk">exact</span> hC₁</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    · <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>      <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag s⁻¹) (hgDiag s), hgDiag_inv_mul hs, Matrix.one_mul,</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a>        ← Matrix.mul_assoc C₁ Q.M₁, hCM₁, Matrix.mul_assoc]</span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a>    · filter_upwards [hf₁] <span class="lk">with</span> ζ hζ hd</span>
+<span class="ln" id="L269"><a class="no" href="#L269">269</a>      <span class="lk">rw</span> [hζ hd]; <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    · filter_upwards [hG₀] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      <span class="lk">exact</span> ⟨hζ.1.const_mul _, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.det_mul, det_hgDiag hs, one_mul]; <span class="lk">exact</span> hζ.2⟩</span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>    · <span class="lk">rw</span> [Matrix.det_mul, det_hgDiag (inv_ne_zero hs), mul_one]; <span class="lk">exact</span> hC₀</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>    · <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>      <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag s⁻¹) (hgDiag s), hgDiag_inv_mul hs, Matrix.one_mul,</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>        ← Matrix.mul_assoc C₀ Q.M₀, hCM₀, Matrix.mul_assoc]</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>    · filter_upwards [hf₀] <span class="lk">with</span> ζ hζ</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>      <span class="lk">refine</span> ⟨<span class="lk">fun</span> hi ↦ <span class="lk">by</span> <span class="lk">rw</span> [hζ.1 hi]; <span class="lk">simp</span> only [Matrix.mul_assoc], <span class="lk">fun</span> hi ↦ ?_⟩</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>      <span class="lk">rw</span> [hζ.2 hi]</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>      <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>      <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag s⁻¹) (hgDiag s), hgDiag_inv_mul hs, Matrix.one_mul]</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a></span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a><span class="lc">/-- Jimbo's purely rational residue matrix `A₁^rat` (Remark 6.3, `(6.2.15)`). -/</span></span>
+<span class="ln" id="L283"><a id="jimboA₁"></a><a class="no" href="#L283">283</a><span class="lk">noncomputable</span> <span class="lk">def</span> jimboA₁ : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>  (2 * Q.θ)⁻¹ • !![Q.θ₀ ^ 2 - Q.θ₁ ^ 2 - Q.θ ^ 2, Q.θ₀ ^ 2 - (Q.θ - Q.θ₁) ^ 2;</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>    (Q.θ + Q.θ₁) ^ 2 - Q.θ₀ ^ 2, Q.θ ^ 2 + Q.θ₁ ^ 2 - Q.θ₀ ^ 2]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a></span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a><span class="lc">/-- Jimbo's purely rational residue matrix `A₀^rat = -θ_∞ σ₃ - A₁^rat` (Remark 6.3). -/</span></span>
+<span class="ln" id="L288"><a id="jimboA₀"></a><a class="no" href="#L288">288</a><span class="lk">noncomputable</span> <span class="lk">def</span> jimboA₀ : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>  !![-Q.θ, 0; 0, Q.θ] - Q.jimboA₁</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a><span class="lc">/-- **Jimbo's rational gauge** (Remark 6.3): choosing</span></span>
+<span class="ln" id="L292"><a class="no" href="#L292">292</a><span class="lc">`s² = -((θ_∞ - θ₁)² - θ₀²) / (2 θ_∞ (2 θ_∞ - 1) p₁₂)` removes all Gamma ratios from `A₁, A₀`. -/</span></span>
+<span class="ln" id="L293"><a id="jimbo_gauge_eq"></a><a class="no" href="#L293">293</a><span class="lk">theorem</span> jimbo_gauge_eq {s : ℂ}</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>    (hs2 : s ^ 2 = -((Q.θ - Q.θ₁) ^ 2 - Q.θ₀ ^ 2) /</span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>      (2 * Q.θ * (2 * Q.θ - 1) * pCoeff Q.θ₀ Q.θ₁ Q.θ)) :</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>    s ≠ 0 ∧ hgDiag s * Q.toData.A₁ * hgDiag s⁻¹ = Q.jimboA₁ ∧</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>      hgDiag s * Q.toData.A₀ * hgDiag s⁻¹ = Q.jimboA₀ := <span class="lk">by</span></span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">obtain</span> ⟨n1, n2, n3, n4⟩ := Q.ne_int</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  <span class="lk">have</span> hθ : Q.θ ≠ 0 := Q.toData.θ_ne_zero</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>  <span class="lk">have</span> h2θ1 : 2 * Q.θ - 1 ≠ 0 := <span class="lk">fun</span> h ↦ Q.two_θ 1 (<span class="lk">by</span> push_cast; linear_combination h)</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>  <span class="lk">have</span> hp : pCoeff Q.θ₀ Q.θ₁ Q.θ ≠ 0 := Q.pCoeff_ne_zero</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>  <span class="lk">have</span> hnum : (Q.θ - Q.θ₁) ^ 2 - Q.θ₀ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    <span class="lk">have</span> hfac : (Q.θ - Q.θ₁) ^ 2 - Q.θ₀ ^ 2 = (Q.θ - Q.θ₁ - Q.θ₀) * (Q.θ - Q.θ₁ + Q.θ₀) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>    <span class="lk">rw</span> [hfac]</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    <span class="lk">exact</span> mul_ne_zero (<span class="lk">by</span> <span class="lk">simpa</span> using n3 0) (<span class="lk">by</span> <span class="lk">simpa</span> using n4 0)</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>  <span class="lk">have</span> hs2_ne : s ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    <span class="lk">rw</span> [hs2]</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>    <span class="lk">exact</span> div_ne_zero (neg_ne_zero.2 hnum) (mul_ne_zero (mul_ne_zero (<span class="lk">by</span> <span class="lk">simp</span> [hθ]) h2θ1) hp)</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>  <span class="lk">have</span> hs : s ≠ 0 := <span class="lk">fun</span> h ↦ hs2_ne (<span class="lk">by</span> <span class="lk">simp</span> [h])</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>  <span class="lk">have</span> hA1 : hgDiag s * Q.toData.A₁ * hgDiag s⁻¹ = Q.jimboA₁ := <span class="lk">by</span></span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    <span class="lk">have</span> hmul := Q.pCoeff_mul</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>    ext i j</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a>    fin_cases i &lt;;&gt; fin_cases j</span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a>    · <span class="lk">simp</span> [hgDiag, HGData.A₁, HGData.a₁, toData, jimboA₁, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L315"><a class="no" href="#L315">315</a>      field_simp [hs, hθ]</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    · <span class="lk">simp</span> [hgDiag, HGData.A₁, toData, jimboA₁, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>      <span class="lk">have</span> h1 : s * ((2 * Q.θ - 1) * pCoeff Q.θ₀ Q.θ₁ Q.θ) * s =</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>          s ^ 2 * ((2 * Q.θ - 1) * pCoeff Q.θ₀ Q.θ₁ Q.θ) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>      <span class="lk">rw</span> [h1, hs2]</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>      field_simp [hθ, h2θ1, hp]</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>      <span class="lk">rw</span> [mul_div_cancel_right₀ _ (<span class="lk">fun</span> h ↦ h2θ1 (<span class="lk">by</span> linear_combination h) : Q.θ * 2 - 1 ≠ 0)]</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>      ring</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    · <span class="lk">simp</span> [hgDiag, HGData.A₁, toData, jimboA₁, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>      <span class="lk">have</span> h1 : s⁻¹ * ((2 * Q.θ + 1) * pCoeff Q.θ₀ Q.θ₁ (-Q.θ)) * s⁻¹ =</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>          (s ^ 2)⁻¹ * ((2 * Q.θ + 1) * pCoeff Q.θ₀ Q.θ₁ (-Q.θ)) := <span class="lk">by</span></span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>        <span class="lk">rw</span> [sq, mul_inv]; ring</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>      <span class="lk">rw</span> [h1, hs2]</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>      field_simp [hθ, h2θ1, hp, hnum]</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>      linear_combination hmul</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>    · <span class="lk">simp</span> [hgDiag, HGData.A₁, HGData.a₁, toData, jimboA₁, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>      field_simp [hs, hθ]; ring</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  <span class="lk">have</span> hA0 : hgDiag s * Q.toData.A₀ * hgDiag s⁻¹ = Q.jimboA₀ := <span class="lk">by</span></span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>    <span class="lk">have</span> hsum : Q.toData.A₀ = !![-Q.θ, 0; 0, Q.θ] - Q.toData.A₁ := <span class="lk">by</span></span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>      <span class="lk">have</span> := Q.toData.A₀_add_A₁</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a>      <span class="lk">exact</span> eq_sub_of_add_eq this</span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a>    <span class="lk">have</span> hdiag : hgDiag s * !![-Q.θ, 0; 0, Q.θ] * hgDiag s⁻¹ = !![-Q.θ, 0; 0, Q.θ] := <span class="lk">by</span></span>
+<span class="ln" id="L337"><a class="no" href="#L337">337</a>      ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>        <span class="lk">simp</span> [hgDiag, Matrix.mul_apply, Fin.sum_univ_two] &lt;;&gt; field_simp [hs]</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>    <span class="lk">rw</span> [hsum, Matrix.mul_sub, Matrix.sub_mul, hdiag, hA1, jimboA₀]</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  <span class="lk">exact</span> ⟨hs, hA1, hA0⟩</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a><span class="lc">/-- Existence of a Jimbo rational gauge factor `s ∈ ℂ*`. -/</span></span>
+<span class="ln" id="L343"><a id="jimbo_gauge_exists"></a><a class="no" href="#L343">343</a><span class="lk">theorem</span> jimbo_gauge_exists :</span>
+<span class="ln" id="L344"><a class="no" href="#L344">344</a>    ∃ s : ℂ, s ≠ 0 ∧ hgDiag s * Q.toData.A₁ * hgDiag s⁻¹ = Q.jimboA₁ ∧</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>      hgDiag s * Q.toData.A₀ * hgDiag s⁻¹ = Q.jimboA₀ := <span class="lk">by</span></span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>  <span class="lk">set</span> w : ℂ := -((Q.θ - Q.θ₁) ^ 2 - Q.θ₀ ^ 2) /</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>    (2 * Q.θ * (2 * Q.θ - 1) * pCoeff Q.θ₀ Q.θ₁ Q.θ)</span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  <span class="lk">obtain</span> ⟨n1, n2, n3, n4⟩ := Q.ne_int</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">have</span> hθ : Q.θ ≠ 0 := Q.toData.θ_ne_zero</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">have</span> h2θ1 : 2 * Q.θ - 1 ≠ 0 := <span class="lk">fun</span> h ↦ Q.two_θ 1 (<span class="lk">by</span> push_cast; linear_combination h)</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>  <span class="lk">have</span> hp : pCoeff Q.θ₀ Q.θ₁ Q.θ ≠ 0 := Q.pCoeff_ne_zero</span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>  <span class="lk">have</span> hnum : (Q.θ - Q.θ₁) ^ 2 - Q.θ₀ ^ 2 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>    <span class="lk">have</span> hfac : (Q.θ - Q.θ₁) ^ 2 - Q.θ₀ ^ 2 = (Q.θ - Q.θ₁ - Q.θ₀) * (Q.θ - Q.θ₁ + Q.θ₀) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>    <span class="lk">rw</span> [hfac]</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>    <span class="lk">exact</span> mul_ne_zero (<span class="lk">by</span> <span class="lk">simpa</span> using n3 0) (<span class="lk">by</span> <span class="lk">simpa</span> using n4 0)</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a>  <span class="lk">have</span> hw : w ≠ 0 :=</span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a>    div_ne_zero (neg_ne_zero.2 hnum) (mul_ne_zero (mul_ne_zero (<span class="lk">by</span> <span class="lk">simp</span> [hθ]) h2θ1) hp)</span>
+<span class="ln" id="L358"><a class="no" href="#L358">358</a>  <span class="lk">refine</span> ⟨exp (log w / 2), Q.jimbo_gauge_eq ?_⟩</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>  <span class="lk">rw</span> [sq, ← exp_add, add_halves, exp_log hw]</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a></span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a><span class="lk">end</span> HGParam</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a></span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a><span class="lc">/-! ### Equivalent cut on `[0, 1] ∪ (1, +∞)` (Remark 6.4) -/</span></span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a><span class="lc">/-- The ray from the real point `a` to `+∞`. -/</span></span>
+<span class="ln" id="L366"><a id="rightRay"></a><a class="no" href="#L366">366</a><span class="lk">def</span> rightRay (a : ℝ) : Ray := ⟨a, 1, <span class="lk">by</span> <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a></span>
+<span class="ln" id="L368"><a id="mem_rightRay"></a><a class="no" href="#L368">368</a><span class="lk">theorem</span> mem_rightRay {a : ℝ} {z : ℂ} : z ∈ (rightRay a).carrier ↔ a &lt; z.re ∧ z.im = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>  <span class="lk">rw</span> [Ray.mem_carrier_iff]; <span class="lk">simp</span> [rightRay]</span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a></span>
+<span class="ln" id="L371"><a id="rightRay_left"></a><a class="no" href="#L371">371</a><span class="lk">theorem</span> rightRay_left (a : ℝ) : (rightRay a).left = {z | 0 &lt; z.im} := <span class="lk">by</span></span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  ext z; <span class="lk">simp</span> [Ray.left, rightRay]</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a></span>
+<span class="ln" id="L374"><a id="rightRay_right"></a><a class="no" href="#L374">374</a><span class="lk">theorem</span> rightRay_right (a : ℝ) : (rightRay a).right = {z | z.im &lt; 0} := <span class="lk">by</span></span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  ext z; <span class="lk">simp</span> [Ray.right, rightRay]</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a></span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a><span class="lk">namespace</span> HGParam</span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a></span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a><span class="lk">variable</span> (Q : HGParam)</span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a></span>
+<span class="ln" id="L381"><a class="no" href="#L381">381</a><span class="lc">/-- The transformed solution `Ψ̃` of Remark 6.4 with branch cut on `[0, 1] ∪ (1, +∞)`. -/</span></span>
+<span class="ln" id="L382"><a id="altPsi"></a><a class="no" href="#L382">382</a><span class="lk">noncomputable</span> <span class="lk">def</span> altPsi (ζ : ℂ) : Matrix (Fin 2) (Fin 2) ℂ :=</span>
+<span class="ln" id="L383"><a class="no" href="#L383">383</a>  <span class="lk">if</span> ζ.im &lt; 0 <span class="lk">then</span> Q.toData.hgSol ζ * Q.MInf⁻¹ <span class="lk">else</span> Q.toData.hgSol ζ</span>
+<span class="ln" id="L384"><a class="no" href="#L384">384</a></span>
+<span class="ln" id="L385"><a class="no" href="#L385">385</a><span class="lc">/-- Jump data on `[0, 1] ∪ (1, +∞)` oriented left-to-right (outward `1 → +∞`):</span></span>
+<span class="ln" id="L386"><a class="no" href="#L386">386</a><span class="lc">`M₀⁻¹` on `(0, 1)` and `M_∞` on `(1, +∞)`. -/</span></span>
+<span class="ln" id="L387"><a id="altJumpData"></a><a class="no" href="#L387">387</a><span class="lk">noncomputable</span> <span class="lk">def</span> altJumpData : JumpData (Fin 2) (Fin 2) <span class="lk">where</span></span>
+<span class="ln" id="L388"><a class="no" href="#L388">388</a>  ray := ![rightRay 0, rightRay 1]</span>
+<span class="ln" id="L389"><a class="no" href="#L389">389</a>  jump k ζ := <span class="lk">if</span> k = 0 ∧ ζ.re &lt; 1 <span class="lk">then</span> Q.M₀⁻¹ <span class="lk">else</span> Q.MInf</span>
+<span class="ln" id="L390"><a class="no" href="#L390">390</a></span>
+<span class="ln" id="L391"><a id="altJumpData_basePoints"></a><a class="no" href="#L391">391</a><span class="lk">theorem</span> altJumpData_basePoints : Q.altJumpData.basePoints = {0, 1} := <span class="lk">by</span></span>
+<span class="ln" id="L392"><a class="no" href="#L392">392</a>  ext z</span>
+<span class="ln" id="L393"><a class="no" href="#L393">393</a>  <span class="lk">simp</span> only [JumpData.basePoints, mem_range, Fin.exists_fin_two, altJumpData,</span>
+<span class="ln" id="L394"><a class="no" href="#L394">394</a>    Matrix.cons_val_zero, Matrix.cons_val_one, rightRay, ofReal_zero, ofReal_one,</span>
+<span class="ln" id="L395"><a class="no" href="#L395">395</a>    mem_insert_iff, mem_singleton_iff]</span>
+<span class="ln" id="L396"><a class="no" href="#L396">396</a>  <span class="lk">rw</span> [eq_comm, eq_comm (a := (1 : ℂ))]</span>
+<span class="ln" id="L397"><a class="no" href="#L397">397</a></span>
+<span class="ln" id="L398"><a id="M₀_inv_eq"></a><a class="no" href="#L398">398</a><span class="lk">theorem</span> M₀_inv_eq : Q.M₀⁻¹ = Q.MInf * Q.M₁ := <span class="lk">by</span></span>
+<span class="ln" id="L399"><a class="no" href="#L399">399</a>  <span class="lk">refine</span> Matrix.inv_eq_right_inv ?_</span>
+<span class="ln" id="L400"><a class="no" href="#L400">400</a>  <span class="lk">have</span> h1 := Q.MInf_mul_M₁_mul_M₀</span>
+<span class="ln" id="L401"><a class="no" href="#L401">401</a>  <span class="lk">have</span> h2 : Q.M₀ * (Q.MInf * Q.M₁) = 1 := <span class="lk">by</span></span>
+<span class="ln" id="L402"><a class="no" href="#L402">402</a>    <span class="lk">have</span> hM₀ : IsUnit Q.M₀.det := <span class="lk">by</span> <span class="lk">rw</span> [Q.det_M₀]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L403"><a class="no" href="#L403">403</a>    <span class="lk">have</span> hMInf : IsUnit Q.MInf.det := <span class="lk">by</span> <span class="lk">rw</span> [Q.det_MInf]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L404"><a class="no" href="#L404">404</a>    <span class="lk">have</span> hM₁ : IsUnit Q.M₁.det := <span class="lk">by</span> <span class="lk">rw</span> [Q.det_M₁]; <span class="lk">exact</span> isUnit_one</span>
+<span class="ln" id="L405"><a class="no" href="#L405">405</a>    <span class="lk">rw</span> [M₀, Matrix.mul_assoc, ← Matrix.mul_assoc Q.MInf⁻¹, Matrix.nonsing_inv_mul _ hMInf,</span>
+<span class="ln" id="L406"><a class="no" href="#L406">406</a>      Matrix.one_mul, Matrix.nonsing_inv_mul _ hM₁]</span>
+<span class="ln" id="L407"><a class="no" href="#L407">407</a>  <span class="lk">exact</span> h2</span>
+<span class="ln" id="L408"><a class="no" href="#L408">408</a></span>
+<span class="ln" id="L409"><a class="no" href="#L409">409</a><span class="lc">/-- **Jump relations on `[0, 1] ∪ (1, +∞)`** (Remark 6.4):</span></span>
+<span class="ln" id="L410"><a class="no" href="#L410">410</a><span class="lc">`Ψ̃₊ = Ψ̃₋ M₀⁻¹` on `(0, 1)` (`0 → 1`) and `Ψ̃₊ = Ψ̃₋ M_∞` on `(1, +∞)` (`1 → +∞`). -/</span></span>
+<span class="ln" id="L411"><a id="altPsi_hasJump"></a><a class="no" href="#L411">411</a><span class="lk">theorem</span> altPsi_hasJump : Q.altJumpData.HasJump Q.altPsi := <span class="lk">by</span></span>
+<span class="ln" id="L412"><a class="no" href="#L412">412</a>  intro k z hz hb</span>
+<span class="ln" id="L413"><a class="no" href="#L413">413</a>  <span class="lk">obtain</span> ⟨G₁, G₀, C, C₁, C₂, h⟩ := Q.toData.exists_connection Q.two_θ₀ Q.two_θ₁</span>
+<span class="ln" id="L414"><a class="no" href="#L414">414</a>  <span class="lk">rw</span> [altJumpData_basePoints] at hb</span>
+<span class="ln" id="L415"><a class="no" href="#L415">415</a>  <span class="lk">simp</span> only [mem_insert_iff, mem_singleton_iff, not_or] at hb</span>
+<span class="ln" id="L416"><a class="no" href="#L416">416</a>  <span class="lk">have</span> hz' : 0 &lt; z.re ∧ z.im = 0 ∧ (k = 1 → 1 &lt; z.re) := <span class="lk">by</span></span>
+<span class="ln" id="L417"><a class="no" href="#L417">417</a>    fin_cases k</span>
+<span class="ln" id="L418"><a class="no" href="#L418">418</a>    · <span class="lk">exact</span> ⟨(mem_rightRay.1 hz).1, (mem_rightRay.1 hz).2, <span class="lk">by</span> <span class="lk">simp</span>⟩</span>
+<span class="ln" id="L419"><a class="no" href="#L419">419</a>    · <span class="lk">exact</span> ⟨zero_lt_one.trans (mem_rightRay.1 hz).1, (mem_rightRay.1 hz).2,</span>
+<span class="ln" id="L420"><a class="no" href="#L420">420</a>        <span class="lk">fun</span> _ ↦ (mem_rightRay.1 hz).1⟩</span>
+<span class="ln" id="L421"><a class="no" href="#L421">421</a>  <span class="lk">have</span> hx : z = (z.re : ℂ) := Complex.ext (<span class="lk">by</span> <span class="lk">simp</span>) (<span class="lk">by</span> <span class="lk">simp</span> [hz'.2.1])</span>
+<span class="ln" id="L422"><a class="no" href="#L422">422</a>  <span class="lk">have</span> hl : (Q.altJumpData.ray k).left = {w | 0 &lt; w.im} := <span class="lk">by</span></span>
+<span class="ln" id="L423"><a class="no" href="#L423">423</a>    fin_cases k &lt;;&gt; <span class="lk">exact</span> rightRay_left _</span>
+<span class="ln" id="L424"><a class="no" href="#L424">424</a>  <span class="lk">have</span> hr : (Q.altJumpData.ray k).right = {w | w.im &lt; 0} := <span class="lk">by</span></span>
+<span class="ln" id="L425"><a class="no" href="#L425">425</a>    fin_cases k &lt;;&gt; <span class="lk">exact</span> rightRay_right _</span>
+<span class="ln" id="L426"><a class="no" href="#L426">426</a>  <span class="lk">rw</span> [hl, hr]</span>
+<span class="ln" id="L427"><a class="no" href="#L427">427</a>  change ∃ A, HasBoundaryValue Q.altPsi {w | w.im &lt; 0} z A ∧</span>
+<span class="ln" id="L428"><a class="no" href="#L428">428</a>    HasBoundaryValue Q.altPsi {w | 0 &lt; w.im} z (A * <span class="lk">if</span> k = 0 ∧ z.re &lt; 1 <span class="lk">then</span> Q.M₀⁻¹ <span class="lk">else</span> Q.MInf)</span>
+<span class="ln" id="L429"><a class="no" href="#L429">429</a>  <span class="lk">have</span> hMInf_mul : Q.MInf⁻¹ * Q.MInf = 1 :=</span>
+<span class="ln" id="L430"><a class="no" href="#L430">430</a>    Matrix.nonsing_inv_mul _ (<span class="lk">by</span> <span class="lk">rw</span> [Q.det_MInf]; <span class="lk">exact</span> isUnit_one)</span>
+<span class="ln" id="L431"><a class="no" href="#L431">431</a>  <span class="lk">have</span> hM₁_mul : Q.M₁⁻¹ * Q.M₁ = 1 :=</span>
+<span class="ln" id="L432"><a class="no" href="#L432">432</a>    Matrix.nonsing_inv_mul _ (<span class="lk">by</span> <span class="lk">rw</span> [Q.det_M₁]; <span class="lk">exact</span> isUnit_one)</span>
+<span class="ln" id="L433"><a class="no" href="#L433">433</a>  rcases lt_or_gt_of_ne (<span class="lk">show</span> z.re ≠ 1 <span class="lk">from</span> <span class="lk">fun</span> h1 ↦ hb.2 (<span class="lk">by</span> <span class="lk">rw</span> [hx, h1, ofReal_one]))</span>
+<span class="ln" id="L434"><a class="no" href="#L434">434</a>    <span class="lk">with</span> hlt | hgt</span>
+<span class="ln" id="L435"><a class="no" href="#L435">435</a>  · <span class="lk">have</span> hk : k = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L436"><a class="no" href="#L436">436</a>      fin_cases k</span>
+<span class="ln" id="L437"><a class="no" href="#L437">437</a>      · rfl</span>
+<span class="ln" id="L438"><a class="no" href="#L438">438</a>      · <span class="lk">exact</span> absurd (hz'.2.2 rfl) hlt.not_gt</span>
+<span class="ln" id="L439"><a class="no" href="#L439">439</a>    <span class="lk">rw</span> [ite_eq_left ⟨hk, hlt⟩]</span>
+<span class="ln" id="L440"><a class="no" href="#L440">440</a>    <span class="lk">obtain</span> ⟨A, hApos, hAneg⟩ := h.segment z.re hz'.1 hlt</span>
+<span class="ln" id="L441"><a class="no" href="#L441">441</a>    change Tendsto Q.toData.hgSol (𝓝[{z | z.im &lt; 0}] (z.re : ℂ))</span>
+<span class="ln" id="L442"><a class="no" href="#L442">442</a>      (𝓝 (A * (C⁻¹ * expDiag Q.θ₁ (-(2 * π * I)) * C))) at hAneg</span>
+<span class="ln" id="L443"><a class="no" href="#L443">443</a>    <span class="lk">rw</span> [← hx] at hApos hAneg</span>
+<span class="ln" id="L444"><a class="no" href="#L444">444</a>    <span class="lk">rw</span> [h.monodromy_eq, ← Q.M₁_inv] at hAneg</span>
+<span class="ln" id="L445"><a class="no" href="#L445">445</a>    <span class="lk">refine</span> ⟨A * Q.M₁⁻¹ * Q.MInf⁻¹, ?_, ?_⟩</span>
+<span class="ln" id="L446"><a class="no" href="#L446">446</a>    · <span class="lk">refine</span> (hAneg.mul_const Q.MInf⁻¹).congr' ?_</span>
+<span class="ln" id="L447"><a class="no" href="#L447">447</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L448"><a class="no" href="#L448">448</a>      <span class="lk">rw</span> [altPsi, ite_eq_left hw]</span>
+<span class="ln" id="L449"><a class="no" href="#L449">449</a>    · <span class="lk">have</span> hprod : A * Q.M₁⁻¹ * Q.MInf⁻¹ * Q.M₀⁻¹ = A := <span class="lk">by</span></span>
+<span class="ln" id="L450"><a class="no" href="#L450">450</a>        <span class="lk">rw</span> [Q.M₀_inv_eq]</span>
+<span class="ln" id="L451"><a class="no" href="#L451">451</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L452"><a class="no" href="#L452">452</a>        <span class="lk">rw</span> [← Matrix.mul_assoc Q.MInf⁻¹ Q.MInf, hMInf_mul, Matrix.one_mul, hM₁_mul, Matrix.mul_one]</span>
+<span class="ln" id="L453"><a class="no" href="#L453">453</a>      <span class="lk">rw</span> [hprod]</span>
+<span class="ln" id="L454"><a class="no" href="#L454">454</a>      <span class="lk">refine</span> hApos.congr' ?_</span>
+<span class="ln" id="L455"><a class="no" href="#L455">455</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L456"><a class="no" href="#L456">456</a>      <span class="lk">rw</span> [altPsi, ite_eq_right (not_lt.2 (le_of_lt hw))]</span>
+<span class="ln" id="L457"><a class="no" href="#L457">457</a>  · <span class="lk">rw</span> [ite_eq_right <span class="lk">fun</span> h1 ↦ absurd h1.2 hgt.not_gt]</span>
+<span class="ln" id="L458"><a class="no" href="#L458">458</a>    <span class="lk">have</span> hzd : z ∈ hgDomain := mem_hgDomain.2 (Or.inl hgt)</span>
+<span class="ln" id="L459"><a class="no" href="#L459">459</a>    <span class="lk">have</span> hcont : ContinuousAt Q.toData.hgSol z := (Q.toData.hasDerivAt_hgSol hzd).continuousAt</span>
+<span class="ln" id="L460"><a class="no" href="#L460">460</a>    <span class="lk">refine</span> ⟨Q.toData.hgSol z * Q.MInf⁻¹, ?_, ?_⟩</span>
+<span class="ln" id="L461"><a class="no" href="#L461">461</a>    · <span class="lk">refine</span> ((hcont.tendsto.mono_left nhdsWithin_le_nhds).mul_const Q.MInf⁻¹).congr' ?_</span>
+<span class="ln" id="L462"><a class="no" href="#L462">462</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L463"><a class="no" href="#L463">463</a>      <span class="lk">rw</span> [altPsi, ite_eq_left hw]</span>
+<span class="ln" id="L464"><a class="no" href="#L464">464</a>    · <span class="lk">rw</span> [Matrix.mul_assoc, hMInf_mul, Matrix.mul_one]</span>
+<span class="ln" id="L465"><a class="no" href="#L465">465</a>      <span class="lk">refine</span> (hcont.tendsto.mono_left nhdsWithin_le_nhds).congr' ?_</span>
+<span class="ln" id="L466"><a class="no" href="#L466">466</a>      filter_upwards [self_mem_nhdsWithin] <span class="lk">with</span> w hw</span>
+<span class="ln" id="L467"><a class="no" href="#L467">467</a>      <span class="lk">rw</span> [altPsi, ite_eq_right (not_lt.2 (le_of_lt hw))]</span>
+<span class="ln" id="L468"><a class="no" href="#L468">468</a></span>
+<span class="ln" id="L469"><a class="no" href="#L469">469</a><span class="lc">/-- **Holomorphic continuation across `(-∞, 0)`** (Remark 6.4): `Ψ̃` agrees on `{Im ζ ≠ 0}`</span></span>
+<span class="ln" id="L470"><a class="no" href="#L470">470</a><span class="lc">with a function holomorphic on `{ζ | -ζ ∈ slitPlane}` (which contains `(-∞, 0)`). -/</span></span>
+<span class="ln" id="L471"><a id="altPsi_analytic_neg"></a><a class="no" href="#L471">471</a><span class="lk">theorem</span> altPsi_analytic_neg : ∃ Φ : ℂ → Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L472"><a class="no" href="#L472">472</a>    (∀ ζ, -ζ ∈ slitPlane → DifferentiableAt ℂ Φ ζ) ∧</span>
+<span class="ln" id="L473"><a class="no" href="#L473">473</a>    ∀ ζ : ℂ, ζ.im ≠ 0 → Q.altPsi ζ = Φ ζ := <span class="lk">by</span></span>
+<span class="ln" id="L474"><a class="no" href="#L474">474</a>  <span class="lk">obtain</span> ⟨Φ₀, D₁, D₂, hΦ₀, hD₁, hD₂, hfpos, hfneg⟩ := Q.toData.exists_form_neg</span>
+<span class="ln" id="L475"><a class="no" href="#L475">475</a>  <span class="lk">obtain</span> ⟨G₁, G₀, C, C₁, C₂, hconn⟩ := Q.toData.exists_connection Q.two_θ₀ Q.two_θ₁</span>
+<span class="ln" id="L476"><a class="no" href="#L476">476</a>  <span class="lk">have</span> hrel : D₂ = D₁ * Q.MInf := <span class="lk">by</span></span>
+<span class="ln" id="L477"><a class="no" href="#L477">477</a>    <span class="lk">obtain</span> ⟨A, hApos, hAneg⟩ := hconn.negative (-1) (<span class="lk">by</span> norm_num)</span>
+<span class="ln" id="L478"><a class="no" href="#L478">478</a>    <span class="lk">have</span> hs : -((-1 : ℝ) : ℂ) ∈ slitPlane := mem_slitPlane_iff.2 (Or.inl (<span class="lk">by</span> <span class="lk">simp</span>))</span>
+<span class="ln" id="L479"><a class="no" href="#L479">479</a>    <span class="lk">have</span> hc := (hΦ₀ ((-1 : ℝ) : ℂ) hs).1.continuousAt</span>
+<span class="ln" id="L480"><a class="no" href="#L480">480</a>    <span class="lk">have</span> u1 := tendsto_of_formula (S := {z | 0 &lt; z.im}) (Ψ := Q.toData.hgSol)</span>
+<span class="ln" id="L481"><a class="no" href="#L481">481</a>      (F := <span class="lk">fun</span> z ↦ Φ₀ z * D₁) univ_mem (hc.mul continuousAt_const) <span class="lk">fun</span> z _ hi ↦ hfpos z hi</span>
+<span class="ln" id="L482"><a class="no" href="#L482">482</a>    <span class="lk">have</span> u2 := tendsto_of_formula (S := {z | z.im &lt; 0}) (Ψ := Q.toData.hgSol)</span>
+<span class="ln" id="L483"><a class="no" href="#L483">483</a>      (F := <span class="lk">fun</span> z ↦ Φ₀ z * D₂) univ_mem (hc.mul continuousAt_const) <span class="lk">fun</span> z _ hi ↦ hfneg z hi</span>
+<span class="ln" id="L484"><a class="no" href="#L484">484</a>    <span class="lk">have</span> v1 := tendsto_nhds_unique u1 hApos</span>
+<span class="ln" id="L485"><a class="no" href="#L485">485</a>    <span class="lk">have</span> v2 := tendsto_nhds_unique u2 hAneg</span>
+<span class="ln" id="L486"><a class="no" href="#L486">486</a>    <span class="lk">refine</span> mul_cancel_det (hΦ₀ ((-1 : ℝ) : ℂ) hs).2 ?_</span>
+<span class="ln" id="L487"><a class="no" href="#L487">487</a>    <span class="lk">rw</span> [v2, ← v1, Matrix.mul_assoc]; rfl</span>
+<span class="ln" id="L488"><a class="no" href="#L488">488</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> ζ ↦ Φ₀ ζ * D₁, <span class="lk">fun</span> ζ hζ ↦ (hΦ₀ ζ hζ).1.mul_const D₁, <span class="lk">fun</span> ζ hζ ↦ ?_⟩</span>
+<span class="ln" id="L489"><a class="no" href="#L489">489</a>  rcases hζ.lt_or_gt <span class="lk">with</span> hi | hi</span>
+<span class="ln" id="L490"><a class="no" href="#L490">490</a>  · <span class="lk">rw</span> [altPsi, ite_eq_left hi, hfneg ζ hi, hrel, Matrix.mul_assoc, Matrix.mul_assoc,</span>
+<span class="ln" id="L491"><a class="no" href="#L491">491</a>      Matrix.mul_nonsing_inv _ (<span class="lk">by</span> <span class="lk">rw</span> [Q.det_MInf]; <span class="lk">exact</span> isUnit_one), Matrix.mul_one]</span>
+<span class="ln" id="L492"><a class="no" href="#L492">492</a>  · <span class="lk">rw</span> [altPsi, ite_eq_right (not_lt.2 hi.le), hfpos ζ hi]</span>
+<span class="ln" id="L493"><a class="no" href="#L493">493</a></span>
+<span class="ln" id="L494"><a class="no" href="#L494">494</a><span class="lk">end</span> HGParam</span>
+<span class="ln" id="L495"><a class="no" href="#L495">495</a></span>
+<span class="ln" id="L496"><a class="no" href="#L496">496</a><span class="lc">/-! ### Exact Weyl-type sign symmetries (Remark 6.6) -/</span></span>
+<span class="ln" id="L497"><a class="no" href="#L497">497</a></span>
+<span class="ln" id="L498"><a class="no" href="#L498">498</a><span class="lk">namespace</span> HGParam</span>
+<span class="ln" id="L499"><a class="no" href="#L499">499</a></span>
+<span class="ln" id="L500"><a class="no" href="#L500">500</a><span class="lk">variable</span> (Q : HGParam)</span>
+<span class="ln" id="L501"><a class="no" href="#L501">501</a></span>
+<span class="ln" id="L502"><a class="no" href="#L502">502</a><span class="lc">/-- Negating `θ₀` preserves the non-resonance conditions. -/</span></span>
+<span class="ln" id="L503"><a id="negθ₀"></a><a class="no" href="#L503">503</a><span class="lk">def</span> negθ₀ : HGParam <span class="lk">where</span></span>
+<span class="ln" id="L504"><a class="no" href="#L504">504</a>  θ₀ := -Q.θ₀</span>
+<span class="ln" id="L505"><a class="no" href="#L505">505</a>  θ₁ := Q.θ₁</span>
+<span class="ln" id="L506"><a class="no" href="#L506">506</a>  θ := Q.θ</span>
+<span class="ln" id="L507"><a class="no" href="#L507">507</a>  two_θ₀ k h := Q.two_θ₀ (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L508"><a class="no" href="#L508">508</a>  two_θ₁ := Q.two_θ₁</span>
+<span class="ln" id="L509"><a class="no" href="#L509">509</a>  two_θ := Q.two_θ</span>
+<span class="ln" id="L510"><a class="no" href="#L510">510</a>  sum_ppp k h := Q.sum_pmm (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L511"><a class="no" href="#L511">511</a>  sum_ppm k h := Q.sum_pmp (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L512"><a class="no" href="#L512">512</a>  sum_pmp k h := Q.sum_ppm (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L513"><a class="no" href="#L513">513</a>  sum_pmm k h := Q.sum_ppp (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L514"><a class="no" href="#L514">514</a></span>
+<span class="ln" id="L515"><a class="no" href="#L515">515</a><span class="lc">/-- Negating `θ₁` preserves the non-resonance conditions. -/</span></span>
+<span class="ln" id="L516"><a id="negθ₁"></a><a class="no" href="#L516">516</a><span class="lk">def</span> negθ₁ : HGParam <span class="lk">where</span></span>
+<span class="ln" id="L517"><a class="no" href="#L517">517</a>  θ₀ := Q.θ₀</span>
+<span class="ln" id="L518"><a class="no" href="#L518">518</a>  θ₁ := -Q.θ₁</span>
+<span class="ln" id="L519"><a class="no" href="#L519">519</a>  θ := Q.θ</span>
+<span class="ln" id="L520"><a class="no" href="#L520">520</a>  two_θ₀ := Q.two_θ₀</span>
+<span class="ln" id="L521"><a class="no" href="#L521">521</a>  two_θ₁ k h := Q.two_θ₁ (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L522"><a class="no" href="#L522">522</a>  two_θ := Q.two_θ</span>
+<span class="ln" id="L523"><a class="no" href="#L523">523</a>  sum_ppp k h := Q.sum_pmp k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L524"><a class="no" href="#L524">524</a>  sum_ppm k h := Q.sum_pmm k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L525"><a class="no" href="#L525">525</a>  sum_pmp k h := Q.sum_ppp k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L526"><a class="no" href="#L526">526</a>  sum_pmm k h := Q.sum_ppm k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L527"><a class="no" href="#L527">527</a></span>
+<span class="ln" id="L528"><a class="no" href="#L528">528</a><span class="lc">/-- Negating `θ_∞` preserves the non-resonance conditions. -/</span></span>
+<span class="ln" id="L529"><a id="negθ"></a><a class="no" href="#L529">529</a><span class="lk">def</span> negθ : HGParam <span class="lk">where</span></span>
+<span class="ln" id="L530"><a class="no" href="#L530">530</a>  θ₀ := Q.θ₀</span>
+<span class="ln" id="L531"><a class="no" href="#L531">531</a>  θ₁ := Q.θ₁</span>
+<span class="ln" id="L532"><a class="no" href="#L532">532</a>  θ := -Q.θ</span>
+<span class="ln" id="L533"><a class="no" href="#L533">533</a>  two_θ₀ := Q.two_θ₀</span>
+<span class="ln" id="L534"><a class="no" href="#L534">534</a>  two_θ₁ := Q.two_θ₁</span>
+<span class="ln" id="L535"><a class="no" href="#L535">535</a>  two_θ k h := Q.two_θ (-k) (<span class="lk">by</span> push_cast; linear_combination -h)</span>
+<span class="ln" id="L536"><a class="no" href="#L536">536</a>  sum_ppp k h := Q.sum_ppm k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L537"><a class="no" href="#L537">537</a>  sum_ppm k h := Q.sum_ppp k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L538"><a class="no" href="#L538">538</a>  sum_pmp k h := Q.sum_pmm k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L539"><a class="no" href="#L539">539</a>  sum_pmm k h := Q.sum_pmp k (<span class="lk">by</span> linear_combination h)</span>
+<span class="ln" id="L540"><a class="no" href="#L540">540</a></span>
+<span class="ln" id="L541"><a class="no" href="#L541">541</a><span class="lc">/-- **Sign symmetry `θ₀ ↦ -θ₀`** (Remark 6.6): `Ψ(ζ; -θ₀, θ₁, θ_∞) = Ψ(ζ; θ₀, θ₁, θ_∞)`. -/</span></span>
+<span class="ln" id="L542"><a id="hgSol_negθ₀"></a><a class="no" href="#L542">542</a><span class="lk">theorem</span> hgSol_negθ₀ {ζ : ℂ} (hζ : ζ ∈ hgDomain) :</span>
+<span class="ln" id="L543"><a class="no" href="#L543">543</a>    Q.negθ₀.toData.hgSol ζ = Q.toData.hgSol ζ := <span class="lk">by</span></span>
+<span class="ln" id="L544"><a class="no" href="#L544">544</a>  <span class="lk">have</span> hM₁ : Q.negθ₀.M₁ = Q.M₁ := <span class="lk">by</span></span>
+<span class="ln" id="L545"><a class="no" href="#L545">545</a>    <span class="lk">simp</span> only [M₁, negθ₀, mul_neg, Complex.cos_neg]</span>
+<span class="ln" id="L546"><a class="no" href="#L546">546</a>  <span class="lk">have</span> hMInf : Q.negθ₀.MInf = Q.MInf := rfl</span>
+<span class="ln" id="L547"><a class="no" href="#L547">547</a>  <span class="lk">have</span> hM₀ : Q.negθ₀.M₀ = Q.M₀ := <span class="lk">by</span> <span class="lk">rw</span> [M₀, M₀, hM₁, hMInf]</span>
+<span class="ln" id="L548"><a class="no" href="#L548">548</a>  <span class="lk">have</span> hp : ∀ t : ℂ, pCoeff (-Q.θ₀) Q.θ₁ t = pCoeff Q.θ₀ Q.θ₁ t := <span class="lk">fun</span> t ↦ <span class="lk">by</span></span>
+<span class="ln" id="L549"><a class="no" href="#L549">549</a>    <span class="lk">simp</span> only [pCoeff, sub_neg_eq_add, <span class="lk">show</span> 1 - t - Q.θ₁ + -Q.θ₀ = 1 - t - Q.θ₁ - Q.θ₀ <span class="lk">by</span> ring,</span>
+<span class="ln" id="L550"><a class="no" href="#L550">550</a>      <span class="lk">show</span> t - Q.θ₁ + -Q.θ₀ = t - Q.θ₁ - Q.θ₀ <span class="lk">by</span> ring]</span>
+<span class="ln" id="L551"><a class="no" href="#L551">551</a>    ring</span>
+<span class="ln" id="L552"><a class="no" href="#L552">552</a>  <span class="lk">have</span> hcoeff : Q.negθ₀.coeffOne = Q.coeffOne := <span class="lk">by</span></span>
+<span class="ln" id="L553"><a class="no" href="#L553">553</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L554"><a class="no" href="#L554">554</a>      <span class="lk">simp</span> [coeffOne, negθ₀, HGData.a₁, toData, hp]</span>
+<span class="ln" id="L555"><a class="no" href="#L555">555</a>  <span class="lk">have</span> hsol : Q.negθ₀.hgRHP.IsSolution Q.toData.hgSol := <span class="lk">by</span></span>
+<span class="ln" id="L556"><a class="no" href="#L556">556</a>    <span class="lk">have</span> h0 := Q.hgSol_isSolution</span>
+<span class="ln" id="L557"><a class="no" href="#L557">557</a>    <span class="lk">refine</span> ⟨?_, ?_, ?_, ?_⟩</span>
+<span class="ln" id="L558"><a class="no" href="#L558">558</a>    · <span class="lk">exact</span> h0.differentiableOn</span>
+<span class="ln" id="L559"><a class="no" href="#L559">559</a>    · intro k z hz hb</span>
+<span class="ln" id="L560"><a class="no" href="#L560">560</a>      <span class="lk">have</span> hj := h0.hasJump k z hz hb</span>
+<span class="ln" id="L561"><a class="no" href="#L561">561</a>      <span class="lk">simpa</span> [hgRHP, hM₁, hMInf] using hj</span>
+<span class="ln" id="L562"><a class="no" href="#L562">562</a>    · <span class="lk">obtain</span> ⟨⟨G₁, C₁, hG₁, hC₁, hCM₁, hf₁⟩, ⟨G₀, C₀, hG₀, hC₀, hCM₀, hf₀⟩⟩ := Q.hgSol_isLocal</span>
+<span class="ln" id="L563"><a class="no" href="#L563">563</a>      <span class="lk">refine</span> ⟨⟨G₁, C₁, hG₁, hC₁, ?_, hf₁⟩,</span>
+<span class="ln" id="L564"><a class="no" href="#L564">564</a>        ⟨<span class="lk">fun</span> z ↦ G₀ z * hgSigma1, hgSigma1 * C₀, ?_, ?_, ?_, ?_⟩⟩</span>
+<span class="ln" id="L565"><a class="no" href="#L565">565</a>      · <span class="lk">rw</span> [hM₁]; <span class="lk">exact</span> hCM₁</span>
+<span class="ln" id="L566"><a class="no" href="#L566">566</a>      · filter_upwards [hG₀] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L567"><a class="no" href="#L567">567</a>        <span class="lk">exact</span> ⟨hz.1.mul_const _, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.det_mul, det_hgSigma1]; <span class="lk">simp</span> [hz.2]⟩</span>
+<span class="ln" id="L568"><a class="no" href="#L568">568</a>      · <span class="lk">rw</span> [Matrix.det_mul, det_hgSigma1]; <span class="lk">simp</span> [hC₀]</span>
+<span class="ln" id="L569"><a class="no" href="#L569">569</a>      · <span class="lk">rw</span> [hM₀, Matrix.mul_assoc, hCM₀]</span>
+<span class="ln" id="L570"><a class="no" href="#L570">570</a>        change hgSigma1 * (expDiag Q.θ₀ (2 * π * I) * C₀) =</span>
+<span class="ln" id="L571"><a class="no" href="#L571">571</a>          expDiag (-Q.θ₀) (2 * π * I) * (hgSigma1 * C₀)</span>
+<span class="ln" id="L572"><a class="no" href="#L572">572</a>        <span class="lk">rw</span> [← hgSigma1_conj_expDiag, Matrix.mul_assoc, Matrix.mul_assoc,</span>
+<span class="ln" id="L573"><a class="no" href="#L573">573</a>          ← Matrix.mul_assoc hgSigma1 hgSigma1, hgSigma1_sq, Matrix.one_mul]</span>
+<span class="ln" id="L574"><a class="no" href="#L574">574</a>      · filter_upwards [hf₀] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L575"><a class="no" href="#L575">575</a>        <span class="lk">have</span> hstep : ∀ R : Matrix (Fin 2) (Fin 2) ℂ,</span>
+<span class="ln" id="L576"><a class="no" href="#L576">576</a>            G₀ z * hgSigma1 * expDiag (-Q.θ₀) (log z) * (hgSigma1 * R) =</span>
+<span class="ln" id="L577"><a class="no" href="#L577">577</a>              G₀ z * expDiag Q.θ₀ (log z) * R := <span class="lk">fun</span> R ↦ <span class="lk">by</span></span>
+<span class="ln" id="L578"><a class="no" href="#L578">578</a>          <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L579"><a class="no" href="#L579">579</a>          <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 (expDiag (-Q.θ₀) (log z)),</span>
+<span class="ln" id="L580"><a class="no" href="#L580">580</a>            ← Matrix.mul_assoc (hgSigma1 * expDiag (-Q.θ₀) (log z)) hgSigma1,</span>
+<span class="ln" id="L581"><a class="no" href="#L581">581</a>            hgSigma1_conj_expDiag, neg_neg]</span>
+<span class="ln" id="L582"><a class="no" href="#L582">582</a>        <span class="lk">refine</span> ⟨<span class="lk">fun</span> hi ↦ <span class="lk">by</span> <span class="lk">rw</span> [hz.1 hi]; <span class="lk">exact</span> (hstep C₀).symm, <span class="lk">fun</span> hi ↦ ?_⟩</span>
+<span class="ln" id="L583"><a class="no" href="#L583">583</a>        <span class="lk">rw</span> [hz.2 hi, hM₁, Matrix.mul_assoc hgSigma1 C₀]</span>
+<span class="ln" id="L584"><a class="no" href="#L584">584</a>        <span class="lk">exact</span> (hstep (C₀ * Q.M₁⁻¹)).symm</span>
+<span class="ln" id="L585"><a class="no" href="#L585">585</a>    · <span class="lk">have</span> hat : Q.negθ₀.hgRHP.atInfinity = Q.hgRHP.atInfinity := <span class="lk">by</span></span>
+<span class="ln" id="L586"><a class="no" href="#L586">586</a>        <span class="lk">simp</span> only [ModelRHP.atInfinity, hgRHP_contour]</span>
+<span class="ln" id="L587"><a class="no" href="#L587">587</a>      <span class="lk">rw</span> [hat]</span>
+<span class="ln" id="L588"><a class="no" href="#L588">588</a>      <span class="lk">refine</span> h0.isBigO.congr_left <span class="lk">fun</span> z ↦ ?_</span>
+<span class="ln" id="L589"><a class="no" href="#L589">589</a>      change _ = (1 : Matrix (Fin 2) (Fin 2) ℂ)⁻¹ * Q.toData.hgSol z *</span>
+<span class="ln" id="L590"><a class="no" href="#L590">590</a>          (expDiag Q.θ (-log z))⁻¹ - (1 + z⁻¹ • Q.negθ₀.coeffOne)</span>
+<span class="ln" id="L591"><a class="no" href="#L591">591</a>      <span class="lk">rw</span> [hcoeff]; rfl</span>
+<span class="ln" id="L592"><a class="no" href="#L592">592</a>  <span class="lk">exact</span> (Q.negθ₀.hgRHP_unique hsol ζ hζ).symm</span>
+<span class="ln" id="L593"><a class="no" href="#L593">593</a></span>
+<span class="ln" id="L594"><a class="no" href="#L594">594</a><span class="lc">/-- **Sign symmetry `θ_∞ ↦ -θ_∞`** (Remark 6.6):</span></span>
+<span class="ln" id="L595"><a class="no" href="#L595">595</a><span class="lc">`Ψ(ζ; θ₀, θ₁, -θ_∞) = σ₁ Ψ(ζ; θ₀, θ₁, θ_∞) σ₁`. -/</span></span>
+<span class="ln" id="L596"><a id="hgSol_negθ"></a><a class="no" href="#L596">596</a><span class="lk">theorem</span> hgSol_negθ {ζ : ℂ} (hζ : ζ ∈ hgDomain) :</span>
+<span class="ln" id="L597"><a class="no" href="#L597">597</a>    Q.negθ.toData.hgSol ζ = hgSigma1 * Q.toData.hgSol ζ * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L598"><a class="no" href="#L598">598</a>  <span class="lk">have</span> hMInf : Q.negθ.MInf = hgSigma1 * Q.MInf * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L599"><a class="no" href="#L599">599</a>    <span class="lk">rw</span> [MInf, MInf, negθ, hgSigma1_conj_expDiag]</span>
+<span class="ln" id="L600"><a class="no" href="#L600">600</a>  <span class="lk">have</span> hM₁ : Q.negθ.M₁ = hgSigma1 * Q.M₁ * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L601"><a class="no" href="#L601">601</a>    <span class="lk">have</span> hcos1 : cos (2 * π * (-Q.θ - Q.θ₁)) = cos (2 * π * (Q.θ + Q.θ₁)) := <span class="lk">by</span></span>
+<span class="ln" id="L602"><a class="no" href="#L602">602</a>      <span class="lk">rw</span> [<span class="lk">show</span> 2 * π * (-Q.θ - Q.θ₁) = -(2 * π * (Q.θ + Q.θ₁)) <span class="lk">by</span> ring, Complex.cos_neg]</span>
+<span class="ln" id="L603"><a class="no" href="#L603">603</a>    <span class="lk">have</span> hcos2 : cos (2 * π * (-Q.θ + Q.θ₁)) = cos (2 * π * (Q.θ - Q.θ₁)) := <span class="lk">by</span></span>
+<span class="ln" id="L604"><a class="no" href="#L604">604</a>      <span class="lk">rw</span> [<span class="lk">show</span> 2 * π * (-Q.θ + Q.θ₁) = -(2 * π * (Q.θ - Q.θ₁)) <span class="lk">by</span> ring, Complex.cos_neg]</span>
+<span class="ln" id="L605"><a class="no" href="#L605">605</a>    ext i j</span>
+<span class="ln" id="L606"><a class="no" href="#L606">606</a>    fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L607"><a class="no" href="#L607">607</a>      <span class="lk">simp</span> [M₁, negθ, hgSigma1, hcos1, hcos2, Matrix.mul_apply, Fin.sum_univ_two] &lt;;&gt; ring</span>
+<span class="ln" id="L608"><a class="no" href="#L608">608</a>  <span class="lk">have</span> hM₁_inv : Q.negθ.M₁⁻¹ = hgSigma1 * Q.M₁⁻¹ * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L609"><a class="no" href="#L609">609</a>    <span class="lk">rw</span> [hM₁, Matrix.mul_inv_rev, Matrix.mul_inv_rev, Matrix.inv_eq_right_inv hgSigma1_sq,</span>
+<span class="ln" id="L610"><a class="no" href="#L610">610</a>      Matrix.mul_assoc]</span>
+<span class="ln" id="L611"><a class="no" href="#L611">611</a>  <span class="lk">have</span> hM₀ : Q.negθ.M₀ = hgSigma1 * Q.M₀ * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L612"><a class="no" href="#L612">612</a>    <span class="lk">rw</span> [M₀, M₀, hM₁_inv, hMInf, Matrix.mul_inv_rev, Matrix.mul_inv_rev,</span>
+<span class="ln" id="L613"><a class="no" href="#L613">613</a>      Matrix.inv_eq_right_inv hgSigma1_sq]</span>
+<span class="ln" id="L614"><a class="no" href="#L614">614</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L615"><a class="no" href="#L615">615</a>    <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 hgSigma1, hgSigma1_sq, Matrix.one_mul]</span>
+<span class="ln" id="L616"><a class="no" href="#L616">616</a>  <span class="lk">have</span> hcoeff : Q.negθ.coeffOne = hgSigma1 * Q.coeffOne * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L617"><a class="no" href="#L617">617</a>    <span class="lk">have</span> ha : Q.negθ.toData.a₁ = -Q.toData.a₁ := <span class="lk">by</span></span>
+<span class="ln" id="L618"><a class="no" href="#L618">618</a>      <span class="lk">simp</span> [negθ, toData, HGData.a₁]; ring</span>
+<span class="ln" id="L619"><a class="no" href="#L619">619</a>    <span class="lk">rw</span> [coeffOne, coeffOne, ha]</span>
+<span class="ln" id="L620"><a class="no" href="#L620">620</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L621"><a class="no" href="#L621">621</a>      <span class="lk">simp</span> [negθ, hgSigma1, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L622"><a class="no" href="#L622">622</a>  <span class="lk">have</span> hsol : Q.negθ.hgRHP.IsSolution <span class="lk">fun</span> z ↦ hgSigma1 * Q.toData.hgSol z * hgSigma1 := <span class="lk">by</span></span>
+<span class="ln" id="L623"><a class="no" href="#L623">623</a>    <span class="lk">refine</span> Q.hgSol_isSolution.sandwich (R' := Q.negθ.hgRHP) rfl hgSigma1_sq (<span class="lk">fun</span> k z ↦ ?_)</span>
+<span class="ln" id="L624"><a class="no" href="#L624">624</a>      (<span class="lk">fun</span> _ ↦ ?_) (<span class="lk">fun</span> z ↦ ?_) (<span class="lk">fun</span> z ↦ ?_) rfl ?_</span>
+<span class="ln" id="L625"><a class="no" href="#L625">625</a>    · change (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.negθ.M₁⁻¹ <span class="lk">else</span> Q.negθ.MInf) =</span>
+<span class="ln" id="L626"><a class="no" href="#L626">626</a>        hgSigma1 * (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.M₁⁻¹ <span class="lk">else</span> Q.MInf) * hgSigma1</span>
+<span class="ln" id="L627"><a class="no" href="#L627">627</a>      split_ifs</span>
+<span class="ln" id="L628"><a class="no" href="#L628">628</a>      · <span class="lk">exact</span> hM₁_inv</span>
+<span class="ln" id="L629"><a class="no" href="#L629">629</a>      · <span class="lk">exact</span> hMInf</span>
+<span class="ln" id="L630"><a class="no" href="#L630">630</a>    · change (1 : Matrix (Fin 2) (Fin 2) ℂ) = hgSigma1 * 1 * hgSigma1</span>
+<span class="ln" id="L631"><a class="no" href="#L631">631</a>      <span class="lk">rw</span> [Matrix.mul_one, hgSigma1_sq]</span>
+<span class="ln" id="L632"><a class="no" href="#L632">632</a>    · change expDiag (-Q.θ) (-log z) = hgSigma1 * expDiag Q.θ (-log z) * hgSigma1</span>
+<span class="ln" id="L633"><a class="no" href="#L633">633</a>      <span class="lk">exact</span> (hgSigma1_conj_expDiag Q.θ (-log z)).symm</span>
+<span class="ln" id="L634"><a class="no" href="#L634">634</a>    · change 1 + z⁻¹ • Q.negθ.coeffOne = hgSigma1 * (1 + z⁻¹ • Q.coeffOne) * hgSigma1</span>
+<span class="ln" id="L635"><a class="no" href="#L635">635</a>      <span class="lk">rw</span> [Matrix.mul_add, Matrix.add_mul, Matrix.mul_one, hgSigma1_sq, Matrix.mul_smul,</span>
+<span class="ln" id="L636"><a class="no" href="#L636">636</a>        Matrix.smul_mul, hcoeff]</span>
+<span class="ln" id="L637"><a class="no" href="#L637">637</a>    · <span class="lk">obtain</span> ⟨⟨G₁, C₁, hG₁, hC₁, hCM₁, hf₁⟩, ⟨G₀, C₀, hG₀, hC₀, hCM₀, hf₀⟩⟩ := Q.hgSol_isLocal</span>
+<span class="ln" id="L638"><a class="no" href="#L638">638</a>      <span class="lk">refine</span> ⟨⟨<span class="lk">fun</span> z ↦ hgSigma1 * G₁ z, C₁ * hgSigma1, ?_, ?_, ?_, ?_⟩,</span>
+<span class="ln" id="L639"><a class="no" href="#L639">639</a>        ⟨<span class="lk">fun</span> z ↦ hgSigma1 * G₀ z, C₀ * hgSigma1, ?_, ?_, ?_, ?_⟩⟩</span>
+<span class="ln" id="L640"><a class="no" href="#L640">640</a>      · filter_upwards [hG₁] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L641"><a class="no" href="#L641">641</a>        <span class="lk">exact</span> ⟨hz.1.const_mul _, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.det_mul, det_hgSigma1]; <span class="lk">simp</span> [hz.2]⟩</span>
+<span class="ln" id="L642"><a class="no" href="#L642">642</a>      · <span class="lk">rw</span> [Matrix.det_mul, det_hgSigma1]; <span class="lk">simp</span> [hC₁]</span>
+<span class="ln" id="L643"><a class="no" href="#L643">643</a>      · <span class="lk">rw</span> [hM₁]</span>
+<span class="ln" id="L644"><a class="no" href="#L644">644</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L645"><a class="no" href="#L645">645</a>        <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 hgSigma1, hgSigma1_sq, Matrix.one_mul,</span>
+<span class="ln" id="L646"><a class="no" href="#L646">646</a>          ← Matrix.mul_assoc C₁ Q.M₁, hCM₁, Matrix.mul_assoc]; rfl</span>
+<span class="ln" id="L647"><a class="no" href="#L647">647</a>      · filter_upwards [hf₁] <span class="lk">with</span> z hz hd</span>
+<span class="ln" id="L648"><a class="no" href="#L648">648</a>        <span class="lk">rw</span> [hz hd]; <span class="lk">simp</span> only [Matrix.mul_assoc]; rfl</span>
+<span class="ln" id="L649"><a class="no" href="#L649">649</a>      · filter_upwards [hG₀] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L650"><a class="no" href="#L650">650</a>        <span class="lk">exact</span> ⟨hz.1.const_mul _, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.det_mul, det_hgSigma1]; <span class="lk">simp</span> [hz.2]⟩</span>
+<span class="ln" id="L651"><a class="no" href="#L651">651</a>      · <span class="lk">rw</span> [Matrix.det_mul, det_hgSigma1]; <span class="lk">simp</span> [hC₀]</span>
+<span class="ln" id="L652"><a class="no" href="#L652">652</a>      · <span class="lk">rw</span> [hM₀]</span>
+<span class="ln" id="L653"><a class="no" href="#L653">653</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L654"><a class="no" href="#L654">654</a>        <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 hgSigma1, hgSigma1_sq, Matrix.one_mul,</span>
+<span class="ln" id="L655"><a class="no" href="#L655">655</a>          ← Matrix.mul_assoc C₀ Q.M₀, hCM₀, Matrix.mul_assoc]; rfl</span>
+<span class="ln" id="L656"><a class="no" href="#L656">656</a>      · filter_upwards [hf₀] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L657"><a class="no" href="#L657">657</a>        <span class="lk">refine</span> ⟨<span class="lk">fun</span> hi ↦ <span class="lk">by</span> <span class="lk">rw</span> [hz.1 hi]; <span class="lk">simp</span> only [Matrix.mul_assoc]; rfl, <span class="lk">fun</span> hi ↦ ?_⟩</span>
+<span class="ln" id="L658"><a class="no" href="#L658">658</a>        <span class="lk">rw</span> [hz.2 hi, hM₁_inv]</span>
+<span class="ln" id="L659"><a class="no" href="#L659">659</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L660"><a class="no" href="#L660">660</a>        <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 hgSigma1, hgSigma1_sq, Matrix.one_mul]; rfl</span>
+<span class="ln" id="L661"><a class="no" href="#L661">661</a>  <span class="lk">exact</span> (Q.negθ.hgRHP_unique hsol ζ hζ).symm</span>
+<span class="ln" id="L662"><a class="no" href="#L662">662</a></span>
+<span class="ln" id="L663"><a class="no" href="#L663">663</a><span class="lc">/-- The squared gauge factor `κ²` for the `θ₁ ↦ -θ₁` symmetry (Remark 6.6). -/</span></span>
+<span class="ln" id="L664"><a id="kappaSq"></a><a class="no" href="#L664">664</a><span class="lk">noncomputable</span> <span class="lk">def</span> kappaSq : ℂ :=</span>
+<span class="ln" id="L665"><a class="no" href="#L665">665</a>  (sin (π * (Q.θ + Q.θ₁ + Q.θ₀)) * sin (π * (Q.θ + Q.θ₁ - Q.θ₀))) /</span>
+<span class="ln" id="L666"><a class="no" href="#L666">666</a>    (sin (π * (Q.θ - Q.θ₁ + Q.θ₀)) * sin (π * (Q.θ - Q.θ₁ - Q.θ₀)))</span>
+<span class="ln" id="L667"><a class="no" href="#L667">667</a></span>
+<span class="ln" id="L668"><a id="sin_pi_ne_zero_of_ne_int"></a><a class="no" href="#L668">668</a><span class="lk">private</span> <span class="lk">theorem</span> sin_pi_ne_zero_of_ne_int {z : ℂ} (h : ∀ k : ℤ, z ≠ k) : sin (π * z) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L669"><a class="no" href="#L669">669</a>  intro h0</span>
+<span class="ln" id="L670"><a class="no" href="#L670">670</a>  <span class="lk">obtain</span> ⟨k, hk⟩ := Complex.sin_eq_zero_iff.1 h0</span>
+<span class="ln" id="L671"><a class="no" href="#L671">671</a>  <span class="lk">have</span> hπ : (π : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast Real.pi_ne_zero</span>
+<span class="ln" id="L672"><a class="no" href="#L672">672</a>  <span class="lk">exact</span> h k (mul_left_cancel₀ hπ (<span class="lk">by</span> linear_combination hk))</span>
+<span class="ln" id="L673"><a class="no" href="#L673">673</a></span>
+<span class="ln" id="L674"><a id="kappaSq_ne_zero"></a><a class="no" href="#L674">674</a><span class="lk">theorem</span> kappaSq_ne_zero : Q.kappaSq ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L675"><a class="no" href="#L675">675</a>  <span class="lk">obtain</span> ⟨n1, n2, n3, n4⟩ := Q.ne_int</span>
+<span class="ln" id="L676"><a class="no" href="#L676">676</a>  <span class="lk">exact</span> div_ne_zero</span>
+<span class="ln" id="L677"><a class="no" href="#L677">677</a>    (mul_ne_zero (sin_pi_ne_zero_of_ne_int n1) (sin_pi_ne_zero_of_ne_int n2))</span>
+<span class="ln" id="L678"><a class="no" href="#L678">678</a>    (mul_ne_zero (sin_pi_ne_zero_of_ne_int n4) (sin_pi_ne_zero_of_ne_int n3))</span>
+<span class="ln" id="L679"><a class="no" href="#L679">679</a></span>
+<span class="ln" id="L680"><a id="pCoeff_negθ₁"></a><a class="no" href="#L680">680</a><span class="lk">private</span> <span class="lk">theorem</span> pCoeff_negθ₁ :</span>
+<span class="ln" id="L681"><a class="no" href="#L681">681</a>    pCoeff Q.θ₀ (-Q.θ₁) Q.θ = Q.kappaSq * pCoeff Q.θ₀ Q.θ₁ Q.θ := <span class="lk">by</span></span>
+<span class="ln" id="L682"><a class="no" href="#L682">682</a>  <span class="lk">obtain</span> ⟨n1, n2, n3, n4⟩ := Q.ne_int</span>
+<span class="ln" id="L683"><a class="no" href="#L683">683</a>  <span class="lk">have</span> r1 := Gamma_reflection n1</span>
+<span class="ln" id="L684"><a class="no" href="#L684">684</a>  <span class="lk">have</span> r2 := Gamma_reflection n2</span>
+<span class="ln" id="L685"><a class="no" href="#L685">685</a>  <span class="lk">have</span> r3 := Gamma_reflection n3</span>
+<span class="ln" id="L686"><a class="no" href="#L686">686</a>  <span class="lk">have</span> r4 := Gamma_reflection n4</span>
+<span class="ln" id="L687"><a class="no" href="#L687">687</a>  <span class="lk">have</span> hπ : (π : ℂ) ≠ 0 := <span class="lk">by</span> exact_mod_cast Real.pi_ne_zero</span>
+<span class="ln" id="L688"><a class="no" href="#L688">688</a>  <span class="lk">have</span> s1 := sin_pi_ne_zero_of_ne_int n1</span>
+<span class="ln" id="L689"><a class="no" href="#L689">689</a>  <span class="lk">have</span> s2 := sin_pi_ne_zero_of_ne_int n2</span>
+<span class="ln" id="L690"><a class="no" href="#L690">690</a>  <span class="lk">have</span> s3 := sin_pi_ne_zero_of_ne_int n3</span>
+<span class="ln" id="L691"><a class="no" href="#L691">691</a>  <span class="lk">have</span> s4 := sin_pi_ne_zero_of_ne_int n4</span>
+<span class="ln" id="L692"><a class="no" href="#L692">692</a>  <span class="lk">have</span> g1 := Gamma_ne_zero_of_int n1</span>
+<span class="ln" id="L693"><a class="no" href="#L693">693</a>  <span class="lk">have</span> g2 := Gamma_ne_zero_of_int n2</span>
+<span class="ln" id="L694"><a class="no" href="#L694">694</a>  <span class="lk">have</span> g3 := Gamma_ne_zero_of_int n3</span>
+<span class="ln" id="L695"><a class="no" href="#L695">695</a>  <span class="lk">have</span> g4 := Gamma_ne_zero_of_int n4</span>
+<span class="ln" id="L696"><a class="no" href="#L696">696</a>  <span class="lk">have</span> e1 : 1 - Q.θ - -Q.θ₁ - Q.θ₀ = 1 - (Q.θ - Q.θ₁ + Q.θ₀) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L697"><a class="no" href="#L697">697</a>  <span class="lk">have</span> e2 : 1 - Q.θ - -Q.θ₁ + Q.θ₀ = 1 - (Q.θ - Q.θ₁ - Q.θ₀) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L698"><a class="no" href="#L698">698</a>  <span class="lk">have</span> e3 : Q.θ - -Q.θ₁ - Q.θ₀ = Q.θ + Q.θ₁ - Q.θ₀ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L699"><a class="no" href="#L699">699</a>  <span class="lk">have</span> e4 : Q.θ - -Q.θ₁ + Q.θ₀ = Q.θ + Q.θ₁ + Q.θ₀ := <span class="lk">by</span> ring</span>
+<span class="ln" id="L700"><a class="no" href="#L700">700</a>  <span class="lk">have</span> e5 : 1 - Q.θ - Q.θ₁ - Q.θ₀ = 1 - (Q.θ + Q.θ₁ + Q.θ₀) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L701"><a class="no" href="#L701">701</a>  <span class="lk">have</span> e6 : 1 - Q.θ - Q.θ₁ + Q.θ₀ = 1 - (Q.θ + Q.θ₁ - Q.θ₀) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L702"><a class="no" href="#L702">702</a>  <span class="lk">rw</span> [pCoeff, pCoeff, kappaSq, e1, e2, e3, e4, e5, e6]</span>
+<span class="ln" id="L703"><a class="no" href="#L703">703</a>  <span class="lk">have</span> f1 : Gamma (1 - (Q.θ + Q.θ₁ + Q.θ₀)) =</span>
+<span class="ln" id="L704"><a class="no" href="#L704">704</a>      π / (Gamma (Q.θ + Q.θ₁ + Q.θ₀) * sin (π * (Q.θ + Q.θ₁ + Q.θ₀))) :=</span>
+<span class="ln" id="L705"><a class="no" href="#L705">705</a>    eq_div_of_mul_eq (mul_ne_zero g1 s1) (<span class="lk">by</span> linear_combination r1)</span>
+<span class="ln" id="L706"><a class="no" href="#L706">706</a>  <span class="lk">have</span> f2 : Gamma (1 - (Q.θ + Q.θ₁ - Q.θ₀)) =</span>
+<span class="ln" id="L707"><a class="no" href="#L707">707</a>      π / (Gamma (Q.θ + Q.θ₁ - Q.θ₀) * sin (π * (Q.θ + Q.θ₁ - Q.θ₀))) :=</span>
+<span class="ln" id="L708"><a class="no" href="#L708">708</a>    eq_div_of_mul_eq (mul_ne_zero g2 s2) (<span class="lk">by</span> linear_combination r2)</span>
+<span class="ln" id="L709"><a class="no" href="#L709">709</a>  <span class="lk">have</span> f3 : Gamma (1 - (Q.θ - Q.θ₁ - Q.θ₀)) =</span>
+<span class="ln" id="L710"><a class="no" href="#L710">710</a>      π / (Gamma (Q.θ - Q.θ₁ - Q.θ₀) * sin (π * (Q.θ - Q.θ₁ - Q.θ₀))) :=</span>
+<span class="ln" id="L711"><a class="no" href="#L711">711</a>    eq_div_of_mul_eq (mul_ne_zero g3 s3) (<span class="lk">by</span> linear_combination r3)</span>
+<span class="ln" id="L712"><a class="no" href="#L712">712</a>  <span class="lk">have</span> f4 : Gamma (1 - (Q.θ - Q.θ₁ + Q.θ₀)) =</span>
+<span class="ln" id="L713"><a class="no" href="#L713">713</a>      π / (Gamma (Q.θ - Q.θ₁ + Q.θ₀) * sin (π * (Q.θ - Q.θ₁ + Q.θ₀))) :=</span>
+<span class="ln" id="L714"><a class="no" href="#L714">714</a>    eq_div_of_mul_eq (mul_ne_zero g4 s4) (<span class="lk">by</span> linear_combination r4)</span>
+<span class="ln" id="L715"><a class="no" href="#L715">715</a>  <span class="lk">rw</span> [f1, f2, f3, f4]</span>
+<span class="ln" id="L716"><a class="no" href="#L716">716</a>  field_simp [g1, g2, g3, g4, s1, s2, s3, s4]</span>
+<span class="ln" id="L717"><a class="no" href="#L717">717</a></span>
+<span class="ln" id="L718"><a class="no" href="#L718">718</a><span class="lc">/-- **Sign symmetry `θ₁ ↦ -θ₁`** (Remark 6.6): for `κ² = Q.kappaSq`,</span></span>
+<span class="ln" id="L719"><a class="no" href="#L719">719</a><span class="lc">`Ψ(ζ; θ₀, -θ₁, θ_∞) = κ^{σ₃} Ψ(ζ; θ₀, θ₁, θ_∞) κ^{-σ₃}`. -/</span></span>
+<span class="ln" id="L720"><a id="hgSol_negθ₁"></a><a class="no" href="#L720">720</a><span class="lk">theorem</span> hgSol_negθ₁ {κ : ℂ} (hκ : κ ^ 2 = Q.kappaSq) {ζ : ℂ} (hζ : ζ ∈ hgDomain) :</span>
+<span class="ln" id="L721"><a class="no" href="#L721">721</a>    Q.negθ₁.toData.hgSol ζ = hgDiag κ * Q.toData.hgSol ζ * hgDiag κ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L722"><a class="no" href="#L722">722</a>  <span class="lk">have</span> hκ0 : κ ≠ 0 := <span class="lk">fun</span> h ↦ Q.kappaSq_ne_zero (<span class="lk">by</span> <span class="lk">rw</span> [← hκ, h]; <span class="lk">simp</span>)</span>
+<span class="ln" id="L723"><a class="no" href="#L723">723</a>  <span class="lk">have</span> hcos_p : cos (2 * π * Q.θ₀) - cos (2 * π * (Q.θ + Q.θ₁)) =</span>
+<span class="ln" id="L724"><a class="no" href="#L724">724</a>      2 * sin (π * (Q.θ + Q.θ₁ + Q.θ₀)) * sin (π * (Q.θ + Q.θ₁ - Q.θ₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L725"><a class="no" href="#L725">725</a>    <span class="lk">rw</span> [cos_sub_cos,</span>
+<span class="ln" id="L726"><a class="no" href="#L726">726</a>      <span class="lk">show</span> (2 * π * Q.θ₀ + 2 * π * (Q.θ + Q.θ₁)) / 2 = π * (Q.θ + Q.θ₁ + Q.θ₀) <span class="lk">by</span> ring,</span>
+<span class="ln" id="L727"><a class="no" href="#L727">727</a>      <span class="lk">show</span> (2 * π * Q.θ₀ - 2 * π * (Q.θ + Q.θ₁)) / 2 = -(π * (Q.θ + Q.θ₁ - Q.θ₀)) <span class="lk">by</span> ring,</span>
+<span class="ln" id="L728"><a class="no" href="#L728">728</a>      Complex.sin_neg]</span>
+<span class="ln" id="L729"><a class="no" href="#L729">729</a>    ring</span>
+<span class="ln" id="L730"><a class="no" href="#L730">730</a>  <span class="lk">have</span> hcos_m : cos (2 * π * Q.θ₀) - cos (2 * π * (Q.θ - Q.θ₁)) =</span>
+<span class="ln" id="L731"><a class="no" href="#L731">731</a>      2 * sin (π * (Q.θ - Q.θ₁ + Q.θ₀)) * sin (π * (Q.θ - Q.θ₁ - Q.θ₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L732"><a class="no" href="#L732">732</a>    <span class="lk">rw</span> [cos_sub_cos,</span>
+<span class="ln" id="L733"><a class="no" href="#L733">733</a>      <span class="lk">show</span> (2 * π * Q.θ₀ + 2 * π * (Q.θ - Q.θ₁)) / 2 = π * (Q.θ - Q.θ₁ + Q.θ₀) <span class="lk">by</span> ring,</span>
+<span class="ln" id="L734"><a class="no" href="#L734">734</a>      <span class="lk">show</span> (2 * π * Q.θ₀ - 2 * π * (Q.θ - Q.θ₁)) / 2 = -(π * (Q.θ - Q.θ₁ - Q.θ₀)) <span class="lk">by</span> ring,</span>
+<span class="ln" id="L735"><a class="no" href="#L735">735</a>      Complex.sin_neg]</span>
+<span class="ln" id="L736"><a class="no" href="#L736">736</a>    ring</span>
+<span class="ln" id="L737"><a class="no" href="#L737">737</a>  <span class="lk">obtain</span> ⟨n1, n2, n3, n4⟩ := Q.ne_int</span>
+<span class="ln" id="L738"><a class="no" href="#L738">738</a>  <span class="lk">have</span> hs1 := sin_pi_ne_zero_of_ne_int n1</span>
+<span class="ln" id="L739"><a class="no" href="#L739">739</a>  <span class="lk">have</span> hs2 := sin_pi_ne_zero_of_ne_int n2</span>
+<span class="ln" id="L740"><a class="no" href="#L740">740</a>  <span class="lk">have</span> hs3 := sin_pi_ne_zero_of_ne_int n3</span>
+<span class="ln" id="L741"><a class="no" href="#L741">741</a>  <span class="lk">have</span> hs4 := sin_pi_ne_zero_of_ne_int n4</span>
+<span class="ln" id="L742"><a class="no" href="#L742">742</a>  <span class="lk">have</span> hM₁ : Q.negθ₁.M₁ = hgDiag κ * Q.M₁ * hgDiag κ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L743"><a class="no" href="#L743">743</a>    ext i j</span>
+<span class="ln" id="L744"><a class="no" href="#L744">744</a>    fin_cases i &lt;;&gt; fin_cases j</span>
+<span class="ln" id="L745"><a class="no" href="#L745">745</a>    · <span class="lk">simp</span> [M₁, negθ₁, hgDiag, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L746"><a class="no" href="#L746">746</a>      field_simp [hκ0]</span>
+<span class="ln" id="L747"><a class="no" href="#L747">747</a>    · <span class="lk">simp</span> [M₁, negθ₁, hgDiag, Matrix.mul_apply, Fin.sum_univ_two, sub_neg_eq_add]</span>
+<span class="ln" id="L748"><a class="no" href="#L748">748</a>      <span class="lk">have</span> h1 : κ * ((sin (2 * π * Q.θ))⁻¹ * I *</span>
+<span class="ln" id="L749"><a class="no" href="#L749">749</a>          (cos (2 * π * Q.θ₀) - cos (2 * π * (Q.θ - Q.θ₁)))) * κ =</span>
+<span class="ln" id="L750"><a class="no" href="#L750">750</a>          (sin (2 * π * Q.θ))⁻¹ * I *</span>
+<span class="ln" id="L751"><a class="no" href="#L751">751</a>            (κ ^ 2 * (cos (2 * π * Q.θ₀) - cos (2 * π * (Q.θ - Q.θ₁)))) := <span class="lk">by</span> ring</span>
+<span class="ln" id="L752"><a class="no" href="#L752">752</a>      <span class="lk">rw</span> [h1, hκ, kappaSq, hcos_p, hcos_m]</span>
+<span class="ln" id="L753"><a class="no" href="#L753">753</a>      congr 1; field_simp [hs3, hs4]</span>
+<span class="ln" id="L754"><a class="no" href="#L754">754</a>    · <span class="lk">simp</span> [M₁, negθ₁, hgDiag, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L755"><a class="no" href="#L755">755</a>      <span class="lk">have</span> h1 : κ⁻¹ * ((sin (2 * π * Q.θ))⁻¹ * I *</span>
+<span class="ln" id="L756"><a class="no" href="#L756">756</a>          (cos (2 * π * (Q.θ + Q.θ₁)) - cos (2 * π * Q.θ₀))) * κ⁻¹ =</span>
+<span class="ln" id="L757"><a class="no" href="#L757">757</a>          (sin (2 * π * Q.θ))⁻¹ * I *</span>
+<span class="ln" id="L758"><a class="no" href="#L758">758</a>            ((κ ^ 2)⁻¹ * (-(cos (2 * π * Q.θ₀) - cos (2 * π * (Q.θ + Q.θ₁))))) := <span class="lk">by</span></span>
+<span class="ln" id="L759"><a class="no" href="#L759">759</a>        <span class="lk">rw</span> [sq, mul_inv]; ring</span>
+<span class="ln" id="L760"><a class="no" href="#L760">760</a>      <span class="lk">have</span> h2 : cos (2 * π * (Q.θ + -Q.θ₁)) - cos (2 * π * Q.θ₀) =</span>
+<span class="ln" id="L761"><a class="no" href="#L761">761</a>          -(cos (2 * π * Q.θ₀) - cos (2 * π * (Q.θ - Q.θ₁))) := <span class="lk">by</span> ring_nf</span>
+<span class="ln" id="L762"><a class="no" href="#L762">762</a>      <span class="lk">rw</span> [h1, h2, hκ, kappaSq, hcos_p, hcos_m]</span>
+<span class="ln" id="L763"><a class="no" href="#L763">763</a>      congr 1; field_simp [hs1, hs2, hs3, hs4]</span>
+<span class="ln" id="L764"><a class="no" href="#L764">764</a>    · <span class="lk">simp</span> [M₁, negθ₁, hgDiag, Matrix.mul_apply, Fin.sum_univ_two]</span>
+<span class="ln" id="L765"><a class="no" href="#L765">765</a>      field_simp [hκ0]</span>
+<span class="ln" id="L766"><a class="no" href="#L766">766</a>  <span class="lk">have</span> hM₁_inv : Q.negθ₁.M₁⁻¹ = hgDiag κ * Q.M₁⁻¹ * hgDiag κ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L767"><a class="no" href="#L767">767</a>    <span class="lk">rw</span> [hM₁, Matrix.mul_inv_rev, Matrix.mul_inv_rev, hgDiag_inv hκ0, hgDiag_inv (inv_ne_zero hκ0),</span>
+<span class="ln" id="L768"><a class="no" href="#L768">768</a>      inv_inv, Matrix.mul_assoc]</span>
+<span class="ln" id="L769"><a class="no" href="#L769">769</a>  <span class="lk">have</span> hMInf : Q.negθ₁.MInf = hgDiag κ * Q.MInf * hgDiag κ⁻¹ :=</span>
+<span class="ln" id="L770"><a class="no" href="#L770">770</a>    (hgDiag_conj_expDiag hκ0 Q.θ (2 * π * I)).symm</span>
+<span class="ln" id="L771"><a class="no" href="#L771">771</a>  <span class="lk">have</span> hM₀ : Q.negθ₁.M₀ = hgDiag κ * Q.M₀ * hgDiag κ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L772"><a class="no" href="#L772">772</a>    <span class="lk">rw</span> [M₀, M₀, hM₁_inv, hMInf, Matrix.mul_inv_rev, Matrix.mul_inv_rev, hgDiag_inv hκ0,</span>
+<span class="ln" id="L773"><a class="no" href="#L773">773</a>      hgDiag_inv (inv_ne_zero hκ0), inv_inv]</span>
+<span class="ln" id="L774"><a class="no" href="#L774">774</a>    <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L775"><a class="no" href="#L775">775</a>    <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag κ⁻¹) (hgDiag κ), hgDiag_inv_mul hκ0, Matrix.one_mul]</span>
+<span class="ln" id="L776"><a class="no" href="#L776">776</a>  <span class="lk">have</span> hkappa_negθ : Q.negθ.kappaSq = Q.kappaSq⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L777"><a class="no" href="#L777">777</a>    <span class="lk">rw</span> [kappaSq, kappaSq, negθ]</span>
+<span class="ln" id="L778"><a class="no" href="#L778">778</a>    <span class="lk">have</span> a1 : sin (π * (-Q.θ + Q.θ₁ + Q.θ₀)) = -sin (π * (Q.θ - Q.θ₁ - Q.θ₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L779"><a class="no" href="#L779">779</a>      <span class="lk">rw</span> [<span class="lk">show</span> π * (-Q.θ + Q.θ₁ + Q.θ₀) = -(π * (Q.θ - Q.θ₁ - Q.θ₀)) <span class="lk">by</span> ring, Complex.sin_neg]</span>
+<span class="ln" id="L780"><a class="no" href="#L780">780</a>    <span class="lk">have</span> a2 : sin (π * (-Q.θ + Q.θ₁ - Q.θ₀)) = -sin (π * (Q.θ - Q.θ₁ + Q.θ₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L781"><a class="no" href="#L781">781</a>      <span class="lk">rw</span> [<span class="lk">show</span> π * (-Q.θ + Q.θ₁ - Q.θ₀) = -(π * (Q.θ - Q.θ₁ + Q.θ₀)) <span class="lk">by</span> ring, Complex.sin_neg]</span>
+<span class="ln" id="L782"><a class="no" href="#L782">782</a>    <span class="lk">have</span> a3 : sin (π * (-Q.θ - Q.θ₁ + Q.θ₀)) = -sin (π * (Q.θ + Q.θ₁ - Q.θ₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L783"><a class="no" href="#L783">783</a>      <span class="lk">rw</span> [<span class="lk">show</span> π * (-Q.θ - Q.θ₁ + Q.θ₀) = -(π * (Q.θ + Q.θ₁ - Q.θ₀)) <span class="lk">by</span> ring, Complex.sin_neg]</span>
+<span class="ln" id="L784"><a class="no" href="#L784">784</a>    <span class="lk">have</span> a4 : sin (π * (-Q.θ - Q.θ₁ - Q.θ₀)) = -sin (π * (Q.θ + Q.θ₁ + Q.θ₀)) := <span class="lk">by</span></span>
+<span class="ln" id="L785"><a class="no" href="#L785">785</a>      <span class="lk">rw</span> [<span class="lk">show</span> π * (-Q.θ - Q.θ₁ - Q.θ₀) = -(π * (Q.θ + Q.θ₁ + Q.θ₀)) <span class="lk">by</span> ring, Complex.sin_neg]</span>
+<span class="ln" id="L786"><a class="no" href="#L786">786</a>    <span class="lk">rw</span> [a1, a2, a3, a4, inv_div]</span>
+<span class="ln" id="L787"><a class="no" href="#L787">787</a>    ring</span>
+<span class="ln" id="L788"><a class="no" href="#L788">788</a>  <span class="lk">have</span> hp12 : pCoeff Q.θ₀ (-Q.θ₁) Q.θ = κ ^ 2 * pCoeff Q.θ₀ Q.θ₁ Q.θ := <span class="lk">by</span></span>
+<span class="ln" id="L789"><a class="no" href="#L789">789</a>    <span class="lk">rw</span> [hκ, Q.pCoeff_negθ₁]</span>
+<span class="ln" id="L790"><a class="no" href="#L790">790</a>  <span class="lk">have</span> hp21 : pCoeff Q.θ₀ (-Q.θ₁) (-Q.θ) = (κ ^ 2)⁻¹ * pCoeff Q.θ₀ Q.θ₁ (-Q.θ) := <span class="lk">by</span></span>
+<span class="ln" id="L791"><a class="no" href="#L791">791</a>    <span class="lk">have</span> := Q.negθ.pCoeff_negθ₁</span>
+<span class="ln" id="L792"><a class="no" href="#L792">792</a>    <span class="lk">rw</span> [hkappa_negθ, ← hκ] at this</span>
+<span class="ln" id="L793"><a class="no" href="#L793">793</a>    <span class="lk">exact</span> this</span>
+<span class="ln" id="L794"><a class="no" href="#L794">794</a>  <span class="lk">have</span> hcoeff : Q.negθ₁.coeffOne = hgDiag κ * Q.coeffOne * hgDiag κ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L795"><a class="no" href="#L795">795</a>    <span class="lk">rw</span> [Q.diagGauge_coeffOne hκ0]</span>
+<span class="ln" id="L796"><a class="no" href="#L796">796</a>    ext i j; fin_cases i &lt;;&gt; fin_cases j &lt;;&gt;</span>
+<span class="ln" id="L797"><a class="no" href="#L797">797</a>      <span class="lk">simp</span> [coeffOne, negθ₁, HGData.a₁, toData, hp12, hp21]</span>
+<span class="ln" id="L798"><a class="no" href="#L798">798</a>  <span class="lk">have</span> hsol : Q.negθ₁.hgRHP.IsSolution <span class="lk">fun</span> z ↦ hgDiag κ * Q.toData.hgSol z * hgDiag κ⁻¹ := <span class="lk">by</span></span>
+<span class="ln" id="L799"><a class="no" href="#L799">799</a>    <span class="lk">refine</span> Q.hgSol_isSolution.const_conj (M' := Q.negθ₁.hgRHP) rfl (hgDiag κ) (hgDiag κ⁻¹)</span>
+<span class="ln" id="L800"><a class="no" href="#L800">800</a>      (hgDiag_mul_inv hκ0) (hgDiag_inv_mul hκ0) (<span class="lk">fun</span> k z ↦ ?_) (<span class="lk">fun</span> _ ↦ ?_) (<span class="lk">fun</span> z ↦ ?_)</span>
+<span class="ln" id="L801"><a class="no" href="#L801">801</a>      (<span class="lk">fun</span> z ↦ ?_) rfl ?_</span>
+<span class="ln" id="L802"><a class="no" href="#L802">802</a>    · change (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.negθ₁.M₁⁻¹ <span class="lk">else</span> Q.negθ₁.MInf) =</span>
+<span class="ln" id="L803"><a class="no" href="#L803">803</a>        hgDiag κ * (<span class="lk">if</span> k = 0 ∧ 0 &lt; z.re <span class="lk">then</span> Q.M₁⁻¹ <span class="lk">else</span> Q.MInf) * hgDiag κ⁻¹</span>
+<span class="ln" id="L804"><a class="no" href="#L804">804</a>      split_ifs</span>
+<span class="ln" id="L805"><a class="no" href="#L805">805</a>      · <span class="lk">exact</span> hM₁_inv</span>
+<span class="ln" id="L806"><a class="no" href="#L806">806</a>      · <span class="lk">exact</span> hMInf</span>
+<span class="ln" id="L807"><a class="no" href="#L807">807</a>    · change (1 : Matrix (Fin 2) (Fin 2) ℂ) = hgDiag κ * 1 * hgDiag κ⁻¹</span>
+<span class="ln" id="L808"><a class="no" href="#L808">808</a>      <span class="lk">rw</span> [Matrix.mul_one, hgDiag_mul_inv hκ0]</span>
+<span class="ln" id="L809"><a class="no" href="#L809">809</a>    · <span class="lk">exact</span> (hgDiag_conj_expDiag hκ0 Q.θ (-log z)).symm</span>
+<span class="ln" id="L810"><a class="no" href="#L810">810</a>    · change 1 + z⁻¹ • Q.negθ₁.coeffOne = hgDiag κ * (1 + z⁻¹ • Q.coeffOne) * hgDiag κ⁻¹</span>
+<span class="ln" id="L811"><a class="no" href="#L811">811</a>      <span class="lk">rw</span> [Matrix.mul_add, Matrix.add_mul, Matrix.mul_one, hgDiag_mul_inv hκ0,</span>
+<span class="ln" id="L812"><a class="no" href="#L812">812</a>        Matrix.mul_smul, Matrix.smul_mul, hcoeff]</span>
+<span class="ln" id="L813"><a class="no" href="#L813">813</a>    · <span class="lk">obtain</span> ⟨⟨G₁, C₁, hG₁, hC₁, hCM₁, hf₁⟩, ⟨G₀, C₀, hG₀, hC₀, hCM₀, hf₀⟩⟩ := Q.hgSol_isLocal</span>
+<span class="ln" id="L814"><a class="no" href="#L814">814</a>      <span class="lk">refine</span> ⟨⟨<span class="lk">fun</span> z ↦ hgDiag κ * G₁ z * hgSigma1, hgSigma1 * C₁ * hgDiag κ⁻¹,</span>
+<span class="ln" id="L815"><a class="no" href="#L815">815</a>          ?_, ?_, ?_, ?_⟩,</span>
+<span class="ln" id="L816"><a class="no" href="#L816">816</a>        ⟨<span class="lk">fun</span> z ↦ hgDiag κ * G₀ z, C₀ * hgDiag κ⁻¹, ?_, ?_, ?_, ?_⟩⟩</span>
+<span class="ln" id="L817"><a class="no" href="#L817">817</a>      · filter_upwards [hG₁] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L818"><a class="no" href="#L818">818</a>        <span class="lk">exact</span> ⟨(hz.1.const_mul _).mul_const _, <span class="lk">by</span></span>
+<span class="ln" id="L819"><a class="no" href="#L819">819</a>          <span class="lk">rw</span> [Matrix.det_mul, Matrix.det_mul, det_hgDiag hκ0, det_hgSigma1]; <span class="lk">simp</span> [hz.2]⟩</span>
+<span class="ln" id="L820"><a class="no" href="#L820">820</a>      · <span class="lk">rw</span> [Matrix.det_mul, Matrix.det_mul, det_hgSigma1, det_hgDiag (inv_ne_zero hκ0)]</span>
+<span class="ln" id="L821"><a class="no" href="#L821">821</a>        <span class="lk">simp</span> [hC₁]</span>
+<span class="ln" id="L822"><a class="no" href="#L822">822</a>      · <span class="lk">rw</span> [hM₁]</span>
+<span class="ln" id="L823"><a class="no" href="#L823">823</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L824"><a class="no" href="#L824">824</a>        <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag κ⁻¹) (hgDiag κ), hgDiag_inv_mul hκ0, Matrix.one_mul,</span>
+<span class="ln" id="L825"><a class="no" href="#L825">825</a>          ← Matrix.mul_assoc C₁ Q.M₁, hCM₁, Matrix.mul_assoc (expDiag Q.θ₁ (2 * π * I))]</span>
+<span class="ln" id="L826"><a class="no" href="#L826">826</a>        change hgSigma1 * (expDiag Q.θ₁ (2 * π * I) * (C₁ * hgDiag κ⁻¹)) =</span>
+<span class="ln" id="L827"><a class="no" href="#L827">827</a>          expDiag (-Q.θ₁) (2 * π * I) * (hgSigma1 * (C₁ * hgDiag κ⁻¹))</span>
+<span class="ln" id="L828"><a class="no" href="#L828">828</a>        <span class="lk">rw</span> [← hgSigma1_conj_expDiag]</span>
+<span class="ln" id="L829"><a class="no" href="#L829">829</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L830"><a class="no" href="#L830">830</a>        <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 hgSigma1, hgSigma1_sq, Matrix.one_mul]</span>
+<span class="ln" id="L831"><a class="no" href="#L831">831</a>      · filter_upwards [hf₁] <span class="lk">with</span> z hz hd</span>
+<span class="ln" id="L832"><a class="no" href="#L832">832</a>        <span class="lk">rw</span> [hz hd]</span>
+<span class="ln" id="L833"><a class="no" href="#L833">833</a>        change hgDiag κ * (G₁ z * expDiag Q.θ₁ (log (z - 1)) * C₁) * hgDiag κ⁻¹ =</span>
+<span class="ln" id="L834"><a class="no" href="#L834">834</a>          hgDiag κ * G₁ z * hgSigma1 * expDiag (-Q.θ₁) (log (z - 1)) * (hgSigma1 * C₁ * hgDiag κ⁻¹)</span>
+<span class="ln" id="L835"><a class="no" href="#L835">835</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L836"><a class="no" href="#L836">836</a>        <span class="lk">rw</span> [← Matrix.mul_assoc hgSigma1 (expDiag (-Q.θ₁) (log (z - 1))),</span>
+<span class="ln" id="L837"><a class="no" href="#L837">837</a>          ← Matrix.mul_assoc (hgSigma1 * expDiag (-Q.θ₁) (log (z - 1))) hgSigma1,</span>
+<span class="ln" id="L838"><a class="no" href="#L838">838</a>          hgSigma1_conj_expDiag, neg_neg]</span>
+<span class="ln" id="L839"><a class="no" href="#L839">839</a>      · filter_upwards [hG₀] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L840"><a class="no" href="#L840">840</a>        <span class="lk">exact</span> ⟨hz.1.const_mul _, <span class="lk">by</span> <span class="lk">rw</span> [Matrix.det_mul, det_hgDiag hκ0, one_mul]; <span class="lk">exact</span> hz.2⟩</span>
+<span class="ln" id="L841"><a class="no" href="#L841">841</a>      · <span class="lk">rw</span> [Matrix.det_mul, det_hgDiag (inv_ne_zero hκ0), mul_one]; <span class="lk">exact</span> hC₀</span>
+<span class="ln" id="L842"><a class="no" href="#L842">842</a>      · <span class="lk">rw</span> [hM₀]</span>
+<span class="ln" id="L843"><a class="no" href="#L843">843</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L844"><a class="no" href="#L844">844</a>        <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag κ⁻¹) (hgDiag κ), hgDiag_inv_mul hκ0, Matrix.one_mul,</span>
+<span class="ln" id="L845"><a class="no" href="#L845">845</a>          ← Matrix.mul_assoc C₀ Q.M₀, hCM₀, Matrix.mul_assoc]; rfl</span>
+<span class="ln" id="L846"><a class="no" href="#L846">846</a>      · filter_upwards [hf₀] <span class="lk">with</span> z hz</span>
+<span class="ln" id="L847"><a class="no" href="#L847">847</a>        <span class="lk">refine</span> ⟨<span class="lk">fun</span> hi ↦ <span class="lk">by</span> <span class="lk">rw</span> [hz.1 hi]; <span class="lk">simp</span> only [Matrix.mul_assoc]; rfl, <span class="lk">fun</span> hi ↦ ?_⟩</span>
+<span class="ln" id="L848"><a class="no" href="#L848">848</a>        <span class="lk">rw</span> [hz.2 hi, hM₁_inv]</span>
+<span class="ln" id="L849"><a class="no" href="#L849">849</a>        <span class="lk">simp</span> only [Matrix.mul_assoc]</span>
+<span class="ln" id="L850"><a class="no" href="#L850">850</a>        <span class="lk">rw</span> [← Matrix.mul_assoc (hgDiag κ⁻¹) (hgDiag κ), hgDiag_inv_mul hκ0, Matrix.one_mul]; rfl</span>
+<span class="ln" id="L851"><a class="no" href="#L851">851</a>  <span class="lk">exact</span> (Q.negθ₁.hgRHP_unique hsol ζ hζ).symm</span>
+<span class="ln" id="L852"><a class="no" href="#L852">852</a></span>
+<span class="ln" id="L853"><a class="no" href="#L853">853</a><span class="lk">end</span> HGParam</span>
+<span class="ln" id="L854"><a class="no" href="#L854">854</a></span>
+<span class="ln" id="L855"><a class="no" href="#L855">855</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>

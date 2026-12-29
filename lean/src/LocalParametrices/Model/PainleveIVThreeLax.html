@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    (function () {
+      try {
+        var s = localStorage.getItem("color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+        }
+      } catch (_e) {}
+    })();
+  </script>
+  <title>LocalParametrices/Model/PainleveIVThreeLax.lean — Lean source — Library of Local Parametrices</title>
+  <link rel="stylesheet" href="../../../../assets/style.css?v=11">
+  <link rel="stylesheet" href="../../../../assets/lean.css?v=1">
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-left">
+      <a class="site-brand" href="../../../../index.html">Library of <span>Local Parametrices</span></a>
+      <span class="header-sep">/</span>
+      <span class="breadcrumb"><a href="../../../../lean/index.html">Lean</a> · LocalParametrices/Model/PainleveIVThreeLax.lean</span>
+    </div>
+    <div class="header-actions">
+      <a class="btn btn-primary" href="../../../../lean/LocalParametrices/Model/PainleveIVThreeLax.lean" download>Download .lean</a>
+      <button id="theme-toggle" class="btn theme-toggle" type="button" aria-label="Switch between light and dark theme" title="Light / dark theme">
+        <svg class="icon-to-dark" viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a.6.6 0 0 0-.8-.7 9.6 9.6 0 1 0 12.2 12.2.6.6 0 0 0-.7-.8z"/></svg>
+        <svg class="icon-to-light" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/></svg>
+      </button>
+    </div>
+  </header>
+  <main class="lean-source-wrap">
+    <pre class="lean-source"><span class="ln" id="L1"><a class="no" href="#L1">1</a><span class="lk">module</span></span>
+<span class="ln" id="L2"><a class="no" href="#L2">2</a></span>
+<span class="ln" id="L3"><a class="no" href="#L3">3</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIVThreeSymmetry</span>
+<span class="ln" id="L4"><a class="no" href="#L4">4</a><span class="lk">public</span> <span class="lk">import</span> LocalParametrices.Model.PainleveIVEquation</span>
+<span class="ln" id="L5"><a class="no" href="#L5">5</a></span>
+<span class="ln" id="L6"><a class="no" href="#L6">6</a><span class="lc">/-!</span></span>
+<span class="ln" id="L7"><a class="no" href="#L7">7</a><span class="lc"># The Lax pair of the three by three problem, and the Painlevé IV equation</span></span>
+<span class="ln" id="L8"><a class="no" href="#L8">8</a></span>
+<span class="ln" id="L9"><a class="no" href="#L9">9</a><span class="lc">A family of solutions which is holomorphic in `y`, with an expansion at infinity which is locally</span></span>
+<span class="ln" id="L10"><a class="no" href="#L10">10</a><span class="lc">uniform in `y`, is an assumption here: the existence of solutions is not proved.</span></span>
+<span class="ln" id="L11"><a class="no" href="#L11">11</a></span>
+<span class="ln" id="L12"><a class="no" href="#L12">12</a><span class="lc">* `IsP43Family`: such a family; `φ₁, φ₂, φ₃` are the entries of the last row of `Ψ₁`.</span></span>
+<span class="ln" id="L13"><a class="no" href="#L13">13</a><span class="lc">* `IsP43Family.lax_zeta`: `∂_ζ Ψ = (27/2 ζ Λ² + 3 y Λ + 27/2 [Ψ₁, Λ²]) Ψ`.</span></span>
+<span class="ln" id="L14"><a class="no" href="#L14">14</a><span class="lc">* `IsP43Family.lax_y`: `∂_y Ψ = (3 ζ Λ + 3 [Ψ₁, Λ]) Ψ`.</span></span>
+<span class="ln" id="L15"><a class="no" href="#L15">15</a><span class="lc">* `IsP43Family.hasDerivAt_U`: the compatibility condition.</span></span>
+<span class="ln" id="L16"><a class="no" href="#L16">16</a><span class="lc">* `IsP43Family.deriv_phi₁`, `deriv_phi₂`, `deriv_phi₃`: `φ₁' = 9 φ₂² + 2i/√3 y φ₁`,</span></span>
+<span class="ln" id="L17"><a class="no" href="#L17">17</a><span class="lc">  `φ₂' = 9 φ₁² - 2i/√3 y φ₂` and `φ₃' = 9 φ₁ φ₂`.</span></span>
+<span class="ln" id="L18"><a class="no" href="#L18">18</a><span class="lc">* `IsP43Family.isP4Solution`: `P = 3√3 i (φ₂ - φ₁) - 2y/3` solves Painlevé IV with `α = 0` and</span></span>
+<span class="ln" id="L19"><a class="no" href="#L19">19</a><span class="lc">  `β = -2/9`; `IsP43Family.painleveIV` is the usual form, where `P ≠ 0`.</span></span>
+<span class="ln" id="L20"><a class="no" href="#L20">20</a><span class="lc">* `IsP43Family.conj_P`: `P` is real for real `y` and real data.</span></span>
+<span class="ln" id="L21"><a class="no" href="#L21">21</a><span class="lc">-/</span></span>
+<span class="ln" id="L22"><a class="no" href="#L22">22</a></span>
+<span class="ln" id="L23"><a class="no" href="#L23">23</a>@[expose] <span class="lk">public</span> <span class="lk">section</span></span>
+<span class="ln" id="L24"><a class="no" href="#L24">24</a></span>
+<span class="ln" id="L25"><a class="no" href="#L25">25</a><span class="lk">open</span> Filter Topology Bornology Set Complex Asymptotics Metric</span>
+<span class="ln" id="L26"><a class="no" href="#L26">26</a><span class="lk">open</span> <span class="lk">scoped</span> Matrix.Norms.Operator ComplexConjugate Real</span>
+<span class="ln" id="L27"><a class="no" href="#L27">27</a></span>
+<span class="ln" id="L28"><a class="no" href="#L28">28</a><span class="lk">namespace</span> RiemannHilbert</span>
+<span class="ln" id="L29"><a class="no" href="#L29">29</a></span>
+<span class="ln" id="L30"><a class="no" href="#L30">30</a><span class="lc">/-! ### The system of ordinary differential equations -/</span></span>
+<span class="ln" id="L31"><a class="no" href="#L31">31</a></span>
+<span class="ln" id="L32"><a class="no" href="#L32">32</a><span class="lc">/-- `3√3 i (φ₂ - φ₁) - 2y/3`. -/</span></span>
+<span class="ln" id="L33"><a id="p43P"></a><a class="no" href="#L33">33</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43P (φ₁ φ₂ : ℂ → ℂ) (y : ℂ) : ℂ :=</span>
+<span class="ln" id="L34"><a class="no" href="#L34">34</a>  3 * (√3 : ℝ) * I * (φ₂ y - φ₁ y) - 2 / 3 * y</span>
+<span class="ln" id="L35"><a class="no" href="#L35">35</a></span>
+<span class="ln" id="L36"><a class="no" href="#L36">36</a><span class="lc">/-- The derivative of `P`. -/</span></span>
+<span class="ln" id="L37"><a id="p43P&#x27;"></a><a class="no" href="#L37">37</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43P' (φ₁ φ₂ : ℂ → ℂ) (y : ℂ) : ℂ :=</span>
+<span class="ln" id="L38"><a class="no" href="#L38">38</a>  -(9 * p43P φ₁ φ₂ y * (φ₁ y + φ₂ y)) - 2 / 3</span>
+<span class="ln" id="L39"><a class="no" href="#L39">39</a></span>
+<span class="ln" id="L40"><a class="no" href="#L40">40</a><span class="lc">/-- **From the system to the Painlevé IV equation.** -/</span></span>
+<span class="ln" id="L41"><a id="p43_system_isP4Solution"></a><a class="no" href="#L41">41</a><span class="lk">theorem</span> p43_system_isP4Solution {φ₁ φ₂ : ℂ → ℂ} {U : Set ℂ}</span>
+<span class="ln" id="L42"><a class="no" href="#L42">42</a>    (h1 : ∀ y ∈ U, HasDerivAt φ₁ (9 * φ₂ y ^ 2 + 2 * I / (√3 : ℝ) * y * φ₁ y) y)</span>
+<span class="ln" id="L43"><a class="no" href="#L43">43</a>    (h2 : ∀ y ∈ U, HasDerivAt φ₂ (9 * φ₁ y ^ 2 - 2 * I / (√3 : ℝ) * y * φ₂ y) y) :</span>
+<span class="ln" id="L44"><a class="no" href="#L44">44</a>    IsP4Solution 0 (-2 / 9) U (p43P φ₁ φ₂) (p43P' φ₁ φ₂) := <span class="lk">by</span></span>
+<span class="ln" id="L45"><a class="no" href="#L45">45</a>  <span class="lk">have</span> h3 := sqrt_three_sq</span>
+<span class="ln" id="L46"><a class="no" href="#L46">46</a>  <span class="lk">have</span> h0 : ((√3 : ℝ) : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L47"><a class="no" href="#L47">47</a>    intro h; <span class="lk">rw</span> [h] at h3; norm_num at h3</span>
+<span class="ln" id="L48"><a class="no" href="#L48">48</a>  <span class="lk">have</span> hP : ∀ y ∈ U, HasDerivAt (p43P φ₁ φ₂) (p43P' φ₁ φ₂ y) y := <span class="lk">by</span></span>
+<span class="ln" id="L49"><a class="no" href="#L49">49</a>    intro y hy</span>
+<span class="ln" id="L50"><a class="no" href="#L50">50</a>    <span class="lk">refine</span> ((((h2 y hy).sub (h1 y hy)).const_mul (3 * (√3 : ℝ) * I)).sub</span>
+<span class="ln" id="L51"><a class="no" href="#L51">51</a>      ((hasDerivAt_id' y).const_mul (2 / 3 : ℂ))).congr_deriv ?_</span>
+<span class="ln" id="L52"><a class="no" href="#L52">52</a>    <span class="lk">rw</span> [p43P', p43P]</span>
+<span class="ln" id="L53"><a class="no" href="#L53">53</a>    field_simp</span>
+<span class="ln" id="L54"><a class="no" href="#L54">54</a>    linear_combination (-(18 * y * (φ₁ y + φ₂ y))) * I_sq</span>
+<span class="ln" id="L55"><a class="no" href="#L55">55</a>  intro y hy</span>
+<span class="ln" id="L56"><a class="no" href="#L56">56</a>  <span class="lk">refine</span> ⟨hP y hy, _, ((((hP y hy).const_mul 9).mul ((h1 y hy).add (h2 y hy))).neg.sub_const</span>
+<span class="ln" id="L57"><a class="no" href="#L57">57</a>    (2 / 3)), ?_⟩</span>
+<span class="ln" id="L58"><a class="no" href="#L58">58</a>  <span class="lk">have</span> e : p43P φ₁ φ₂ y = 3 * (√3 : ℝ) * I * (φ₂ y - φ₁ y) - 2 / 3 * y := rfl</span>
+<span class="ln" id="L59"><a class="no" href="#L59">59</a>  <span class="lk">have</span> e2 : 2 * I / ((√3 : ℝ) : ℂ) * (φ₁ y - φ₂ y) * 9 = -2 * (p43P φ₁ φ₂ y + 2 / 3 * y) := <span class="lk">by</span></span>
+<span class="ln" id="L60"><a class="no" href="#L60">60</a>    <span class="lk">rw</span> [e]; field_simp; linear_combination (-(9 * I * (φ₁ y - φ₂ y))) * h3</span>
+<span class="ln" id="L61"><a class="no" href="#L61">61</a>  <span class="lk">have</span> e3 : (p43P φ₁ φ₂ y + 2 / 3 * y) ^ 2 = -(27 * (φ₂ y - φ₁ y) ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L62"><a class="no" href="#L62">62</a>    <span class="lk">rw</span> [e]</span>
+<span class="ln" id="L63"><a class="no" href="#L63">63</a>    linear_combination (9 * I ^ 2 * (φ₂ y - φ₁ y) ^ 2) * h3 + (27 * (φ₂ y - φ₁ y) ^ 2) * I_sq</span>
+<span class="ln" id="L64"><a class="no" href="#L64">64</a>  <span class="lk">rw</span> [p43P']</span>
+<span class="ln" id="L65"><a class="no" href="#L65">65</a>  <span class="lk">simp</span> only [Pi.add_apply]</span>
+<span class="ln" id="L66"><a class="no" href="#L66">66</a>  generalize p43P φ₁ φ₂ y = P at e2 e3 ⊢</span>
+<span class="ln" id="L67"><a class="no" href="#L67">67</a>  generalize φ₁ y = a at e2 e3 ⊢</span>
+<span class="ln" id="L68"><a class="no" href="#L68">68</a>  generalize φ₂ y = b at e2 e3 ⊢</span>
+<span class="ln" id="L69"><a class="no" href="#L69">69</a>  generalize 2 * I / ((√3 : ℝ) : ℂ) = κ at e2 ⊢</span>
+<span class="ln" id="L70"><a class="no" href="#L70">70</a>  linear_combination (-(2 * P ^ 2 * y)) * e2 - (3 * P ^ 2) * e3</span>
+<span class="ln" id="L71"><a class="no" href="#L71">71</a></span>
+<span class="ln" id="L72"><a class="no" href="#L72">72</a><span class="lc">/-! ### The Lax pair -/</span></span>
+<span class="ln" id="L73"><a class="no" href="#L73">73</a></span>
+<span class="ln" id="L74"><a class="no" href="#L74">74</a><span class="lc">/-- The matrix `Λ`. -/</span></span>
+<span class="ln" id="L75"><a id="p43Λ"></a><a class="no" href="#L75">75</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43Λ : Matrix (Fin 3) (Fin 3) ℂ := Matrix.diagonal p43Lam</span>
+<span class="ln" id="L76"><a class="no" href="#L76">76</a></span>
+<span class="ln" id="L77"><a class="no" href="#L77">77</a><span class="lc">/-- The coefficient `27/2 Λ²` of `ζ`. -/</span></span>
+<span class="ln" id="L78"><a id="p43L"></a><a class="no" href="#L78">78</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43L : Matrix (Fin 3) (Fin 3) ℂ := (27 / 2 : ℂ) • p43Λ ^ 2</span>
+<span class="ln" id="L79"><a class="no" href="#L79">79</a></span>
+<span class="ln" id="L80"><a class="no" href="#L80">80</a><span class="lc">/-- The coefficient `3 Λ` of `ζ`. -/</span></span>
+<span class="ln" id="L81"><a id="p43B₁"></a><a class="no" href="#L81">81</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43B₁ : Matrix (Fin 3) (Fin 3) ℂ := (3 : ℂ) • p43Λ</span>
+<span class="ln" id="L82"><a class="no" href="#L82">82</a></span>
+<span class="ln" id="L83"><a class="no" href="#L83">83</a><span class="lc">/-- `3 y Λ + 27/2 [Ψ₁, Λ²]`. -/</span></span>
+<span class="ln" id="L84"><a id="p43U₀"></a><a class="no" href="#L84">84</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43U₀ (C : ℕ → ℂ → Matrix (Fin 3) (Fin 3) ℂ) (y : ℂ) :</span>
+<span class="ln" id="L85"><a class="no" href="#L85">85</a>    Matrix (Fin 3) (Fin 3) ℂ := y • p43B₁ + (C 1 y * p43L - p43L * C 1 y)</span>
+<span class="ln" id="L86"><a class="no" href="#L86">86</a></span>
+<span class="ln" id="L87"><a class="no" href="#L87">87</a><span class="lc">/-- `3 [Ψ₁, Λ]`. -/</span></span>
+<span class="ln" id="L88"><a id="p43V₀"></a><a class="no" href="#L88">88</a><span class="lk">noncomputable</span> <span class="lk">def</span> p43V₀ (C : ℕ → ℂ → Matrix (Fin 3) (Fin 3) ℂ) (y : ℂ) :</span>
+<span class="ln" id="L89"><a class="no" href="#L89">89</a>    Matrix (Fin 3) (Fin 3) ℂ := C 1 y * p43B₁ - p43B₁ * C 1 y</span>
+<span class="ln" id="L90"><a class="no" href="#L90">90</a></span>
+<span class="ln" id="L91"><a class="no" href="#L91">91</a><span class="lc">/-- A holomorphic family of solutions for `y ∈ U`, with a locally uniform expansion with `N` terms</span></span>
+<span class="ln" id="L92"><a class="no" href="#L92">92</a><span class="lc">at infinity. -/</span></span>
+<span class="ln" id="L93"><a id="IsP43Family"></a><a class="no" href="#L93">93</a><span class="lk">structure</span> IsP43Family (s₁ s₂ s₃ s₄ : ℂ) (U : Set ℂ) (N : ℕ)</span>
+<span class="ln" id="L94"><a class="no" href="#L94">94</a>    (Ψ : ℂ → ℂ → Matrix (Fin 3) (Fin 3) ℂ) (C : ℕ → ℂ → Matrix (Fin 3) (Fin 3) ℂ) : Prop <span class="lk">where</span></span>
+<span class="ln" id="L95"><a class="no" href="#L95">95</a>  isOpen : IsOpen U</span>
+<span class="ln" id="L96"><a class="no" href="#L96">96</a>  cyclic : IsP43Cyclic s₁ s₂ s₃ s₄</span>
+<span class="ln" id="L97"><a class="no" href="#L97">97</a>  family : IsSolutionFamily (p43RHP s₁ s₂ s₃ s₄) (p43Data s₁ s₂ s₃ s₄) U N Ψ C</span>
+<span class="ln" id="L98"><a class="no" href="#L98">98</a></span>
+<span class="ln" id="L99"><a id="p43Q_eq"></a><a class="no" href="#L99">99</a><span class="lk">theorem</span> p43Q_eq (y z : ℂ) :</span>
+<span class="ln" id="L100"><a class="no" href="#L100">100</a>    (Matrix.diagonal <span class="lk">fun</span> i ↦ p43PhaseZ i y z) = z • p43L + y • p43B₁ := <span class="lk">by</span></span>
+<span class="ln" id="L101"><a class="no" href="#L101">101</a>  ext i j</span>
+<span class="ln" id="L102"><a class="no" href="#L102">102</a>  by_cases h : i = j</span>
+<span class="ln" id="L103"><a class="no" href="#L103">103</a>  · subst h; <span class="lk">simp</span> [p43L, p43B₁, p43Λ, Matrix.diagonal_pow, p43PhaseZ]; ring</span>
+<span class="ln" id="L104"><a class="no" href="#L104">104</a>  · <span class="lk">simp</span> [p43L, p43B₁, p43Λ, Matrix.diagonal_pow, h]</span>
+<span class="ln" id="L105"><a class="no" href="#L105">105</a></span>
+<span class="ln" id="L106"><a id="p43Q&#x27;_eq"></a><a class="no" href="#L106">106</a><span class="lk">theorem</span> p43Q'_eq (z : ℂ) : (Matrix.diagonal <span class="lk">fun</span> i ↦ 3 * z * p43Lam i) = z • p43B₁ + 0 := <span class="lk">by</span></span>
+<span class="ln" id="L107"><a class="no" href="#L107">107</a>  ext i j</span>
+<span class="ln" id="L108"><a class="no" href="#L108">108</a>  by_cases h : i = j</span>
+<span class="ln" id="L109"><a class="no" href="#L109">109</a>  · subst h; <span class="lk">simp</span> [p43B₁, p43Λ]; ring</span>
+<span class="ln" id="L110"><a class="no" href="#L110">110</a>  · <span class="lk">simp</span> [p43B₁, p43Λ, h]</span>
+<span class="ln" id="L111"><a class="no" href="#L111">111</a></span>
+<span class="ln" id="L112"><a id="p43B₁_comm_L"></a><a class="no" href="#L112">112</a><span class="lk">theorem</span> p43B₁_comm_L : p43B₁ * p43L = p43L * p43B₁ := <span class="lk">by</span></span>
+<span class="ln" id="L113"><a class="no" href="#L113">113</a>  <span class="lk">simp</span> only [p43B₁, p43L, Matrix.smul_mul, Matrix.mul_smul]</span>
+<span class="ln" id="L114"><a class="no" href="#L114">114</a>  <span class="lk">rw</span> [smul_comm, ← pow_succ', ← pow_succ]</span>
+<span class="ln" id="L115"><a class="no" href="#L115">115</a></span>
+<span class="ln" id="L116"><a id="expansion_linear"></a><a class="no" href="#L116">116</a><span class="lk">theorem</span> expansion_linear {n : Type*} [Fintype n] [DecidableEq n] {F : Filter ℂ}</span>
+<span class="ln" id="L117"><a class="no" href="#L117">117</a>    (hF : F ≤ cobounded ℂ) (N : ℕ) (A B : Matrix n n ℂ) :</span>
+<span class="ln" id="L118"><a class="no" href="#L118">118</a>    HasExpansion F N (coeff₃ A B 0) <span class="lk">fun</span> z ↦ (z ^ 1)⁻¹ • (z • A + B) :=</span>
+<span class="ln" id="L119"><a class="no" href="#L119">119</a>  .of_laurent hF N (.of_forall <span class="lk">fun</span> z ↦ <span class="lk">by</span> <span class="lk">rw</span> [smul_zero, add_zero])</span>
+<span class="ln" id="L120"><a class="no" href="#L120">120</a></span>
+<span class="ln" id="L121"><a class="no" href="#L121">121</a><span class="lk">namespace</span> IsP43Family</span>
+<span class="ln" id="L122"><a class="no" href="#L122">122</a></span>
+<span class="ln" id="L123"><a class="no" href="#L123">123</a><span class="lk">variable</span> {s₁ s₂ s₃ s₄ y z : ℂ} {U : Set ℂ} {N : ℕ} {Ψ : ℂ → ℂ → Matrix (Fin 3) (Fin 3) ℂ}</span>
+<span class="ln" id="L124"><a class="no" href="#L124">124</a>  {C : ℕ → ℂ → Matrix (Fin 3) (Fin 3) ℂ}</span>
+<span class="ln" id="L125"><a class="no" href="#L125">125</a></span>
+<span class="ln" id="L126"><a class="no" href="#L126">126</a><span class="lc">/-- **The Lax equation in `ζ`.** -/</span></span>
+<span class="ln" id="L127"><a id="lax_zeta"></a><a class="no" href="#L127">127</a><span class="lk">theorem</span> lax_zeta (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L128"><a class="no" href="#L128">128</a>    ∀ ζ ∈ offRays piiAngle 0, HasDerivAt (Ψ y) ((ζ • p43L + p43U₀ C y) * Ψ y ζ) ζ := <span class="lk">by</span></span>
+<span class="ln" id="L129"><a class="no" href="#L129">129</a>  <span class="lk">have</span> hR := p43_isLaxProblem (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄) h.isOpen</span>
+<span class="ln" id="L130"><a class="no" href="#L130">130</a>  <span class="lk">have</span> h0 : C 0 y = 1 := h.family.coeff_zero hR hy</span>
+<span class="ln" id="L131"><a class="no" href="#L131">131</a>  <span class="lk">have</span> hpl := (p43Data s₁ s₂ s₃ s₄).isPiecewiseLinear p43_disjoint</span>
+<span class="ln" id="L132"><a class="no" href="#L132">132</a>  <span class="lk">have</span> hP : Differentiable ℂ <span class="lk">fun</span> z : ℂ ↦ z • p43L + p43U₀ C y := <span class="lk">by</span> fun_prop</span>
+<span class="ln" id="L133"><a class="no" href="#L133">133</a>  <span class="lk">rw</span> [← p43Data_contour (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄)]</span>
+<span class="ln" id="L134"><a class="no" href="#L134">134</a>  <span class="lk">refine</span> h.family.lax_z hR hy (d := 1) hP.differentiableOn ?_ (expansion_linear inf_le_left _ _ _)</span>
+<span class="ln" id="L135"><a class="no" href="#L135">135</a>    (q := coeff₃ p43L (y • p43B₁) 0) ?_ (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L136"><a class="no" href="#L136">136</a>  · intro w hw</span>
+<span class="ln" id="L137"><a class="no" href="#L137">137</a>    <span class="lk">obtain</span> rfl : w = 0 := <span class="lk">by</span> rwa [p43_basePoints] at hw</span>
+<span class="ln" id="L138"><a class="no" href="#L138">138</a>    <span class="lk">have</span> : (𝓝[(p43Data s₁ s₂ s₃ s₄).contourᶜ] (0 : ℂ)).NeBot :=</span>
+<span class="ln" id="L139"><a class="no" href="#L139">139</a>      mem_closure_iff_nhdsWithin_neBot.1 (hpl.dense_compl 0)</span>
+<span class="ln" id="L140"><a class="no" href="#L140">140</a>    <span class="lk">refine</span> .of_isBigO_one (hpl.subset hw) (IsBigO.sub ?_</span>
+<span class="ln" id="L141"><a class="no" href="#L141">141</a>      (((hP 0).continuousAt.tendsto.mono_left nhdsWithin_le_nhds).isBigO_one ℝ))</span>
+<span class="ln" id="L142"><a class="no" href="#L142">142</a>    <span class="lk">rw</span> [p43Data_contour]</span>
+<span class="ln" id="L143"><a class="no" href="#L143">143</a>    <span class="lk">exact</span> p43_isBigO_logDeriv h.cyclic (h.family.isSolution y hy)</span>
+<span class="ln" id="L144"><a class="no" href="#L144">144</a>  · <span class="lk">simp</span> only [p43Q_eq]; <span class="lk">exact</span> expansion_linear inf_le_left _ _ _</span>
+<span class="ln" id="L145"><a class="no" href="#L145">145</a>  · intro k hk</span>
+<span class="ln" id="L146"><a class="no" href="#L146">146</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L147"><a class="no" href="#L147">147</a>    | 0 =&gt; <span class="lk">rw</span> [defectCoeff_zero, h0]; <span class="lk">simp</span> [coeff₃]</span>
+<span class="ln" id="L148"><a class="no" href="#L148">148</a>    | 1 =&gt;</span>
+<span class="ln" id="L149"><a class="no" href="#L149">149</a>      <span class="lk">rw</span> [defectCoeff_one, h0]</span>
+<span class="ln" id="L150"><a class="no" href="#L150">150</a>      <span class="lk">simp</span> only [coeff₃, Matrix.one_mul, Matrix.mul_one, p43U₀, derivCoeff]</span>
+<span class="ln" id="L151"><a class="no" href="#L151">151</a>      abel</span>
+<span class="ln" id="L152"><a class="no" href="#L152">152</a></span>
+<span class="ln" id="L153"><a class="no" href="#L153">153</a><span class="lc">/-- **The Lax equation in `y`.** -/</span></span>
+<span class="ln" id="L154"><a id="lax_y"></a><a class="no" href="#L154">154</a><span class="lk">theorem</span> lax_y (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L155"><a class="no" href="#L155">155</a>    ∀ ζ ∈ offRays piiAngle 0,</span>
+<span class="ln" id="L156"><a class="no" href="#L156">156</a>      HasDerivAt (<span class="lk">fun</span> y ↦ Ψ y ζ) ((ζ • p43B₁ + p43V₀ C y) * Ψ y ζ) y := <span class="lk">by</span></span>
+<span class="ln" id="L157"><a class="no" href="#L157">157</a>  <span class="lk">have</span> hR := p43_isLaxProblem (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄) h.isOpen</span>
+<span class="ln" id="L158"><a class="no" href="#L158">158</a>  <span class="lk">have</span> h0 : C 0 y = 1 := h.family.coeff_zero hR hy</span>
+<span class="ln" id="L159"><a class="no" href="#L159">159</a>  <span class="lk">rw</span> [← p43Data_contour (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄)]</span>
+<span class="ln" id="L160"><a class="no" href="#L160">160</a>  <span class="lk">refine</span> h.family.lax_s hR (<span class="lk">fun</span> _ _ ↦ rfl) hy (d := 1)</span>
+<span class="ln" id="L161"><a class="no" href="#L161">161</a>    (P := <span class="lk">fun</span> z : ℂ ↦ z • p43B₁ + p43V₀ C y) (<span class="lk">by</span> fun_prop) (expansion_linear inf_le_left _ _ _)</span>
+<span class="ln" id="L162"><a class="no" href="#L162">162</a>    (q := coeff₃ p43B₁ 0 0) ?_ (<span class="lk">by</span> omega) ?_</span>
+<span class="ln" id="L163"><a class="no" href="#L163">163</a>  · <span class="lk">simp</span> only [p43Q'_eq]; <span class="lk">exact</span> expansion_linear inf_le_left _ _ _</span>
+<span class="ln" id="L164"><a class="no" href="#L164">164</a>  · intro k hk</span>
+<span class="ln" id="L165"><a class="no" href="#L165">165</a>    <span class="lk">match</span> k <span class="lk">with</span></span>
+<span class="ln" id="L166"><a class="no" href="#L166">166</a>    | 0 =&gt; <span class="lk">rw</span> [defectCoeff_zero, h0]; <span class="lk">simp</span> [coeff₃]</span>
+<span class="ln" id="L167"><a class="no" href="#L167">167</a>    | 1 =&gt;</span>
+<span class="ln" id="L168"><a class="no" href="#L168">168</a>      <span class="lk">rw</span> [defectCoeff_one, h0, h.family.deriv_coeff_zero hR hy]</span>
+<span class="ln" id="L169"><a class="no" href="#L169">169</a>      <span class="lk">simp</span> only [coeff₃, Matrix.one_mul, Matrix.mul_one, p43V₀]</span>
+<span class="ln" id="L170"><a class="no" href="#L170">170</a>      abel</span>
+<span class="ln" id="L171"><a class="no" href="#L171">171</a></span>
+<span class="ln" id="L172"><a class="no" href="#L172">172</a><span class="lc">/-- **The compatibility condition** `U₀' = 3 Λ + [V₀, U₀]`. -/</span></span>
+<span class="ln" id="L173"><a id="hasDerivAt_U"></a><a class="no" href="#L173">173</a><span class="lk">theorem</span> hasDerivAt_U (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L174"><a class="no" href="#L174">174</a>    HasDerivAt (p43U₀ C) (p43B₁ + (p43V₀ C y * p43U₀ C y - p43U₀ C y * p43V₀ C y)) y := <span class="lk">by</span></span>
+<span class="ln" id="L175"><a class="no" href="#L175">175</a>  <span class="lk">have</span> hR := p43_isLaxProblem (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄) h.isOpen</span>
+<span class="ln" id="L176"><a class="no" href="#L176">176</a>  <span class="lk">have</span> hc := p43Data_contour (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄)</span>
+<span class="ln" id="L177"><a class="no" href="#L177">177</a>  <span class="lk">have</span> hB : ∀ z, HasDerivAt (<span class="lk">fun</span> z ↦ z • p43B₁ + p43V₀ C y) p43B₁ z := <span class="lk">fun</span> z ↦ <span class="lk">by</span></span>
+<span class="ln" id="L178"><a class="no" href="#L178">178</a>    <span class="lk">have</span> h1 : HasDerivAt (<span class="lk">fun</span> z : ℂ ↦ z • p43B₁) ((1 : ℂ) • p43B₁) z :=</span>
+<span class="ln" id="L179"><a class="no" href="#L179">179</a>      (hasDerivAt_id' z).smul_const _</span>
+<span class="ln" id="L180"><a class="no" href="#L180">180</a>    <span class="lk">exact</span> (h1.add_const (p43V₀ C y)).congr_deriv (one_smul _ _)</span>
+<span class="ln" id="L181"><a class="no" href="#L181">181</a>  <span class="lk">have</span> h1 := h.family.compatibility hR hy (A := <span class="lk">fun</span> y z ↦ z • p43L + p43U₀ C y)</span>
+<span class="ln" id="L182"><a class="no" href="#L182">182</a>    (<span class="lk">fun</span> t ht ↦ <span class="lk">by</span> <span class="lk">rw</span> [hc]; <span class="lk">exact</span> h.lax_zeta ht) (<span class="lk">by</span> <span class="lk">rw</span> [hc]; <span class="lk">exact</span> h.lax_y hy)</span>
+<span class="ln" id="L183"><a class="no" href="#L183">183</a>    <span class="lk">fun</span> z ↦ (hB z).differentiableAt</span>
+<span class="ln" id="L184"><a class="no" href="#L184">184</a>  <span class="lk">have</span> := hR.neBot hy</span>
+<span class="ln" id="L185"><a class="no" href="#L185">185</a>  <span class="lk">obtain</span> ⟨z, hz⟩ := h1.exists</span>
+<span class="ln" id="L186"><a class="no" href="#L186">186</a>  <span class="lk">rw</span> [(hB z).deriv] at hz</span>
+<span class="ln" id="L187"><a class="no" href="#L187">187</a>  <span class="lk">have</span> h2 := (hz.sub_const (z • p43L)).congr_of_eventuallyEq</span>
+<span class="ln" id="L188"><a class="no" href="#L188">188</a>    (f₁ := p43U₀ C) (.of_forall <span class="lk">fun</span> t ↦ <span class="lk">by</span> <span class="lk">simp</span>)</span>
+<span class="ln" id="L189"><a class="no" href="#L189">189</a>  <span class="lk">refine</span> h2.congr_deriv ?_</span>
+<span class="ln" id="L190"><a class="no" href="#L190">190</a>  <span class="lk">have</span> e1 := p43B₁_comm_L</span>
+<span class="ln" id="L191"><a class="no" href="#L191">191</a>  <span class="lk">have</span> e3 : p43B₁ * p43U₀ C y - p43U₀ C y * p43B₁ + (p43V₀ C y * p43L - p43L * p43V₀ C y) = 0 := <span class="lk">by</span></span>
+<span class="ln" id="L192"><a class="no" href="#L192">192</a>    <span class="lk">rw</span> [p43U₀, p43V₀]</span>
+<span class="ln" id="L193"><a class="no" href="#L193">193</a>    generalize p43B₁ = B at *</span>
+<span class="ln" id="L194"><a class="no" href="#L194">194</a>    generalize p43L = L at *</span>
+<span class="ln" id="L195"><a class="no" href="#L195">195</a>    generalize C 1 y = M</span>
+<span class="ln" id="L196"><a class="no" href="#L196">196</a>    calc _ = (M * (B * L) - M * (L * B)) + ((L * B) * M - (B * L) * M) := <span class="lk">by</span></span>
+<span class="ln" id="L197"><a class="no" href="#L197">197</a>          <span class="lk">simp</span> only [Matrix.mul_add, Matrix.add_mul, Matrix.mul_sub, Matrix.sub_mul,</span>
+<span class="ln" id="L198"><a class="no" href="#L198">198</a>            Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_assoc]</span>
+<span class="ln" id="L199"><a class="no" href="#L199">199</a>          abel</span>
+<span class="ln" id="L200"><a class="no" href="#L200">200</a>      _ = 0 := <span class="lk">by</span> <span class="lk">rw</span> [e1]; abel</span>
+<span class="ln" id="L201"><a class="no" href="#L201">201</a>  generalize p43B₁ = B at *</span>
+<span class="ln" id="L202"><a class="no" href="#L202">202</a>  generalize p43V₀ C y = V at *</span>
+<span class="ln" id="L203"><a class="no" href="#L203">203</a>  generalize p43U₀ C y = W at *</span>
+<span class="ln" id="L204"><a class="no" href="#L204">204</a>  generalize p43L = L at *</span>
+<span class="ln" id="L205"><a class="no" href="#L205">205</a>  <span class="lk">have</span> e4 : (z • B + V) * (z • L + W) - (z • L + W) * (z • B + V) =</span>
+<span class="ln" id="L206"><a class="no" href="#L206">206</a>      z ^ 2 • (B * L - L * B) + z • (B * W - W * B + (V * L - L * V)) + (V * W - W * V) := <span class="lk">by</span></span>
+<span class="ln" id="L207"><a class="no" href="#L207">207</a>    <span class="lk">simp</span> only [Matrix.add_mul, Matrix.mul_add, Matrix.smul_mul, Matrix.mul_smul, smul_add, smul_sub,</span>
+<span class="ln" id="L208"><a class="no" href="#L208">208</a>      smul_smul, pow_two]</span>
+<span class="ln" id="L209"><a class="no" href="#L209">209</a>    abel</span>
+<span class="ln" id="L210"><a class="no" href="#L210">210</a>  <span class="lk">rw</span> [add_sub_assoc, e4, e1, e3, sub_self, smul_zero, smul_zero, zero_add, zero_add]</span>
+<span class="ln" id="L211"><a class="no" href="#L211">211</a></span>
+<span class="ln" id="L212"><a class="no" href="#L212">212</a><span class="lc">/-! ### The three functions -/</span></span>
+<span class="ln" id="L213"><a class="no" href="#L213">213</a></span>
+<span class="ln" id="L214"><a class="no" href="#L214">214</a><span class="lc">/-- **The form of `Ψ₁`.** -/</span></span>
+<span class="ln" id="L215"><a id="coeff_form"></a><a class="no" href="#L215">215</a><span class="lk">theorem</span> coeff_form (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L216"><a class="no" href="#L216">216</a>    C 1 y = !![p43w ^ 2 * C 1 y 2 2, p43w ^ 2 * C 1 y 2 0, p43w ^ 2 * C 1 y 2 1;</span>
+<span class="ln" id="L217"><a class="no" href="#L217">217</a>      p43w * C 1 y 2 1, p43w * C 1 y 2 2, p43w * C 1 y 2 0;</span>
+<span class="ln" id="L218"><a class="no" href="#L218">218</a>      C 1 y 2 0, C 1 y 2 1, C 1 y 2 2] := <span class="lk">by</span></span>
+<span class="ln" id="L219"><a class="no" href="#L219">219</a>  <span class="lk">have</span> h1 := (h.family.expansion y hy).hasExpansion</span>
+<span class="ln" id="L220"><a class="no" href="#L220">220</a>  <span class="lk">rw</span> [p43Data_contour] at h1</span>
+<span class="ln" id="L221"><a class="no" href="#L221">221</a>  <span class="lk">exact</span> p43_coeff_one (c := <span class="lk">fun</span> k ↦ C k y) (h.family.isSolution y hy) h1</span>
+<span class="ln" id="L222"><a class="no" href="#L222">222</a></span>
+<span class="ln" id="L223"><a id="two_I_div"></a><a class="no" href="#L223">223</a><span class="lk">theorem</span> two_I_div : 2 * I / ((√3 : ℝ) : ℂ) = 2 / 3 * (p43w - p43w ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L224"><a class="no" href="#L224">224</a>  <span class="lk">have</span> h3 := sqrt_three_sq</span>
+<span class="ln" id="L225"><a class="no" href="#L225">225</a>  <span class="lk">have</span> h0 : ((√3 : ℝ) : ℂ) ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L226"><a class="no" href="#L226">226</a>    intro h; <span class="lk">rw</span> [h] at h3; norm_num at h3</span>
+<span class="ln" id="L227"><a class="no" href="#L227">227</a>  <span class="lk">have</span> h1 : p43w - p43w ^ 2 = (√3 : ℝ) * I := <span class="lk">by</span></span>
+<span class="ln" id="L228"><a class="no" href="#L228">228</a>    <span class="lk">have</span> := p43w_eq</span>
+<span class="ln" id="L229"><a class="no" href="#L229">229</a>    push_cast at this</span>
+<span class="ln" id="L230"><a class="no" href="#L230">230</a>    linear_combination 2 * this - p43w_sum</span>
+<span class="ln" id="L231"><a class="no" href="#L231">231</a>  <span class="lk">rw</span> [h1, div_eq_iff h0]</span>
+<span class="ln" id="L232"><a class="no" href="#L232">232</a>  linear_combination (-(2 / 3 * I)) * h3</span>
+<span class="ln" id="L233"><a class="no" href="#L233">233</a></span>
+<span class="ln" id="L234"><a id="p43w_sq_sub_one_ne"></a><a class="no" href="#L234">234</a><span class="lk">theorem</span> p43w_sq_sub_one_ne : p43w ^ 2 - 1 ≠ 0 ∧ p43w - 1 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L235"><a class="no" href="#L235">235</a>  <span class="lk">have</span> h1 : p43w - 1 ≠ 0 := <span class="lk">by</span></span>
+<span class="ln" id="L236"><a class="no" href="#L236">236</a>    intro h</span>
+<span class="ln" id="L237"><a class="no" href="#L237">237</a>    <span class="lk">have</span> h2 := p43w_sum</span>
+<span class="ln" id="L238"><a class="no" href="#L238">238</a>    <span class="lk">rw</span> [sub_eq_zero.1 h] at h2</span>
+<span class="ln" id="L239"><a class="no" href="#L239">239</a>    norm_num at h2</span>
+<span class="ln" id="L240"><a class="no" href="#L240">240</a>  <span class="lk">refine</span> ⟨<span class="lk">fun</span> h ↦ h1 ?_, h1⟩</span>
+<span class="ln" id="L241"><a class="no" href="#L241">241</a>  linear_combination (-p43w) * h + p43w_cube</span>
+<span class="ln" id="L242"><a class="no" href="#L242">242</a></span>
+<span class="ln" id="L243"><a id="entries"></a><a class="no" href="#L243">243</a><span class="lk">private</span> <span class="lk">theorem</span> entries (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) (i j : Fin 3) :</span>
+<span class="ln" id="L244"><a class="no" href="#L244">244</a>    HasDerivAt (<span class="lk">fun</span> y ↦ p43U₀ C y i j)</span>
+<span class="ln" id="L245"><a class="no" href="#L245">245</a>      ((p43B₁ + (p43V₀ C y * p43U₀ C y - p43U₀ C y * p43V₀ C y)) i j) y :=</span>
+<span class="ln" id="L246"><a class="no" href="#L246">246</a>  hasDerivAt_entry (h.hasDerivAt_U hy) i j</span>
+<span class="ln" id="L247"><a class="no" href="#L247">247</a></span>
+<span class="ln" id="L248"><a id="p43Lam_zero"></a><a class="no" href="#L248">248</a><span class="lk">theorem</span> p43Lam_zero : p43Lam 0 = p43w := rfl</span>
+<span class="ln" id="L249"><a class="no" href="#L249">249</a></span>
+<span class="ln" id="L250"><a id="p43Lam_one"></a><a class="no" href="#L250">250</a><span class="lk">theorem</span> p43Lam_one : p43Lam 1 = p43w ^ 2 := rfl</span>
+<span class="ln" id="L251"><a class="no" href="#L251">251</a></span>
+<span class="ln" id="L252"><a id="p43Lam_two"></a><a class="no" href="#L252">252</a><span class="lk">theorem</span> p43Lam_two : p43Lam 2 = 1 := rfl</span>
+<span class="ln" id="L253"><a class="no" href="#L253">253</a></span>
+<span class="ln" id="L254"><a id="p43V₀_apply"></a><a class="no" href="#L254">254</a><span class="lk">theorem</span> p43V₀_apply (C : ℕ → ℂ → Matrix (Fin 3) (Fin 3) ℂ) (y : ℂ) (i j : Fin 3) :</span>
+<span class="ln" id="L255"><a class="no" href="#L255">255</a>    p43V₀ C y i j = 3 * C 1 y i j * (p43Lam j - p43Lam i) := <span class="lk">by</span></span>
+<span class="ln" id="L256"><a class="no" href="#L256">256</a>  <span class="lk">simp</span> only [p43V₀, p43B₁, p43Λ, Matrix.mul_smul, Matrix.smul_mul, Matrix.sub_apply,</span>
+<span class="ln" id="L257"><a class="no" href="#L257">257</a>    Matrix.smul_apply, Matrix.mul_diagonal, Matrix.diagonal_mul, smul_eq_mul]</span>
+<span class="ln" id="L258"><a class="no" href="#L258">258</a>  ring</span>
+<span class="ln" id="L259"><a class="no" href="#L259">259</a></span>
+<span class="ln" id="L260"><a id="p43U₀_apply"></a><a class="no" href="#L260">260</a><span class="lk">theorem</span> p43U₀_apply (C : ℕ → ℂ → Matrix (Fin 3) (Fin 3) ℂ) (y : ℂ) (i j : Fin 3) :</span>
+<span class="ln" id="L261"><a class="no" href="#L261">261</a>    p43U₀ C y i j = (<span class="lk">if</span> i = j <span class="lk">then</span> 3 * y * p43Lam i <span class="lk">else</span> 0) +</span>
+<span class="ln" id="L262"><a class="no" href="#L262">262</a>      27 / 2 * C 1 y i j * (p43Lam j ^ 2 - p43Lam i ^ 2) := <span class="lk">by</span></span>
+<span class="ln" id="L263"><a class="no" href="#L263">263</a>  <span class="lk">simp</span> only [p43U₀, p43L, p43B₁, p43Λ, Matrix.diagonal_pow, Matrix.mul_smul, Matrix.smul_mul,</span>
+<span class="ln" id="L264"><a class="no" href="#L264">264</a>    Matrix.sub_apply, Matrix.add_apply, Matrix.smul_apply, Matrix.mul_diagonal,</span>
+<span class="ln" id="L265"><a class="no" href="#L265">265</a>    Matrix.diagonal_mul, smul_eq_mul, Matrix.diagonal_apply, Pi.pow_apply]</span>
+<span class="ln" id="L266"><a class="no" href="#L266">266</a>  split_ifs &lt;;&gt; ring</span>
+<span class="ln" id="L267"><a class="no" href="#L267">267</a></span>
+<span class="ln" id="L268"><a class="no" href="#L268">268</a><span class="lc">/-- **The first equation** `φ₁' = 9 φ₂² + 2i/√3 y φ₁`. -/</span></span>
+<span class="ln" id="L269"><a id="deriv_phi₁"></a><a class="no" href="#L269">269</a><span class="lk">theorem</span> deriv_phi₁ (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L270"><a class="no" href="#L270">270</a>    HasDerivAt (<span class="lk">fun</span> y ↦ C 1 y 2 0)</span>
+<span class="ln" id="L271"><a class="no" href="#L271">271</a>      (9 * C 1 y 2 1 ^ 2 + 2 * I / (√3 : ℝ) * y * C 1 y 2 0) y := <span class="lk">by</span></span>
+<span class="ln" id="L272"><a class="no" href="#L272">272</a>  <span class="lk">have</span> h1 := (h.entries hy 2 0).const_mul (2 / 27 / (p43w ^ 2 - 1))</span>
+<span class="ln" id="L273"><a class="no" href="#L273">273</a>  <span class="lk">have</span> hw := p43w_sq_sub_one_ne.1</span>
+<span class="ln" id="L274"><a class="no" href="#L274">274</a>  <span class="lk">have</span> hc := h.coeff_form hy</span>
+<span class="ln" id="L275"><a class="no" href="#L275">275</a>  <span class="lk">refine</span> (h1.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L276"><a class="no" href="#L276">276</a>  · beta_reduce</span>
+<span class="ln" id="L277"><a class="no" href="#L277">277</a>    <span class="lk">rw</span> [p43U₀_apply, ite_eq_right (<span class="lk">by</span> decide)]</span>
+<span class="ln" id="L278"><a class="no" href="#L278">278</a>    <span class="lk">simp</span> only [p43Lam_zero, p43Lam_two]</span>
+<span class="ln" id="L279"><a class="no" href="#L279">279</a>    field_simp</span>
+<span class="ln" id="L280"><a class="no" href="#L280">280</a>    ring</span>
+<span class="ln" id="L281"><a class="no" href="#L281">281</a>  · <span class="lk">have</span> e00 : C 1 y 0 0 = p43w ^ 2 * C 1 y 2 2 := congrFun (congrFun hc 0) 0</span>
+<span class="ln" id="L282"><a class="no" href="#L282">282</a>    <span class="lk">have</span> e10 : C 1 y 1 0 = p43w * C 1 y 2 1 := congrFun (congrFun hc 1) 0</span>
+<span class="ln" id="L283"><a class="no" href="#L283">283</a>    <span class="lk">have</span> hB : p43B₁ 2 0 = 0 := <span class="lk">by</span> <span class="lk">simp</span> [p43B₁, p43Λ]</span>
+<span class="ln" id="L284"><a class="no" href="#L284">284</a>    <span class="lk">rw</span> [two_I_div, Matrix.add_apply, Matrix.sub_apply, Matrix.mul_apply, Matrix.mul_apply, hB,</span>
+<span class="ln" id="L285"><a class="no" href="#L285">285</a>      Fin.sum_univ_three, Fin.sum_univ_three, div_mul_eq_mul_div, div_eq_iff hw]</span>
+<span class="ln" id="L286"><a class="no" href="#L286">286</a>    <span class="lk">simp</span> only [p43U₀_apply, p43V₀_apply, e00, e10, p43Lam_zero, p43Lam_one, p43Lam_two,</span>
+<span class="ln" id="L287"><a class="no" href="#L287">287</a>      Fin.isValue, Fin.reduceEq, ite_false, ite_true]</span>
+<span class="ln" id="L288"><a class="no" href="#L288">288</a>    linear_combination (2 / 27 * (9 / 2 * (p43w - 1) * (2 * C 1 y 2 0 * y * (p43w - 1) -</span>
+<span class="ln" id="L289"><a class="no" href="#L289">289</a>      9 * C 1 y 2 1 ^ 2 * (p43w ^ 3 - 2 * p43w ^ 2 + 3)))) * p43w_sum</span>
+<span class="ln" id="L290"><a class="no" href="#L290">290</a></span>
+<span class="ln" id="L291"><a class="no" href="#L291">291</a><span class="lc">/-- **The second equation** `φ₂' = 9 φ₁² - 2i/√3 y φ₂`. -/</span></span>
+<span class="ln" id="L292"><a id="deriv_phi₂"></a><a class="no" href="#L292">292</a><span class="lk">theorem</span> deriv_phi₂ (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L293"><a class="no" href="#L293">293</a>    HasDerivAt (<span class="lk">fun</span> y ↦ C 1 y 2 1)</span>
+<span class="ln" id="L294"><a class="no" href="#L294">294</a>      (9 * C 1 y 2 0 ^ 2 - 2 * I / (√3 : ℝ) * y * C 1 y 2 1) y := <span class="lk">by</span></span>
+<span class="ln" id="L295"><a class="no" href="#L295">295</a>  <span class="lk">have</span> h1 := (h.entries hy 2 1).const_mul (2 / 27 / (p43w - 1))</span>
+<span class="ln" id="L296"><a class="no" href="#L296">296</a>  <span class="lk">have</span> hw := p43w_sq_sub_one_ne.2</span>
+<span class="ln" id="L297"><a class="no" href="#L297">297</a>  <span class="lk">have</span> hc := h.coeff_form hy</span>
+<span class="ln" id="L298"><a class="no" href="#L298">298</a>  <span class="lk">refine</span> (h1.congr_of_eventuallyEq (.of_forall <span class="lk">fun</span> t ↦ ?_)).congr_deriv ?_</span>
+<span class="ln" id="L299"><a class="no" href="#L299">299</a>  · beta_reduce</span>
+<span class="ln" id="L300"><a class="no" href="#L300">300</a>    <span class="lk">rw</span> [p43U₀_apply, ite_eq_right (<span class="lk">by</span> decide)]</span>
+<span class="ln" id="L301"><a class="no" href="#L301">301</a>    <span class="lk">simp</span> only [p43Lam_one, p43Lam_two]</span>
+<span class="ln" id="L302"><a class="no" href="#L302">302</a>    field_simp</span>
+<span class="ln" id="L303"><a class="no" href="#L303">303</a>    linear_combination (-27 * C 1 t 2 1 * p43w) * p43w_cube</span>
+<span class="ln" id="L304"><a class="no" href="#L304">304</a>  · <span class="lk">have</span> e01 : C 1 y 0 1 = p43w ^ 2 * C 1 y 2 0 := congrFun (congrFun hc 0) 1</span>
+<span class="ln" id="L305"><a class="no" href="#L305">305</a>    <span class="lk">have</span> e11 : C 1 y 1 1 = p43w * C 1 y 2 2 := congrFun (congrFun hc 1) 1</span>
+<span class="ln" id="L306"><a class="no" href="#L306">306</a>    <span class="lk">have</span> hB : p43B₁ 2 1 = 0 := <span class="lk">by</span> <span class="lk">simp</span> [p43B₁, p43Λ]</span>
+<span class="ln" id="L307"><a class="no" href="#L307">307</a>    <span class="lk">rw</span> [two_I_div, Matrix.add_apply, Matrix.sub_apply, Matrix.mul_apply, Matrix.mul_apply, hB,</span>
+<span class="ln" id="L308"><a class="no" href="#L308">308</a>      Fin.sum_univ_three, Fin.sum_univ_three, div_mul_eq_mul_div, div_eq_iff hw]</span>
+<span class="ln" id="L309"><a class="no" href="#L309">309</a>    <span class="lk">simp</span> only [p43U₀_apply, p43V₀_apply, e01, e11, p43Lam_zero, p43Lam_one, p43Lam_two,</span>
+<span class="ln" id="L310"><a class="no" href="#L310">310</a>      Fin.isValue, Fin.reduceEq, ite_false, ite_true]</span>
+<span class="ln" id="L311"><a class="no" href="#L311">311</a>    linear_combination (2 / 27 * (9 / 2 * (p43w - 1) * (2 * C 1 y 2 1 * y * (p43w - 1) +</span>
+<span class="ln" id="L312"><a class="no" href="#L312">312</a>      9 * C 1 y 2 0 ^ 2 * (p43w ^ 4 - 2 * p43w ^ 3 + 3 * p43w - 3)))) * p43w_sum</span>
+<span class="ln" id="L313"><a class="no" href="#L313">313</a></span>
+<span class="ln" id="L314"><a class="no" href="#L314">314</a><span class="lc">/-- **The third equation** `φ₃' = 9 φ₁ φ₂`. -/</span></span>
+<span class="ln" id="L315"><a id="deriv_phi₃"></a><a class="no" href="#L315">315</a><span class="lk">theorem</span> deriv_phi₃ (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 3) Ψ C) (hy : y ∈ U) :</span>
+<span class="ln" id="L316"><a class="no" href="#L316">316</a>    HasDerivAt (<span class="lk">fun</span> y ↦ C 1 y 2 2) (9 * C 1 y 2 0 * C 1 y 2 1) y := <span class="lk">by</span></span>
+<span class="ln" id="L317"><a class="no" href="#L317">317</a>  <span class="lk">have</span> hR := p43_isLaxProblem (s₁ := s₁) (s₂ := s₂) (s₃ := s₃) (s₄ := s₄) h.isOpen</span>
+<span class="ln" id="L318"><a class="no" href="#L318">318</a>  <span class="lk">have</span> h' : IsP43Family s₁ s₂ s₃ s₄ U (N + 1 + 2) Ψ C := h</span>
+<span class="ln" id="L319"><a class="no" href="#L319">319</a>  <span class="lk">have</span> h0 : C 0 y = 1 := h.family.coeff_zero hR hy</span>
+<span class="ln" id="L320"><a class="no" href="#L320">320</a>  <span class="lk">have</span> h2 := h.family.coeff_s hR hy (d := 1)</span>
+<span class="ln" id="L321"><a class="no" href="#L321">321</a>    (P := <span class="lk">fun</span> z : ℂ ↦ z • p43B₁ + p43V₀ C y) (expansion_linear inf_le_left _ _ _)</span>
+<span class="ln" id="L322"><a class="no" href="#L322">322</a>    (q := coeff₃ p43B₁ 0 0) (<span class="lk">by</span> <span class="lk">simp</span> only [p43Q'_eq]; <span class="lk">exact</span> expansion_linear inf_le_left _ _ _)</span>
+<span class="ln" id="L323"><a class="no" href="#L323">323</a>    (<span class="lk">by</span> <span class="lk">rw</span> [p43Data_contour]; <span class="lk">exact</span> h'.lax_y hy) 2 (<span class="lk">by</span> omega)</span>
+<span class="ln" id="L324"><a class="no" href="#L324">324</a>  <span class="lk">rw</span> [defectCoeff_two, h0] at h2</span>
+<span class="ln" id="L325"><a class="no" href="#L325">325</a>  <span class="lk">have</span> h3 := hasDerivAt_entry (h.family.differentiableAt_coeff hR hy (k := 1)</span>
+<span class="ln" id="L326"><a class="no" href="#L326">326</a>    (<span class="lk">by</span> omega)).hasDerivAt 2 2</span>
+<span class="ln" id="L327"><a class="no" href="#L327">327</a>  <span class="lk">refine</span> h3.congr_deriv ?_</span>
+<span class="ln" id="L328"><a class="no" href="#L328">328</a>  <span class="lk">have</span> hc := h'.coeff_form hy</span>
+<span class="ln" id="L329"><a class="no" href="#L329">329</a>  <span class="lk">have</span> h4 := congrFun (congrFun h2 2) 2</span>
+<span class="ln" id="L330"><a class="no" href="#L330">330</a>  <span class="lk">simp</span> only [coeff₃, p43V₀] at h4</span>
+<span class="ln" id="L331"><a class="no" href="#L331">331</a>  <span class="lk">have</span> e02 : C 1 y 0 2 = p43w ^ 2 * C 1 y 2 1 := congrFun (congrFun hc 0) 2</span>
+<span class="ln" id="L332"><a class="no" href="#L332">332</a>  <span class="lk">have</span> e12 : C 1 y 1 2 = p43w * C 1 y 2 0 := congrFun (congrFun hc 1) 2</span>
+<span class="ln" id="L333"><a class="no" href="#L333">333</a>  <span class="lk">simp</span> [p43B₁, p43Λ, p43Lam, Matrix.mul_apply, Fin.sum_univ_three, e02, e12] at h4</span>
+<span class="ln" id="L334"><a class="no" href="#L334">334</a>  linear_combination h4 + (3 * C 1 y 2 0 * C 1 y 2 1 * (2 * p43w - 3)) * p43w_sum</span>
+<span class="ln" id="L335"><a class="no" href="#L335">335</a></span>
+<span class="ln" id="L336"><a class="no" href="#L336">336</a><span class="lc">/-- **Painlevé IV** with `α = 0` and `β = -2/9` for `P = 3√3 i (φ₂ - φ₁) - 2y/3`. -/</span></span>
+<span class="ln" id="L337"><a id="isP4Solution"></a><a class="no" href="#L337">337</a><span class="lk">theorem</span> isP4Solution (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) :</span>
+<span class="ln" id="L338"><a class="no" href="#L338">338</a>    IsP4Solution 0 (-2 / 9) U (p43P (<span class="lk">fun</span> y ↦ C 1 y 2 0) <span class="lk">fun</span> y ↦ C 1 y 2 1)</span>
+<span class="ln" id="L339"><a class="no" href="#L339">339</a>      (p43P' (<span class="lk">fun</span> y ↦ C 1 y 2 0) <span class="lk">fun</span> y ↦ C 1 y 2 1) :=</span>
+<span class="ln" id="L340"><a class="no" href="#L340">340</a>  p43_system_isP4Solution (<span class="lk">fun</span> _ hy ↦ h.deriv_phi₁ hy) <span class="lk">fun</span> _ hy ↦ h.deriv_phi₂ hy</span>
+<span class="ln" id="L341"><a class="no" href="#L341">341</a></span>
+<span class="ln" id="L342"><a class="no" href="#L342">342</a><span class="lc">/-- **The Painlevé IV equation**</span></span>
+<span class="ln" id="L343"><a class="no" href="#L343">343</a><span class="lc">`P'' = P'² / (2P) + 3/2 P³ + 4 y P² + 2 y² P - 2 / (9 P)`, where `P ≠ 0`. -/</span></span>
+<span class="ln" id="L344"><a id="painleveIV"></a><a class="no" href="#L344">344</a><span class="lk">theorem</span> painleveIV (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) {P : ℂ → ℂ}</span>
+<span class="ln" id="L345"><a class="no" href="#L345">345</a>    (hP : P = p43P (<span class="lk">fun</span> y ↦ C 1 y 2 0) <span class="lk">fun</span> y ↦ C 1 y 2 1) (h0 : P y ≠ 0) :</span>
+<span class="ln" id="L346"><a class="no" href="#L346">346</a>    deriv (deriv P) y = deriv P y ^ 2 / (2 * P y) + 3 / 2 * P y ^ 3 + 4 * y * P y ^ 2 +</span>
+<span class="ln" id="L347"><a class="no" href="#L347">347</a>      2 * y ^ 2 * P y - 2 / (9 * P y) := <span class="lk">by</span></span>
+<span class="ln" id="L348"><a class="no" href="#L348">348</a>  subst hP</span>
+<span class="ln" id="L349"><a class="no" href="#L349">349</a>  <span class="lk">have</span> h1 := h.isP4Solution</span>
+<span class="ln" id="L350"><a class="no" href="#L350">350</a>  <span class="lk">have</span> h2 : deriv (p43P (<span class="lk">fun</span> y ↦ C 1 y 2 0) <span class="lk">fun</span> y ↦ C 1 y 2 1) =ᶠ[𝓝 y]</span>
+<span class="ln" id="L351"><a class="no" href="#L351">351</a>      p43P' (<span class="lk">fun</span> y ↦ C 1 y 2 0) <span class="lk">fun</span> y ↦ C 1 y 2 1 := <span class="lk">by</span></span>
+<span class="ln" id="L352"><a class="no" href="#L352">352</a>    filter_upwards [h.isOpen.mem_nhds hy] <span class="lk">with</span> t ht using (h1 t ht).1.deriv</span>
+<span class="ln" id="L353"><a class="no" href="#L353">353</a>  <span class="lk">rw</span> [h2.deriv_eq, h2.self_of_nhds, h1.eq_div hy h0]</span>
+<span class="ln" id="L354"><a class="no" href="#L354">354</a>  field_simp</span>
+<span class="ln" id="L355"><a class="no" href="#L355">355</a>  ring</span>
+<span class="ln" id="L356"><a class="no" href="#L356">356</a></span>
+<span class="ln" id="L357"><a class="no" href="#L357">357</a><span class="lc">/-- `φ₁ + φ₂ = -(P' + 2/3) / (9 P)`, where `P ≠ 0`. -/</span></span>
+<span class="ln" id="L358"><a id="phi_add"></a><a class="no" href="#L358">358</a><span class="lk">theorem</span> phi_add (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) {P : ℂ → ℂ}</span>
+<span class="ln" id="L359"><a class="no" href="#L359">359</a>    (hP : P = p43P (<span class="lk">fun</span> y ↦ C 1 y 2 0) <span class="lk">fun</span> y ↦ C 1 y 2 1) (h0 : P y ≠ 0) :</span>
+<span class="ln" id="L360"><a class="no" href="#L360">360</a>    C 1 y 2 0 + C 1 y 2 1 = -(deriv P y + 2 / 3) / (9 * P y) := <span class="lk">by</span></span>
+<span class="ln" id="L361"><a class="no" href="#L361">361</a>  subst hP</span>
+<span class="ln" id="L362"><a class="no" href="#L362">362</a>  <span class="lk">rw</span> [(h.isP4Solution y hy).1.deriv, p43P', eq_div_iff (mul_ne_zero (<span class="lk">by</span> norm_num) h0)]</span>
+<span class="ln" id="L363"><a class="no" href="#L363">363</a>  ring</span>
+<span class="ln" id="L364"><a class="no" href="#L364">364</a></span>
+<span class="ln" id="L365"><a class="no" href="#L365">365</a><span class="lc">/-- For real `y` and real data, `P` is real. -/</span></span>
+<span class="ln" id="L366"><a id="conj_P"></a><a class="no" href="#L366">366</a><span class="lk">theorem</span> conj_P (h : IsP43Family s₁ s₂ s₃ s₄ U (N + 2) Ψ C) (hy : y ∈ U) (hr : conj y = y)</span>
+<span class="ln" id="L367"><a class="no" href="#L367">367</a>    (h2 : s₂ = -conj s₁) (h4 : s₄ = -conj s₃) :</span>
+<span class="ln" id="L368"><a class="no" href="#L368">368</a>    conj (p43P (<span class="lk">fun</span> y ↦ C 1 y 2 0) (<span class="lk">fun</span> y ↦ C 1 y 2 1) y) =</span>
+<span class="ln" id="L369"><a class="no" href="#L369">369</a>      p43P (<span class="lk">fun</span> y ↦ C 1 y 2 0) (<span class="lk">fun</span> y ↦ C 1 y 2 1) y := <span class="lk">by</span></span>
+<span class="ln" id="L370"><a class="no" href="#L370">370</a>  <span class="lk">have</span> h1 := (h.family.expansion y hy).hasExpansion</span>
+<span class="ln" id="L371"><a class="no" href="#L371">371</a>  <span class="lk">rw</span> [p43Data_contour] at h1</span>
+<span class="ln" id="L372"><a class="no" href="#L372">372</a>  <span class="lk">have</span> h3 := (p43_coeff_real (c := <span class="lk">fun</span> k ↦ C k y) (h.family.isSolution y hy) hr h2 h4 h1).1</span>
+<span class="ln" id="L373"><a class="no" href="#L373">373</a>  <span class="lk">have</span> h5 : conj (C 1 y 2 0) = C 1 y 2 1 := <span class="lk">by</span> <span class="lk">rw</span> [h3, conj_conj]</span>
+<span class="ln" id="L374"><a class="no" href="#L374">374</a>  <span class="lk">have</span> h6 : conj (2 / 3 : ℂ) = 2 / 3 := <span class="lk">by</span> <span class="lk">rw</span> [map_div₀]; <span class="lk">simp</span> only [map_ofNat]</span>
+<span class="ln" id="L375"><a class="no" href="#L375">375</a>  <span class="lk">simp</span> only [p43P, map_sub, map_mul, h5, ← h3, h6, hr, conj_I, conj_ofReal, map_ofNat]</span>
+<span class="ln" id="L376"><a class="no" href="#L376">376</a>  ring</span>
+<span class="ln" id="L377"><a class="no" href="#L377">377</a></span>
+<span class="ln" id="L378"><a class="no" href="#L378">378</a><span class="lk">end</span> IsP43Family</span>
+<span class="ln" id="L379"><a class="no" href="#L379">379</a></span>
+<span class="ln" id="L380"><a class="no" href="#L380">380</a><span class="lk">end</span> RiemannHilbert</span></pre>
+  </main>
+  <script src="../../../../assets/site.js?v=9"></script>
+</body>
+</html>
