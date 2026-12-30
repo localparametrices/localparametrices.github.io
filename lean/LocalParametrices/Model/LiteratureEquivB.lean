@@ -514,6 +514,34 @@ theorem kapaev_hasJump {q : PIStokes} {s : ℂ} {G : Matrix (Fin 2) (Fin 2) ℂ}
   rw [hmul]
   exact (hL.const_mul (kapaevL * G)).mul_const kapaevR
 
+/-- **Chapter 13 (`[Kapaev2004, (2.10)-(2.12)]`):** Exact asymptotic matching identity connecting
+Kapaev's right-normalized expansion `ζ^{σ₃/4} ((σ₃ + σ₁)/√2) Y_K(ζ) e^{θ(ζ) σ₃}` (with
+`Y_K = I - H σ₃ ζ^{-1/2} + (H²/2) I ζ^{-1} + (y/2) σ₁ ζ^{-1}`) to our left-normalized model
+`G(s) (I + Ψ₁ / ζ) ζ^{-σ₃/4} M e^{-θ(ζ) σ₃}`, matching leading, `ζ^{-1/2}`, and `ζ^{-1}` terms
+simultaneously with `G(s) = !![1, 0; I * H, 1]`. -/
+theorem kapaev_asymp_eq (H y s : ℂ) {ζ : ℂ} (hζ : ζ ≠ 0) :
+    let G : Matrix (Fin 2) (Fin 2) ℂ := !![1, 0; I * H, 1]
+    let Ψ₁ : Matrix (Fin 2) (Fin 2) ℂ :=
+      !![(H ^ 2 - y) / 2, -I * H; I * H * (y - H ^ 2) / 2, (y - H ^ 2) / 2]
+    let YK : Matrix (Fin 2) (Fin 2) ℂ :=
+      !![1 - H * (ζ ^ (1 / 2 : ℂ))⁻¹ + H ^ 2 / (2 * ζ), y / (2 * ζ);
+         y / (2 * ζ), 1 + H * (ζ ^ (1 / 2 : ℂ))⁻¹ + H ^ 2 / (2 * ζ)]
+    kapaevLInv * (!![ζ ^ (1 / 4 : ℂ), 0; 0, ζ ^ (-1 / 4 : ℂ)] *
+      ((Real.sqrt 2 : ℂ)⁻¹ • !![1, 1; 1, -1]) * YK *
+      !![exp (sqrtPhase piPoly s ζ), 0; 0, exp (-sqrtPhase piPoly s ζ)]) * kapaevRInv =
+      G * (1 + ζ⁻¹ • Ψ₁) * sqrtGauge piPoly s ζ := by
+  set x : ℂ := ζ ^ (1 / 4 : ℂ) with hx_def
+  have hx : x ≠ 0 := by rw [hx_def]; simp [cpow_def_of_ne_zero hζ]
+  have hxm : ζ ^ (-1 / 4 : ℂ) = x⁻¹ := by rw [hx_def, ← cpow_neg]; norm_num
+  have hhalf : ζ ^ (1 / 2 : ℂ) = x ^ 2 := by rw [hx_def, ← cpow_nat_mul]; norm_num
+  have hfour : ζ = x ^ 4 := (quarter_pow_four ζ).symm
+  have hs2 : (Real.sqrt 2 : ℂ) ≠ 0 := ofReal_ne_zero.2 (Real.sqrt_pos.2 two_pos).ne'
+  dsimp only
+  rw [sqrtGauge_eq, sqrtG, ← hx_def, hxm, hhalf, sqrtPhase_eq, ← hx_def, hfour]
+  ext i j; fin_cases i <;> fin_cases j <;>
+    simp [kapaevLInv, kapaevRInv, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_two] <;>
+    (field_simp [hx, hs2]; ring_nf; try simp [I_sq]; try ring)
+
 /-- Exact inversion matching Remark `rem:p1-alt-norm` (i):
 `G * Ψ = !![0, -1; I, 0] * (kapaevL * G * Ψ * kapaevR) * !![0, -I; 1, 0]`. -/
 theorem kapaev_recover (G Ψ : Matrix (Fin 2) (Fin 2) ℂ) :
@@ -588,10 +616,17 @@ theorem bertolaTovbis_equation {q : PIStokes} {U : Set ℂ} {v : ℂ}
   rw [h2.deriv, pi_equation hq h hU hv]
   simp only [yBT]; ring
 
-/-- Bertola–Tovbis's tritronquée data `(0, -1, 1, 1, 0)` is `duitsKuijlaars` at `α = 1`. -/
+/-- Row `r = 3` tronquée/tritronquée data `(0, -1, 1, 1, 0)` is `duitsKuijlaars` at `α = 1`. -/
 theorem bertolaTovbis_tritronquee_isCyclic :
     (⟨0, -1, 1, 1, 0⟩ : PIStokes).IsCyclic := by
   simpa using duitsKuijlaars_isCyclic 1
+
+/-- Row `r = 0` real tritronquée data `(1, -1, 0, 0, -1)` (pole-free for `|arg(-s)| < 4π/5`,
+matching Bertola–Tovbis / Dubrovin–Grava–Klein) satisfies the cyclic Stokes constraint. -/
+theorem bertolaTovbis_realTritronquee_isCyclic :
+    (⟨1, -1, 0, 0, -1⟩ : PIStokes).IsCyclic := by
+  simp only [PIStokes.IsCyclic]
+  ext i j; fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_two]
 
 end PainleveILit
 
@@ -779,6 +814,88 @@ theorem dkPsi_hasJump {q : PIVParam} {sDK : ℂ} {Ψ : ℂ → Matrix (Fin 2) (F
       dkPsi q.κ Ψ := by
     ext z i j; simp [dkPsi]
   rwa [heq] at hrot
+
+/-- Logarithm with branch cut along `iℝ_-` (`arg ∈ (-π/2, 3π/2)`), matching `[DaiKuijlaars2009]`. -/
+noncomputable def logDK (lam : ℂ) : ℂ :=
+  if -(π / 2) < arg lam then log lam else log lam + 2 * π * I
+
+/-- **Chapter 15 (`[DaiKuijlaars2009, (1.13)]`):** Exact asymptotic right-factor matching
+`dkLeft κ * pivRight κ (dkRot * sDK) (dkRot * λ) * dkBranch κ (dkRot * λ) =
+  exp ((λ²/2 + sDK λ) σ₃) * λ^{-κ σ₃}` (cut along `iℝ_-`, with `Θ_∞ = +κ`), leaving zero residual
+constant or phase factor at `∞`. -/
+theorem dkPsi_rightFactor_eq (κ sDK : ℂ) {lam : ℂ} (hlam : lam ≠ 0)
+    (h1 : arg lam ≠ -(π / 2)) (h2 : arg lam ≠ 3 * π / 4) :
+    dkLeft κ * pivRight κ (dkRot * sDK) (dkRot * lam) * dkBranch κ (dkRot * lam) =
+      Matrix.diagonal ![exp ((lam ^ 2 / 2 + sDK * lam) - κ * logDK lam),
+        exp (-(lam ^ 2 / 2 + sDK * lam) + κ * logDK lam)] := by
+  have hπ := Real.pi_pos
+  have hrot0 : dkRot ≠ 0 := exp_ne_zero _
+  have hmul0 : dkRot * lam ≠ 0 := mul_ne_zero hrot0 hlam
+  have hnorm : ‖dkRot * lam‖ = ‖lam‖ := by
+    rw [norm_mul, dkRot, Complex.norm_exp_ofReal_mul_I, one_mul]
+  have harg_le : arg lam ≤ π := arg_le_pi lam
+  have harg_gt : -π < arg lam := neg_pi_lt_arg lam
+  have hphase := dk_phase_eq sDK lam
+  by_cases hlt : arg lam < 3 * π / 4
+  · -- Case 1: `-π < arg lam < 3π/4`: `arg (dkRot * lam) = arg lam + π/4 ∈ (-3π/4, π)`
+    have harg : arg (dkRot * lam) = arg lam + π / 4 := by
+      have ha : arg lam + π / 4 ∈ Ioc (-π) π := ⟨by linarith, by linarith⟩
+      have hre : dkRot * lam = (‖lam‖ : ℂ) * exp (((arg lam + π / 4 : ℝ) : ℂ) * I) := by
+        rw [dkRot, show ((arg lam + π / 4 : ℝ) : ℂ) * I =
+          ((π / 4 : ℝ) : ℂ) * I + (arg lam : ℂ) * I by push_cast; ring, exp_add]
+        calc exp ((π / 4 : ℝ) * I) * lam
+            = exp ((π / 4 : ℝ) * I) * ((‖lam‖ : ℂ) * exp (arg lam * I)) := by
+              rw [norm_mul_exp_arg_mul_I]
+          _ = _ := by ring
+      rw [hre, arg_ofReal_mul (norm_pos_iff.2 hlam), arg_exp_mul_I, toIocMod_eq_self]
+      exact ⟨by linarith, by linarith⟩
+    have hlog : log (dkRot * lam) = log lam + (π / 4 : ℝ) * I := by
+      rw [log, log, hnorm, harg]; push_cast; ring
+    by_cases hcut : -(π / 2) < arg lam
+    · -- Subcase 1a: `-π/2 < arg lam < 3π/4` ⇒ `-π/4 < arg ξ < π`, `dkBranch = 1`, `logDK = log`
+      have hbr : dkBranch κ (dkRot * lam) = 1 := by
+        rw [dkBranch, ite_eq_left ⟨by linarith, by linarith⟩]
+      have hldk : logDK lam = log lam := ite_eq_left hcut
+      rw [hbr, Matrix.mul_one, hldk]
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [dkLeft, pivRight, expRight, Matrix.mul_apply, Matrix.vecMul, dotProduct,
+          Fin.sum_univ_two, ← exp_add, hlog, hphase] <;>
+        (congr 1; ring)
+    · -- Subcase 1b: `-π < arg lam < -π/2` ⇒ `-3π/4 < arg ξ < -π/4`, `dkBranch = D`, `logDK = log + 2πi`
+      have hcut' : arg lam < -(π / 2) := lt_of_le_of_ne (le_of_not_gt hcut) h1
+      have hbr : dkBranch κ (dkRot * lam) =
+          !![exp (-(2 * π * I * κ)), 0; 0, exp (2 * π * I * κ)] := by
+        rw [dkBranch, ite_eq_right (fun hc ↦ by linarith)]
+      have hldk : logDK lam = log lam + 2 * π * I := ite_eq_right hcut
+      rw [hbr, hldk]
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [dkLeft, pivRight, expRight, Matrix.mul_apply, Matrix.vecMul, dotProduct,
+          Fin.sum_univ_two, ← exp_add, hlog, hphase] <;>
+        (congr 1; ring)
+  · -- Case 2: `3π/4 < arg lam ≤ π` ⇒ `arg ξ = arg lam - 7π/4 ∈ (-π, -3π/4]`, `dkBranch = D`, `logDK = log`
+    have hgt : 3 * π / 4 < arg lam := lt_of_le_of_ne (le_of_not_gt hlt) h2.symm
+    have harg : arg (dkRot * lam) = arg lam - 7 * π / 4 := by
+      have hre : dkRot * lam = (‖lam‖ : ℂ) * exp (((arg lam - 7 * π / 4 : ℝ) : ℂ) * I) := by
+        rw [dkRot, show ((arg lam - 7 * π / 4 : ℝ) : ℂ) * I =
+          ((π / 4 : ℝ) : ℂ) * I + (arg lam : ℂ) * I - 2 * π * I by push_cast; ring,
+          exp_sub, exp_two_pi_mul_I, div_one, exp_add]
+        calc exp ((π / 4 : ℝ) * I) * lam
+            = exp ((π / 4 : ℝ) * I) * ((‖lam‖ : ℂ) * exp (arg lam * I)) := by
+              rw [norm_mul_exp_arg_mul_I]
+          _ = _ := by ring
+      rw [hre, arg_ofReal_mul (norm_pos_iff.2 hlam), arg_exp_mul_I, toIocMod_eq_self]
+      exact ⟨by linarith, by linarith⟩
+    have hlog : log (dkRot * lam) = log lam - (7 * π / 4 : ℝ) * I := by
+      rw [log, log, hnorm, harg]; push_cast; ring
+    have hbr : dkBranch κ (dkRot * lam) =
+        !![exp (-(2 * π * I * κ)), 0; 0, exp (2 * π * I * κ)] := by
+      rw [dkBranch, ite_eq_right (fun hc ↦ by linarith)]
+    have hldk : logDK lam = log lam := ite_eq_left (by linarith)
+    rw [hbr, hldk]
+    ext i j; fin_cases i <;> fin_cases j <;>
+      simp [dkLeft, pivRight, expRight, Matrix.mul_apply, Matrix.vecMul, dotProduct,
+        Fin.sum_univ_two, ← exp_add, hlog, hphase] <;>
+      (congr 1; ring)
 
 end DaiKuijlaars2009
 
@@ -968,6 +1085,119 @@ theorem ckPsi_jump_segment {q : PVParam} {s : ℂ} {Ψ : ℂ → Matrix (Fin 2) 
     have hnot : ¬ ((I * w).re < -1) := not_lt.2 hwbox.1.le
     simp only [ckPsi, ckDelta, Function.comp_apply, him, hnot, and_false, ite_false,
       hwbox.1, hwbox.2, and_self, ite_true]
+
+/-- Logarithm with branch cut along `ℝ_+` (`arg ∈ (0, 2π)`), matching `[ClaeysKrasovsky2015, (3.12)]`. -/
+noncomputable def logCK (w : ℂ) : ℂ :=
+  if 0 < arg w then log w else log w + 2 * π * I
+
+/-- **Chapter 16 (`[ClaeysKrasovsky2015, (3.11)–(3.12)]`):** Exact asymptotic right-factor matching
+for `|Im w| > 1` (or `Re w < 0`): with `t = -2 i s` (so `i t / 2 = s`) and `β_j^{CK} = -β_j`,
+`ckLeft q s * pvRight q.β s (I * w) * ckDiag (-ckDelta q (I * w))` equals
+`(i t / 2)^{β σ₃} w_{cut ℝ_+}^{β σ₃} exp (-(i t w / 4) σ₃)` with **zero** residual phase or constant
+factor in every outer region. -/
+theorem ckPsi_rightFactor_eq (q : PVParam) (s : ℂ) {w : ℂ} (hw : w ≠ 0)
+    (hout : w.re < 0 ∨ 1 < |w.im|) (hcut : arg w ≠ 0) (him : arg w ≠ π / 2) :
+    let t := -2 * I * s
+    ckLeft q s * pvRight q.β s (I * w) * ckDiag (-ckDelta q (I * w)) =
+      Matrix.diagonal ![s ^ q.β * exp (q.β * logCK w - I * t * w / 4),
+        s ^ (-q.β) * exp (-(q.β * logCK w) + I * t * w / 4)] := by
+  have hπ := Real.pi_pos
+  have hnorm : ‖I * w‖ = ‖w‖ := by rw [norm_mul, norm_I, one_mul]
+  have harg_le : arg w ≤ π := arg_le_pi w
+  have harg_gt : -π < arg w := neg_pi_lt_arg w
+  have hph : I * s * (I * w) / 2 = -(I * (-2 * I * s) * w / 4) := by ring
+  have hI_exp : I = exp ((π / 2 : ℝ) * I) := by
+    rw [exp_mul_I, ← ofReal_cos, ← ofReal_sin, Real.cos_pi_div_two, Real.sin_pi_div_two]; simp
+  by_cases hlt : arg w < π / 2
+  · -- Case 1: `-π < arg w < π/2` ⇒ `arg (I * w) = arg w + π/2 ∈ (-π/2, π)`
+    have harg : arg (I * w) = arg w + π / 2 := by
+      have hre : I * w = (‖w‖ : ℂ) * exp (((arg w + π / 2 : ℝ) : ℂ) * I) := by
+        calc I * w = exp ((π / 2 : ℝ) * I) * ((‖w‖ : ℂ) * exp (arg w * I)) :=
+              congr_arg₂ (· * ·) hI_exp (norm_mul_exp_arg_mul_I w).symm
+          _ = (‖w‖ : ℂ) * (exp ((π / 2 : ℝ) * I) * exp (arg w * I)) := by ring
+          _ = (‖w‖ : ℂ) * exp (((arg w + π / 2 : ℝ) : ℂ) * I) := by
+              rw [← exp_add]; congr 2; push_cast; ring
+      rw [hre, arg_ofReal_mul (norm_pos_iff.2 hw), arg_exp_mul_I, toIocMod_eq_self]
+      exact ⟨by linarith, by linarith⟩
+    have hlog : log (I * w) = log w + (π / 2 : ℝ) * I := by
+      rw [log, log, hnorm, harg]; push_cast; ring
+    by_cases hpos : 0 < arg w
+    · -- Subcase 1a: `0 < arg w < π/2` ⇒ `Re w > 0, Im w > 0`, so `1 < Im w` by `hout`
+      have hre_pos : 0 < w.re := by
+        rw [← norm_mul_cos_arg w]
+        exact mul_pos (norm_pos_iff.2 hw) (Real.cos_pos_of_mem_Ioo ⟨by linarith, hlt⟩)
+      have him_pos : 0 < w.im := by
+        rw [← norm_mul_sin_arg w]
+        exact mul_pos (norm_pos_iff.2 hw) (Real.sin_pos_of_pos_of_lt_pi hpos (by linarith))
+      have him1 : 1 < w.im := by
+        rcases hout with hbad | h1
+        · linarith
+        · rwa [abs_of_pos him_pos] at h1
+      have hdel : ckDelta q (I * w) = ckDeltaL q := by
+        rw [ckDelta, ite_eq_left ⟨by simpa using hre_pos, by simpa using neg_lt_neg him1⟩]
+      have hlck : logCK w = log w := ite_eq_left hpos
+      rw [hdel, hlck]
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [ckLeft, ckDiag, ckDeltaL, pvRight, expRight, PVParam.β,
+          Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_two, hlog, hph]
+      · rw [mul_comm (exp _), mul_assoc (s ^ _), mul_assoc (s ^ _), ← exp_add, ← exp_add]
+        congr 2; ring
+      · rw [mul_comm (exp _), mul_assoc (s ^ _), mul_assoc (s ^ _), ← exp_add, ← exp_add]
+        congr 2; ring
+    · -- Subcase 1b: `-π < arg w < 0` ⇒ `Im w < 0`, so either `Re w < 0` or `w.im < -1`
+      have hneg : arg w < 0 := lt_of_le_of_ne (le_of_not_gt hpos) hcut
+      have him_neg : w.im < 0 := by
+        rw [← norm_mul_sin_arg w]
+        exact mul_neg_of_pos_of_neg (norm_pos_iff.2 hw)
+          (Real.sin_neg_of_neg_of_neg_pi_lt hneg harg_gt)
+      have hdel : ckDelta q (I * w) = ckDeltaE q := by
+        rw [ckDelta]
+        rcases hout with hre_neg | h1
+        · have himI : ¬ (0 < (I * w).im) := by simpa using not_lt.2 hre_neg.le
+          rw [ite_eq_right (fun hc ↦ himI hc.1), ite_eq_right (fun hc ↦ himI hc.1)]
+        · have him1 : 1 < -w.im := by rwa [abs_of_neg him_neg] at h1
+          have hreI : 1 < (I * w).re := by simpa using him1
+          rw [ite_eq_right (fun hc ↦ by linarith), ite_eq_right (fun hc ↦ by linarith)]
+      have hlck : logCK w = log w + 2 * π * I := ite_eq_right hpos
+      rw [hdel, hlck]
+      ext i j; fin_cases i <;> fin_cases j <;>
+        simp [ckLeft, ckDiag, ckDeltaE, pvRight, expRight, PVParam.β,
+          Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_two, hlog, hph]
+      · rw [mul_comm (exp _), mul_assoc (s ^ _), mul_assoc (s ^ _), ← exp_add, ← exp_add]
+        congr 2; ring
+      · rw [mul_comm (exp _), mul_assoc (s ^ _), mul_assoc (s ^ _), ← exp_add, ← exp_add]
+        congr 2; ring
+  · -- Case 2: `π/2 < arg w ≤ π` ⇒ `Re w < 0`, `arg (I * w) = arg w - 3π/2 ∈ (-π, -π/2]`, `δ = δ_E`
+    have hgt : π / 2 < arg w := lt_of_le_of_ne (le_of_not_gt hlt) him.symm
+    have hre_neg : w.re < 0 := by
+      rw [← norm_mul_cos_arg w]
+      exact mul_neg_of_pos_of_neg (norm_pos_iff.2 hw)
+        (Real.cos_neg_of_pi_div_two_lt_of_lt hgt (by linarith))
+    have harg : arg (I * w) = arg w - 3 * π / 2 := by
+      have hre : I * w = (‖w‖ : ℂ) * exp (((arg w - 3 * π / 2 : ℝ) : ℂ) * I) := by
+        calc I * w = exp ((π / 2 : ℝ) * I) * ((‖w‖ : ℂ) * exp (arg w * I)) :=
+              congr_arg₂ (· * ·) hI_exp (norm_mul_exp_arg_mul_I w).symm
+          _ = (‖w‖ : ℂ) * (exp ((π / 2 : ℝ) * I) * exp (arg w * I)) := by ring
+          _ = (‖w‖ : ℂ) * exp (((arg w - 3 * π / 2 : ℝ) : ℂ) * I) := by
+              rw [← exp_add, show ((arg w - 3 * π / 2 : ℝ) : ℂ) * I =
+                ((π / 2 : ℝ) : ℂ) * I + (arg w : ℂ) * I - 2 * π * I by push_cast; ring,
+                exp_sub, exp_two_pi_mul_I, div_one]
+      rw [hre, arg_ofReal_mul (norm_pos_iff.2 hw), arg_exp_mul_I, toIocMod_eq_self]
+      exact ⟨by linarith, by linarith⟩
+    have hlog : log (I * w) = log w - (3 * π / 2 : ℝ) * I := by
+      rw [log, log, hnorm, harg]; push_cast; ring
+    have hdel : ckDelta q (I * w) = ckDeltaE q := by
+      have himI : ¬ (0 < (I * w).im) := by simpa using not_lt.2 hre_neg.le
+      rw [ckDelta, ite_eq_right (fun hc ↦ himI hc.1), ite_eq_right (fun hc ↦ himI hc.1)]
+    have hlck : logCK w = log w := ite_eq_left (by linarith)
+    rw [hdel, hlck]
+    ext i j; fin_cases i <;> fin_cases j <;>
+      simp [ckLeft, ckDiag, ckDeltaE, pvRight, expRight, PVParam.β,
+        Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_two, hlog, hph]
+    · rw [mul_comm (exp _), mul_assoc (s ^ _), mul_assoc (s ^ _), ← exp_add, ← exp_add]
+      congr 2; ring
+    · rw [mul_comm (exp _), mul_assoc (s ^ _), mul_assoc (s ^ _), ← exp_add, ← exp_add]
+      congr 2; ring
 
 end ClaeysKrasovsky2015
 

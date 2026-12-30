@@ -1,0 +1,72 @@
+name: Site Integrity & Lean Certificate CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Static site integrity check (links, anchors, math delimiters, metadata)
+        run: python3 checks/verify_site_integrity.py --skip-py
+
+      - name: Verify Lean SHA-256 checksums and axiom certificate
+        run: |
+          (cd lean && sha256sum -c SHA256SUMS)
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          cert = pathlib.Path("lean/certificate.txt").read_text(encoding="utf-8")
+          if re.search(r"\bsorry(Ax)?\b", cert):
+              sys.exit("ERROR: lean/certificate.txt contains sorry / sorryAx")
+
+          allowed = {"propext", "Classical.choice", "Quot.sound"}
+          entries = re.findall(r"depends on axioms:\s*\[([^\]]*)\]", cert, flags=re.S)
+          if not entries:
+              sys.exit("ERROR: no axiom declarations parsed from lean/certificate.txt")
+
+          bad = set()
+          for block in entries:
+              axioms = {tok.strip() for tok in block.split(",") if tok.strip()}
+              bad |= axioms - allowed
+          if bad:
+              sys.exit(f"ERROR: unexpected axioms in lean/certificate.txt: {sorted(bad)}")
+
+          print(f"Verified {len(entries)} theorem axiom entries in lean/certificate.txt (only standard axioms, 0 sorry).")
+          PY
+
+      - name: Verify generated Lean HTML pages are fresh
+        run: |
+          python3 lean/build_pages.py
+          git diff --exit-code lean/src
+
+      - name: Verify BibTeX bibliography integrity and entry count
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          bib_text = pathlib.Path("bib/references.bib").read_text(encoding="utf-8")
+          keys = re.findall(r"(?m)^@\w+\{([^,\s]+),", bib_text)
+          if not keys:
+              sys.exit("ERROR: no BibTeX entries found in bib/references.bib")
+          if len(keys) != len(set(keys)):
+              dups = sorted({k for k in keys if keys.count(k) > 1})
+              sys.exit(f"ERROR: duplicate BibTeX keys in bib/references.bib: {dups}")
+
+          bib_html = pathlib.Path("bib/index.html").read_text(encoding="utf-8")
+          html_keys = re.findall(r"@\w+\{([^,\s]+),", bib_html)
+          missing = sorted(set(keys) - set(html_keys))
+          if missing:
+              sys.exit(f"ERROR: keys in bib/references.bib missing from bib/index.html: {missing}")
+
+          print(f"Verified {len(keys)} unique BibTeX entries across bib/references.bib and bib/index.html.")
+          PY

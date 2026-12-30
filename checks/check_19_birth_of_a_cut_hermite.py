@@ -1,6 +1,6 @@
-"""Verification script for Chapter 19: Birth-of-a-Cut Hermite Local Parametrix.
+"""Verification script for Chapter 3 (folder 19-birth-of-a-cut-hermite): Birth-of-a-Cut Hermite Local Parametrix.
 
-Checks against the exact formulas in chapters/19-birth-of-a-cut-hermite/birth_of_a_cut_hermite_parametrix.tex:
+Checks against the exact formulas in chapters/19-birth-of-a-cut-hermite/index.html:
 1. Monic Hermite polynomials pi_n(z) = 2^{-n} H_n(z): orthogonality, L^2 norms
    h_n = sqrt(pi) * 2^{-n} * n!, three-term recurrence, and derivative identity.
 2. Independent evaluation of the Cauchy transform C[pi_n e^{-s^2}](z) via:
@@ -647,7 +647,7 @@ def main() -> None:
     check_ode_and_symmetries()
     check_gluing()
     check_laguerre_companion()
-    print("ALL CHECKS PASSED: Chapter 19 Birth-of-a-Cut Hermite Local Parametrix")
+    print("ALL CHECKS PASSED: Chapter 3 (19-birth-of-a-cut-hermite) Birth-of-a-Cut Hermite Local Parametrix")
 
 
 if __name__ == "__main__":

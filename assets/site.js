@@ -4,10 +4,9 @@
 
   const STORAGE_KEY = "color-scheme";
   const SAVED_EQS_KEY = "llp-saved-eqs-v1";
-  // Masked email relay: replace YOUR_FORMSUBMIT_HASH with your 32-char FormSubmit token
-  // (or a Formspree endpoint) to submit directly via AJAX without exposing any email address.
-  const FORMSUBMIT_AJAX_ENDPOINT = "https://formsubmit.co/ajax/YOUR_FORMSUBMIT_HASH";
-  const FORMSUBMIT_HOSTED_FALLBACK = "https://formsubmit.co/el/neyote";
+  // Masked email relay via Web3Forms: submits directly via AJAX without exposing any email address.
+  const WEB3FORMS_ENDPOINT = "https://api.web3forms.com/submit";
+  const WEB3FORMS_ACCESS_KEY = "6cbb75cf-147e-4f92-913b-ec73ef4e1492";
 
   const mql = window.matchMedia("(prefers-color-scheme: dark)");
 
@@ -683,35 +682,36 @@
         dlg.close();
         return;
       }
-      const payload = buildPayload(form);
-      if (FORMSUBMIT_AJAX_ENDPOINT.includes("YOUR_FORMSUBMIT_HASH")) {
-        const summary = formatSummary(payload);
-        statusEl.innerHTML =
-          'Your message is ready. Direct inline relay is awaiting activation—you can ' +
-          '<a href="' + FORMSUBMIT_HOSTED_FALLBACK + '" target="_blank" rel="noopener"><strong>open the masked submission relay</strong></a> ' +
-          'or <button type="button" class="eq-btn" data-copy-draft>copy your formatted message</button>.';
-        const copyDraftBtn = statusEl.querySelector("[data-copy-draft]");
-        if (copyDraftBtn) {
-          copyDraftBtn.addEventListener("click", () => copyText(summary, "Copied message", copyDraftBtn));
-        }
-        return;
-      }
+      const payload = Object.assign(
+        {
+          access_key: WEB3FORMS_ACCESS_KEY,
+          from_name: "Library of Local Parametrices",
+          botcheck: ""
+        },
+        buildPayload(form)
+      );
       if (submitBtn) submitBtn.disabled = true;
       statusEl.textContent = "Sending…";
       try {
-        const resp = await fetch(FORMSUBMIT_AJAX_ENDPOINT, {
+        const resp = await fetch(WEB3FORMS_ENDPOINT, {
           method: "POST",
           headers: { "Content-Type": "application/json", "Accept": "application/json" },
           body: JSON.stringify(payload)
         });
-        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.success) throw new Error(data.message || ("HTTP " + resp.status));
         statusEl.textContent = "Thank you! Your message has been sent.";
         form.reset();
         showToast("Message sent");
       } catch (_err) {
+        const summary = formatSummary(payload);
         statusEl.innerHTML =
-          'Could not reach the relay (offline or blocked). You can also use the ' +
-          '<a href="' + FORMSUBMIT_HOSTED_FALLBACK + '" target="_blank" rel="noopener">masked submission page</a>.';
+          'Could not reach the relay (offline or blocked). You can ' +
+          '<button type="button" class="eq-btn" data-copy-draft>copy your formatted message</button> and try again later.';
+        const copyDraftBtn = statusEl.querySelector("[data-copy-draft]");
+        if (copyDraftBtn) {
+          copyDraftBtn.addEventListener("click", () => copyText(summary, "Copied message", copyDraftBtn));
+        }
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
@@ -772,14 +772,15 @@
         form,
         statusEl,
         (f) => ({
-          _subject: "[Library of Local Parametrices] New parametrix: " + (f.elements.parametrix_name?.value || ""),
+          subject: "[Library of Local Parametrices] New parametrix: " + (f.elements.parametrix_name?.value || ""),
           parametrix_name: f.elements.parametrix_name?.value || "",
           paper_ref: f.elements.paper_ref?.value || "",
           notes: f.elements.notes?.value || "",
+          replyto: f.elements.submitter_email?.value || "",
           email: f.elements.submitter_email?.value || ""
         }),
         (p) =>
-          "Subject: " + p._subject + "\n" +
+          "Subject: " + p.subject + "\n" +
           "Parametrix: " + p.parametrix_name + "\n" +
           "Reference: " + p.paper_ref + "\n" +
           "Notes: " + p.notes + "\n" +
@@ -808,7 +809,7 @@
           '<button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>' +
         '</div>' +
         '<div class="dialog-body">' +
-          '<p class="dialog-lead">Found a typo, sign error, Lean question, or want to collaborate on the Library of Local Parametrices? Send a note below—your message is forwarded privately to the maintainers.</p>' +
+          '<p class="dialog-lead">Found a typo, sign error, Lean question, or want to collaborate on the Library of Local Parametrices? Send a note below; your message is forwarded privately to the maintainers.</p>' +
           '<form method="post" novalidate>' +
             '<input type="text" name="_honey" class="visually-hidden" tabindex="-1" aria-hidden="true" autocomplete="off">' +
             '<div class="form-field">' +
@@ -845,14 +846,15 @@
         form,
         statusEl,
         (f) => ({
-          _subject: "[Library of Local Parametrices] Contact: " + (f.elements.topic?.value || ""),
+          subject: "[Library of Local Parametrices] Contact: " + (f.elements.topic?.value || ""),
           name: f.elements.sender_name?.value || "",
           email: f.elements.sender_email?.value || "",
+          replyto: f.elements.sender_email?.value || "",
           topic: f.elements.topic?.value || "",
           message: f.elements.message?.value || ""
         }),
         (p) =>
-          "Subject: " + p._subject + "\n" +
+          "Subject: " + p.subject + "\n" +
           "From: " + p.name + " <" + p.email + ">\n" +
           "Topic: " + p.topic + "\n\n" + p.message
       );

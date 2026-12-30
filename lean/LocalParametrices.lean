@@ -40,8 +40,6 @@ public import LocalParametrices.Model.ConfluentCH
 public import LocalParametrices.Model.ConfluentCHOrigin
 public import LocalParametrices.Model.ConfluentCHSolution
 public import LocalParametrices.SpecialFunctions.Stirling
-public import LocalParametrices.Model.DiscreteGamma
-public import LocalParametrices.Model.DiscreteGammaIdentities
 public import LocalParametrices.RiemannHilbert.Extension
 public import LocalParametrices.RiemannHilbert.Expansion
 public import LocalParametrices.RiemannHilbert.Isomonodromy
@@ -171,7 +169,6 @@ public import LocalParametrices.Model.AiryExt
 public import LocalParametrices.Model.BesselExt
 public import LocalParametrices.Model.HermiteExt
 public import LocalParametrices.Model.ConfluentCHExt
-public import LocalParametrices.Model.DiscreteGammaExt
 public import LocalParametrices.Model.HypergeometricExt
 public import LocalParametrices.Model.MeijerGExt
 public import LocalParametrices.Model.PearceyExt
@@ -181,3 +178,9 @@ public import LocalParametrices.Model.TacnodeExt
 public import LocalParametrices.Model.PainleveIVThreeExt
 public import LocalParametrices.Model.LiteratureEquivA
 public import LocalParametrices.Model.LiteratureEquivB
+public import LocalParametrices.Model.LiteratureEquivC
+public import LocalParametrices.Model.HardEdgePearceyDirect
+public import LocalParametrices.Model.HardEdgePearceyDirectTheorem
+public import LocalParametrices.Model.LiteratureEquivPC
+public import LocalParametrices.Model.LiteratureEquivHigher
+public import LocalParametrices.Model.LiteratureEquivPainleve

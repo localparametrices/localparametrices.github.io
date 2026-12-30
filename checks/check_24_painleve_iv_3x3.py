@@ -1,4 +1,4 @@
-"""Checks for Chapter 21 (folder 24): the 3x3 Painleve IV parametrix.
+"""Checks for Chapter 19 (folder 24-painleve-iv-3x3): the 3x3 Painleve IV parametrix.
 
 Part A (sympy): cyclic relation, Z_3 and Schwarz symmetries of the jumps, Lax pair,
 reduction to Painleve IV with (alpha, beta) = (0, -2/9).

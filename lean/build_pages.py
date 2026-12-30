@@ -44,7 +44,7 @@ PAGE = """<!DOCTYPE html>
     }})();
   </script>
   <title>{name} — Lean source — Library of Local Parametrices</title>
-  <link rel="stylesheet" href="{up}assets/style.css?v=11">
+  <link rel="stylesheet" href="{up}assets/style.css?v=12">
   <link rel="stylesheet" href="{up}assets/lean.css?v=1">
 </head>
 <body>

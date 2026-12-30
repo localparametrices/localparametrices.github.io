@@ -1,6 +1,6 @@
-"""Verification script for Chapter 1: Airy Local Parametrix.
+"""Verification script for Chapter 1 (folder 01-airy): Airy Local Parametrix.
 
-Checks against the exact formulas in chapters/01-airy/airy_parametrix.tex:
+Checks against the exact formulas in chapters/01-airy/index.html:
 1. Airy connection identity and Wronskian W(y0, y1) = i/(2*pi).
 2. Exact sector-boundary jump relations on all four outward rays (r in {0.5, 1.3, 2.7}).
 3. Finite-offset continuity / angle-wrapping jump checks across all four rays (eps = 1e-14).

@@ -134,21 +134,6 @@ Prints the axioms behind every main theorem. Run it, after `lake build`, with
 #print axioms RiemannHilbert.chPsi_expansion
 #print axioms RiemannHilbert.hasDerivAt_chPsi
 
--- Chapter 14: discrete Gamma
-#print axioms Complex.exists_Gamma_stirling
-#print axioms norm_sub_sum_bernoulliFun_le
-#print axioms RiemannHilbert.dg_existsUnique
-#print axioms RiemannHilbert.dgPsi_hasJump
-#print axioms RiemannHilbert.dg_det_eq_one
-#print axioms RiemannHilbert.dgPsi_isBigO_zero
-#print axioms RiemannHilbert.dgPsi_expansion
-#print axioms RiemannHilbert.dgPsi_expansion_three
-#print axioms RiemannHilbert.dgPsi_conj
-#print axioms RiemannHilbert.dgD0_shift
-#print axioms RiemannHilbert.dgDpm_eq_inv
-#print axioms RiemannHilbert.dgM_hasJump
-#print axioms RiemannHilbert.hasDerivAt_dgPsi
-
 -- Tools for the Painlevé chapters
 #print axioms RiemannHilbert.HasExpansion.unique
 #print axioms RiemannHilbert.HasExpansion.mul
@@ -708,16 +693,7 @@ Prints the axioms behind every main theorem. Run it, after `lake build`, with
 #print axioms RiemannHilbert.chHatPsi_hasJump
 #print axioms RiemannHilbert.chSixPsi_hasJump
 
--- Chapter 5 (Discrete Gamma) extensions
-#print axioms RiemannHilbert.dgD0_inv_residue_upper
-#print axioms RiemannHilbert.dgDpm_residue_upper
-#print axioms RiemannHilbert.dgM_expansion
-#print axioms RiemannHilbert.dgDtildeEff_expansion
-#print axioms RiemannHilbert.dgJump_cyclic
-#print axioms RiemannHilbert.dg_bkmm_airy_jumps
-#print axioms RiemannHilbert.dg_bkmm_pii_jumps
-
--- Chapter 6 (Gauss Hypergeometric) extensions
+-- Chapter 5 (Gauss Hypergeometric) extensions
 #print axioms RiemannHilbert.HGParam.trace_MInf
 #print axioms RiemannHilbert.HGParam.trace_M₁
 #print axioms RiemannHilbert.HGParam.trace_M₀
@@ -819,3 +795,112 @@ Prints the axioms behind every main theorem. Run it, after `lake build`, with
 #print axioms RiemannHilbert.wangZhu_painleveIV
 #print axioms RiemannHilbert.wangZhu_pi_rotation
 #print axioms RiemannHilbert.wangZhu_stokes_pi_rotation
+
+-- Part B/C asymptotic & literature equivalences
+#print axioms RiemannHilbert.kapaev_asymp_eq
+#print axioms RiemannHilbert.dkPsi_rightFactor_eq
+#print axioms RiemannHilbert.ckPsi_rightFactor_eq
+#print axioms RiemannHilbert.bertolaTovbis_realTritronquee_isCyclic
+#print axioms RiemannHilbert.tac_coeff_schwarz
+#print axioms RiemannHilbert.dkmvzAiry_hasJump
+#print axioms RiemannHilbert.kmvavBessel_hasJump
+#print axioms RiemannHilbert.hermite_classical_hasJump
+#print axioms RiemannHilbert.hermitePsi_classical_hasJump
+#print axioms RiemannHilbert.hermiteScaledY_hasJump
+#print axioms RiemannHilbert.xdzPiii_classical_hasJump
+#print axioms RiemannHilbert.delvauxN_hasJump
+#print axioms RiemannHilbert.ckPii_classical_hasJump
+#print axioms RiemannHilbert.iko_rho_eq
+#print axioms RiemannHilbert.ikoP34_classical_hasJump
+#print axioms RiemannHilbert.itsPc_classical_hasJump
+#print axioms RiemannHilbert.millerSym_classical_hasJump
+#print axioms RiemannHilbert.bkPearcey_classical_hasJump
+
+-- Chapter 8 (Hard-Edge Pearcey direct 6-ray formulation on exact 0, ±π/4, ±3π/4, π rays)
+#print axioms RiemannHilbert.kmfwPhi_differentiableOn
+#print axioms RiemannHilbert.kmfwPhi_hasJump
+#print axioms RiemannHilbert.kmfwPhi_det
+#print axioms RiemannHilbert.kmfwPhi_hasDerivAt
+#print axioms RiemannHilbert.kmfwPhi_isBigO_left
+#print axioms RiemannHilbert.kmfwPhi_isBigO
+#print axioms RiemannHilbert.kmfwLocalBehaviorPos_iff
+#print axioms RiemannHilbert.kmfwRHPPos_isSolution_iff
+#print axioms RiemannHilbert.kmfwPhi_localBehavior
+#print axioms RiemannHilbert.kmfwPhi_localBehavior_pos
+#print axioms RiemannHilbert.kmfwPhi_isSolution
+#print axioms RiemannHilbert.kmfwPhi_isSolution_pos
+#print axioms RiemannHilbert.kmfwPhi_isSolution_strong
+#print axioms RiemannHilbert.kmfwRHP_det
+#print axioms RiemannHilbert.kmfwRHPPos_det
+#print axioms RiemannHilbert.kmfwRHP_leftGauge
+#print axioms RiemannHilbert.kmfwRHPPos_leftGauge
+#print axioms RiemannHilbert.kmfwRHP_nonunique
+#print axioms RiemannHilbert.kmfwRHPPos_nonunique
+#print axioms RiemannHilbert.kmfwRHP_classification
+#print axioms RiemannHilbert.kmfwRHPPos_classification
+#print axioms RiemannHilbert.kmfwStrongRHP_unique
+#print axioms RiemannHilbert.kmfwRHP_unique_of_ode
+#print axioms RiemannHilbert.kmfwRHPPos_unique_of_ode
+
+-- Literature equivalence completions (Ch. 1, 3, 16: LiteratureEquivPC)
+#print axioms RiemannHilbert.millerP_eq_millerQ_mul_exp
+#print axioms RiemannHilbert.millerQ_hasJump
+#print axioms RiemannHilbert.millerQ_classical_hasJump
+#print axioms RiemannHilbert.millerQ_det
+#print axioms RiemannHilbert.millerQ_asymp
+#print axioms RiemannHilbert.millerQ_isBigO
+#print axioms RiemannHilbert.dmmU_hasJump
+#print axioms RiemannHilbert.dmmP_classical_hasJump
+#print axioms RiemannHilbert.dmmP_det
+#print axioms RiemannHilbert.dmmP_asymptotics
+#print axioms RiemannHilbert.bjmM_noJump_sigma3
+#print axioms RiemannHilbert.bjmM_hasJump
+#print axioms RiemannHilbert.bjmM_det
+#print axioms RiemannHilbert.bjmM_asymptotics
+#print axioms RiemannHilbert.dzPsi_hasJump_real
+#print axioms RiemannHilbert.dzH_hasJump_real
+#print axioms RiemannHilbert.dzPsi_asymptotics
+#print axioms RiemannHilbert.dzH_asymptotics
+#print axioms RiemannHilbert.dkmvzAiryP_det
+#print axioms RiemannHilbert.dkmvzAiry_expansion
+#print axioms RiemannHilbert.dkmvzAiry_asymptotics
+#print axioms RiemannHilbert.hermitePsi_isSolution_iff
+#print axioms RiemannHilbert.hermitePsi_existsUnique
+#print axioms RiemannHilbert.hermiteScaledY_asymptotics
+#print axioms RiemannHilbert.hermiteScaledY_det
+
+-- Literature equivalence completions (Ch. 6, 8, 9, 17, 18: LiteratureEquivHigher)
+#print axioms RiemannHilbert.kmfwPhi_classical_hasJump
+#print axioms RiemannHilbert.bkPearceyPhi_det
+#print axioms RiemannHilbert.bkPearceyPhi_asymptotics
+#print axioms RiemannHilbert.bkPearceyPhi_asymptotics_strong
+#print axioms RiemannHilbert.duitsGeudens_det
+#print axioms RiemannHilbert.duitsGeudens_shift_det
+#print axioms RiemannHilbert.duitsGeudens_hasJump
+#print axioms RiemannHilbert.duitsGeudens_shift_hasJump
+#print axioms RiemannHilbert.dkzTac_classical_hasJump
+#print axioms RiemannHilbert.delvauxN_det
+#print axioms RiemannHilbert.delvauxN_asymptotics
+#print axioms RiemannHilbert.molagPsi_det
+#print axioms RiemannHilbert.molagPsi_asymptotics
+#print axioms RiemannHilbert.molagPsi_asymptotics_right
+#print axioms RiemannHilbert.kmPhi_det
+#print axioms RiemannHilbert.kmPhi_asymptotics
+#print axioms RiemannHilbert.kmPhi_asymptotics_right
+
+-- Literature equivalence completions (Ch. 10, 13, 14, 15, 19: LiteratureEquivPainleve)
+#print axioms RiemannHilbert.ikoFnPii_pow_shift
+#print axioms RiemannHilbert.ikoFnPii_cutShift_eq
+#print axioms RiemannHilbert.ckvPii_stokes_rel
+#print axioms RiemannHilbert.ckvPii_drop_imag_rays
+#print axioms RiemannHilbert.ckvPii_classical_hasJump
+#print axioms RiemannHilbert.jimboMiwa_piv_sigma
+#print axioms RiemannHilbert.dk_piv_ode_equiv
+#print axioms RiemannHilbert.dkPsi_origin_equiv
+#print axioms RiemannHilbert.ckPsi_local_posI
+#print axioms RiemannHilbert.ckPsi_local_negI
+#print axioms RiemannHilbert.ck_pv_sigma_equiv
+#print axioms RiemannHilbert.p34_isSolution_iko2008Weak
+#print axioms RiemannHilbert.iko2008_left_freedom
+#print axioms RiemannHilbert.wangZhu_m_hasJump
+#print axioms RiemannHilbert.wangZhu_m_asymptotics

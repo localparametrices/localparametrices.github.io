@@ -7,7 +7,7 @@ public import Mathlib.LinearAlgebra.Matrix.Charpoly.Minpoly
 /-!
 # Chapters 7 & 12 (extensions): Meijer-G monodromy, Jordan blocks, 4-ray contour, and `M₁^{MB}`
 
-* **Chapter 12 (`08-meijer-g`)**:
+* **Chapter 6 (`16-general-meijer-g`)**:
   * `mgMonodromy_eigenvalue_prod`: `λ₁ * λ₂ * λ₃ = 1` and `λ₂ * λ₃ = -ω² p⁻¹`.
   * `mgMonodromy_jordanForm`, `mgMonodromy_jordan_block`, `mgMonodromy_not_diagonalizable`:
     when `2 * α ∈ ℤ`, `M₀ = J₁ J₂ J₃` is similar to `diag(J₂(λ), -λ)`, has a rank-2

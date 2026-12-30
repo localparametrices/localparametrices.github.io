@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-High-precision verification script for Chapter 16:
+High-precision verification script for Chapter 6 (folder 16-general-meijer-g):
 General (r+1)x(r+1) Meijer-G Hard-Edge Parametrix (r >= 2), covering both:
   - General Ginibre-product parameter vector nu = (nu_0, nu_1, ..., nu_r)
     with Meijer-G parameters b = (nu_0, -nu_1, ..., -nu_r), and
@@ -20,8 +20,9 @@ r = 4 (5x5):
      verified via high-order numerical differentiation in all 3 sectors (< 1e-25)
      and |Tr(A_can)| < 1e-40.
   5. Schwarz reflection symmetry for real parameter vectors (< 1e-25).
-  6. Exact reduction at r = 2 matching Chapter 7 (chapters/08-meijer-g/):
-     Psi_Ch7(z; alpha) == diag(1, -1, -1) * Psi_gen(z; (alpha, 0, 1/2)) (< 1e-30),
+  6. Exact reduction at r = 2 matching the standalone 3x3 Meijer-G specialization
+     of Chapter 6 (16-general-meijer-g):
+     Psi_3x3(z; alpha) == diag(1, -1, -1) * Psi_gen(z; (alpha, 0, 1/2)) (< 1e-30),
      with identical J_1^out, J_2^out, J_3^out, M_0, M_1(alpha), M_2(alpha).
   7. Large-z asymptotics in all 3 sectors: verifies L_0 in SU(r+1),
      P_0^{-1} Psi_0 D^{-1} L_0^{-1} = I + K_1 z^{-1/q} + O(z^{-2/q}),
@@ -676,44 +677,199 @@ def verify_case(label, nu, check_asymp=True, check_zero=True):
     )
 
 
-def verify_reduction_to_chapter_08():
-    import importlib.util
-    import pathlib
+def _r2_g0_series(r, phi, alpha, deriv=0, max_k=160):
+    """Exact convergent series for theta^deriv g_0(r * exp(i*phi)) at r = 2 (theta = 1/2)."""
+    tol = mp.mpf("1e-44")
+    total = mp.mpc(0)
+    max_seen = ZERO
+    pref = cpow(r, phi, alpha)
+    z = r * mp.exp(I * phi)
+    for k in range(max_k):
+        beta = alpha + k
+        bpow = ONE if deriv == 0 else (beta ** deriv)
+        term = (
+            ((-ONE) ** k)
+            * bpow
+            * (z ** k)
+            / (mp.factorial(k) * mp.gamma(1 + beta) * mp.gamma(mp.mpf(3) / 2 + beta))
+        )
+        total += term
+        at = abs(term)
+        if at > max_seen:
+            max_seen = at
+        if k >= 12 and max_seen > 0 and at < tol * max_seen:
+            break
+    return pref * total
 
-    ch08_path = pathlib.Path(__file__).resolve().parent / "check_08_meijer_g.py"
-    spec = importlib.util.spec_from_file_location("check_08_meijer_g", str(ch08_path))
-    ch08 = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(ch08)
 
+def _r2_double_pole_term(r, phi, beta, c, A, log_z, deriv):
+    z_pow = cpow(r, phi, beta)
+    if deriv == 0:
+        return c * z_pow * (A - log_z)
+    if deriv == 1:
+        return c * z_pow * (beta * (A - log_z) - ONE)
+    if deriv == 2:
+        return c * z_pow * (beta * beta * (A - log_z) - TWO * beta)
+    raise ValueError(f"Unsupported deriv={deriv}")
+
+
+def _r2_g3_sheet(r, phi, alpha, deriv=0, max_k=160):
+    """Exact residue series for theta^deriv G_{0,3}^{3,0}(alpha, -1/2, 0 | r * exp(i*phi))."""
+    tol = mp.mpf("1e-44")
+    log_z = mp.log(r) + I * phi
+    total = mp.mpc(0)
+    max_seen = ZERO
+
+    if _is_close_int(alpha):
+        n = int(mp.nint(alpha))
+        if n == 0:
+            for k in range(max_k):
+                beta = mp.mpf(k)
+                A = TWO * mp.digamma(k + 1) + mp.digamma(-k - HALF)
+                c = mp.gamma(-k - HALF) / (mp.factorial(k) ** 2)
+                t1 = _r2_double_pole_term(r, phi, beta, c, A, log_z, deriv)
+                beta2 = k - HALF
+                b2pow = ONE if deriv == 0 else (beta2 ** deriv)
+                c2 = ((-ONE) ** k) / mp.factorial(k) * (mp.gamma(HALF - k) ** 2)
+                t2 = c2 * b2pow * cpow(r, phi, beta2)
+                total += t1 + t2
+                at = max(abs(t1), abs(t2))
+                if at > max_seen:
+                    max_seen = at
+                if k >= 12 and max_seen > 0 and at < tol * max_seen:
+                    break
+            return total
+        if n == 1:
+            total += mp.gamma(-HALF) * (ONE if deriv == 0 else ZERO)
+            for k in range(max_k):
+                beta2 = k - HALF
+                b2pow = ONE if deriv == 0 else (beta2 ** deriv)
+                c2 = (
+                    ((-ONE) ** k)
+                    / mp.factorial(k)
+                    * mp.gamma(mp.mpf(3) / 2 - k)
+                    * mp.gamma(HALF - k)
+                )
+                t2 = c2 * b2pow * cpow(r, phi, beta2)
+                beta = mp.mpf(k + 1)
+                A = mp.digamma(k + 1) + mp.digamma(k + 2) + mp.digamma(-k - mp.mpf(3) / 2)
+                c = -mp.gamma(-k - mp.mpf(3) / 2) / (mp.factorial(k) * mp.factorial(k + 1))
+                t1 = _r2_double_pole_term(r, phi, beta, c, A, log_z, deriv)
+                total += t1 + t2
+                at = max(abs(t1), abs(t2))
+                if at > max_seen:
+                    max_seen = at
+                if k >= 12 and max_seen > 0 and at < tol * max_seen:
+                    break
+            return total
+        raise NotImplementedError(f"Integer alpha={alpha} not implemented")
+
+    bs = [alpha, -HALF, ZERO]
+    for k in range(max_k):
+        kterm = mp.mpc(0)
+        at = ZERO
+        for j in range(3):
+            beta = bs[j] + k
+            bpow = ONE if deriv == 0 else (beta ** deriv)
+            prod_g = ONE
+            for l in range(3):
+                if l != j:
+                    prod_g *= mp.gamma(bs[l] - bs[j] - k)
+            term = ((-ONE) ** k) / mp.factorial(k) * prod_g * bpow * cpow(r, phi, beta)
+            kterm += term
+            at = max(at, abs(term))
+        total += kterm
+        if at > max_seen:
+            max_seen = at
+        if k >= 12 and max_seen > 0 and at < tol * max_seen:
+            break
+    return total
+
+
+def _r2_constants_for_alpha(alpha):
+    third = ONE / 3
+    gamma = alpha / 3 - HALF
+    M1 = (12 * alpha * alpha + 6 * alpha - 1) / 36
+    M2 = HALF * M1 * (M1 - TWO / 3) - (alpha * gamma / 2) * (HALF + TWO * gamma / 3)
+    b = M1 - gamma
+    c = M1 - 2 * gamma - third
+    z0 = M2 + (third - 2 * gamma) * M1 + gamma * gamma
+    C0 = mp.matrix([[ONE, ZERO, ZERO], [I * b, ONE, ZERO], [z0, -I * c, ONE]])
+    C0_inv = mp.matrix([[ONE, ZERO, ZERO], [-I * b, ONE, ZERO], [b * c - z0, I * c, ONE]])
+    return {"M1": M1, "M2": M2, "C0": C0, "C0_inv": C0_inv}
+
+
+def _r2_jump_matrices(alpha):
+    omega = mp.exp(2 * I * PI / 3)
+    p = mp.exp(-4 * I * PI * alpha / 3)
+    pinv = mp.exp(4 * I * PI * alpha / 3)
+    J1 = mp.matrix([[ONE, ZERO, -p], [ZERO, ONE, ZERO], [ZERO, ZERO, ONE]])
+    J2 = omega * mp.matrix([[ZERO, ONE, ZERO], [ZERO, ZERO, ONE], [ONE, ZERO, ZERO]])
+    J3 = mp.matrix([[ONE, ZERO, ZERO], [ZERO, ONE, ZERO], [pinv, ZERO, ONE]])
+    return J1, J2, J3
+
+
+def _r2_psi_sector(r, th, alpha, sector, C0_inv):
+    em = -mp.exp(2 * I * PI * alpha / 3)
+    ep = -mp.exp(-2 * I * PI * alpha / 3)
+    c_s2 = -4 * PI * PI * I * mp.exp(-2 * I * PI * alpha / 3)
+    c_s3 = 4 * PI * PI * I * mp.exp(2 * I * PI * alpha / 3)
+    pref = (ONE / (2 * PI)) * cpow(r, th, mp.mpf(1) / 6 - alpha / 3)
+    row_diag = mp.diag([ONE, -I, ONE])
+    W = mp.matrix(3, 3)
+    for d in range(3):
+        u0 = _r2_g3_sheet(r, th, alpha, d)
+        um = em * _r2_g3_sheet(r, th - 2 * PI, alpha, d)
+        up = ep * _r2_g3_sheet(r, th + 2 * PI, alpha, d)
+        g0 = _r2_g0_series(r, th, alpha, d)
+        if sector == 1:
+            row = [um, u0, up]
+        elif sector == 2:
+            row = [um, u0, c_s2 * g0]
+        elif sector == 3:
+            row = [c_s3 * g0, u0, up]
+        else:
+            raise ValueError(f"Invalid sector {sector}")
+        for col in range(3):
+            W[d, col] = row[col]
+    return C0_inv * pref * row_diag * W
+
+
+def verify_reduction_to_3x3_specialization():
+    omega = mp.exp(2 * I * PI / 3)
+    omega2 = mp.exp(-2 * I * PI / 3)
+    L0_r2 = (ONE / mp.sqrt(3)) * mp.matrix(
+        [[ONE, ONE, ONE], [I * omega2, I, I * omega], [omega, ONE, omega2]]
+    )
     D_sgn = mp.diag([ONE, -ONE, -ONE])
     max_diff = ZERO
     for alpha in [mp.mpf("0.37"), mp.mpf("-0.31"), mp.mpf("0"), mp.mpf("1")]:
         nu = mb_nu(alpha, 2)
         data = build_model_data(nu)
-        consts08 = ch08.constants_for_alpha(alpha)
-        J1_08, J2_08, J3_08 = ch08.jump_matrices(alpha)
+        consts_r2 = _r2_constants_for_alpha(alpha)
+        J1_r2, J2_r2, J3_r2 = _r2_jump_matrices(alpha)
 
-        assert mat_norm(data["J1"] - J1_08) < mp.mpf("1e-42")
-        assert mat_norm(data["J2"] - J2_08) < mp.mpf("1e-42")
-        assert mat_norm(data["J3"] - J3_08) < mp.mpf("1e-42")
-        assert abs(data["M"][1] - consts08["M1"]) < mp.mpf("1e-42")
-        assert abs(data["M"][2] - consts08["M2"]) < mp.mpf("1e-42")
-        assert mat_norm(D_sgn * data["L0"] - ch08.L0) < mp.mpf("1e-42")
-        assert mat_norm(D_sgn * data["C0"] * D_sgn - consts08["C0"]) < mp.mpf("1e-42")
+        assert mat_norm(data["J1"] - J1_r2) < mp.mpf("1e-42")
+        assert mat_norm(data["J2"] - J2_r2) < mp.mpf("1e-42")
+        assert mat_norm(data["J3"] - J3_r2) < mp.mpf("1e-42")
+        assert abs(data["M"][1] - consts_r2["M1"]) < mp.mpf("1e-42")
+        assert abs(data["M"][2] - consts_r2["M2"]) < mp.mpf("1e-42")
+        assert mat_norm(D_sgn * data["L0"] - L0_r2) < mp.mpf("1e-42")
+        assert mat_norm(D_sgn * data["C0"] * D_sgn - consts_r2["C0"]) < mp.mpf("1e-42")
 
         rad = mp.mpf("1.3")
         for s, th in [(1, mp.mpf("0.45")), (2, mp.mpf("2.45")), (3, mp.mpf("-2.45"))]:
             psi_gen = psi_sector(rad, th, data, s)
-            psi_08 = ch08.psi_sector(rad, th, alpha, s)
-            err = mat_norm(D_sgn * psi_gen - psi_08)
+            psi_r2 = _r2_psi_sector(rad, th, alpha, s, consts_r2["C0_inv"])
+            err = mat_norm(D_sgn * psi_gen - psi_r2)
             max_diff = max(max_diff, err)
             assert err < mp.mpf("1e-30"), f"r=2 reduction fail alpha={alpha}, s={s}: {err}"
 
-    print(f"Exact r=2 reduction to Chapter 7 (08-meijer-g): max_diff = {float(max_diff):.1e} [PASS]")
+    print(f"Exact r=2 reduction to Chapter 6 (16-general-meijer-g): max_diff = {float(max_diff):.1e} [PASS]")
 
 
 def main():
-    print("Chapter 16: General (r+1)x(r+1) Meijer-G Parametrix Verification (mp.mp.dps = 50)")
+    print("Chapter 6 (16-general-meijer-g): General (r+1)x(r+1) Meijer-G Parametrix Verification (mp.mp.dps = 50)")
     print("=" * 118)
 
     # r = 2 (3x3): Muttalib-Borodin + General Ginibre
@@ -736,7 +892,7 @@ def main():
     verify_case("r=4 Ginibre nu=(0,0,1,1,2) deg", [mp.mpf("0"), mp.mpf("0"), mp.mpf("1"), mp.mpf("1"), mp.mpf("2")])
 
     print("-" * 118)
-    verify_reduction_to_chapter_08()
+    verify_reduction_to_3x3_specialization()
     print("=" * 118)
     print("ALL CHECKS PASSED.")
     sys.exit(0)
